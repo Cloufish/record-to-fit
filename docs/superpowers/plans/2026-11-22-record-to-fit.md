@@ -951,3 +951,30 @@ test('needs respected and recent ids avoided', () {
 - [ ] **Step 1: Failing tests:** `youtubeSearchUri('Barbell Bench Press')` == `https://www.youtube.com/results?search_query=Barbell+Bench+Press` (or `%20`-encoded — assert via `Uri.queryParameters['search_query'] == 'Barbell Bench Press'` and host `www.youtube.com`, path `/results`); names with `&`/`/` encoded safely; widget: detail screen shows "Search on YouTube", tapping calls the fake opener with that URI; failure → snackbar.
 - [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS; full suite; `flutter build apk --debug`.
 - [ ] **Step 5:** Add a checklist line in `docs/device-acceptance-checklist.md` (tap Search on YouTube → YouTube app opens with results). Commit `feat: search exercise on YouTube`.
+
+---
+
+# Addendum 5 — Exercise popularity
+
+**Spec:** `docs/superpowers/specs/2026-11-22-exercise-popularity-design.md`
+
+### Task 22: Popularity rating, personal usage and "Most popular" sort
+
+**Files:** Create `assets/exercises/popularity.json`, `lib/domain/popularity.dart`; Modify `pubspec.yaml` (asset), `lib/data/workout_repo.dart` (usage counts), `lib/data/settings_repo.dart` (sort choice), `lib/ui/library/exercise_browser.dart` (+ row widget), `lib/data/providers.dart`; Test `test/domain/popularity_test.dart`, `test/data/workout_repo_test.dart` (extend), `test/ui/exercise_browser_sort_test.dart`, `test/assets_manifest_test.dart` (extend).
+
+**Interfaces:**
+- `int ruleRating({required String category, required String? equipment, required String? level})` (1–3); `int popularityOf(Exercise e, Map<String,int> curated)` (curated value if present, custom → 3, else rule).
+- `enum LibrarySort { popular, alphabetical }`; `SettingsRepo.librarySort()/setLibrarySort()/watchLibrarySort()` (key `library.sort`, default popular).
+- `Future<Map<String,int>> WorkoutRepo.usageCounts({required DateTime since})` + `watchUsageCounts(...)` — distinct workouts per exerciseId with ≥1 non-warm-up set, startedAt ≥ since.
+- `List<Exercise> sortExercises(List<Exercise> xs, {required LibrarySort sort, required Map<String,int> usage, required Map<String,int> curated})` — popular: usage desc, popularity desc, name (case-insensitive) asc; alphabetical: name asc.
+- `curatedPopularityProvider` (FutureProvider loading the asset), `usageCountsProvider` (since = now − 90 days, reactive).
+
+- [ ] **Step 1: Failing tests:**
+  - rule: barbell strength intermediate → 3; stretching body only → 2; strongman other → 1; expert barbell → 2; clamp ≥1.
+  - popularityOf: curated id → its value; custom → 3; other → rule.
+  - sortExercises popular: usage beats stars; stars beat name; ties by name; alphabetical ignores usage.
+  - usageCounts: two workouts with bench (one warm-up-only) → 1; a workout 100 days ago not counted; same workout with 3 bench sets counts 1.
+  - asset: every id in popularity.json exists in exercises.json; values are 4 or 5; at least 100 entries.
+  - widget: Library shows ★ and "Used 2×"; default order puts the used exercise first; switching to A–Z reorders and persists.
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement (curate ids from assets/exercises/exercises.json names). **Step 4:** Run → PASS; full suite; `flutter build apk --debug`.
+- [ ] **Step 5:** Commit `feat: exercise popularity and most-popular sort`.
