@@ -872,3 +872,29 @@ test('needs respected and recent ids avoided', () {
 - [ ] **Step 6:** Run → FAIL. **Step 7:** Implement `NotificationsPort` + adapter, `ReminderScheduler`, channel `workout_reminders` ("Workout reminders", default importance, normal sound), tap payload `'open:workout'` → AppShell switches to the Workout tab. Wire `requestReminderRebuild` into: app start; `AppLifecycleListener.onResume` (also compare the device timezone name with `storedTimezone()`; on change re-init tz, store, rebuild); workout start/finish/discard; every `PlanRepo` mutation call site; reminder settings save; backup import success. **Step 8:** Run → PASS.
 - [ ] **Step 9:** Settings → "Reminders" section: on/off switch; three time pickers (06:30 or 22:15 shows "Reminders can't be set between 22:00 and 07:00" and doesn't save; out-of-order times show "Times must be in order"); warning banner with "Fix" (opens the Task 9 checklist) when exact alarms are unavailable. Widget test `reminder_settings_test.dart`: picking 06:30 shows the error and settings stay at defaults.
 - [ ] **Step 10:** `flutter test` all PASS; `flutter build apk --debug` succeeds. Commit `feat: motivational workout reminders`.
+
+---
+
+# Addendum 2 — Add exercise to routine from Library
+
+**Spec:** `docs/superpowers/specs/2026-11-22-add-to-routine-design.md` · runs after the final-review fix wave.
+
+### Task 19: "Add to routine" from the exercise detail screen
+
+**Files:**
+- Create: `lib/ui/library/add_to_routine_sheet.dart`
+- Modify: `lib/ui/library/exercise_detail_screen.dart`, `lib/data/routine_repo.dart` (add `containsExercise`)
+- Test: `test/ui/add_to_routine_test.dart`, `test/data/routine_repo_test.dart` (extend)
+
+**Interfaces:**
+- Consumes: `RoutineRepo.watchAll/create/addExercise` (Task 6), routine editor screen (Task 6), `Exercise.archived`.
+- Produces: `Future<bool> RoutineRepo.containsExercise(int routineId, String exerciseId)`; `Future<void> showAddToRoutineSheet(BuildContext context, WidgetRef ref, Exercise exercise)`.
+
+- [ ] **Step 1: Failing tests**
+  - repo: `containsExercise true after addExercise, false otherwise`.
+  - widget `adds exercise to chosen routine`: routines "Push Day"(0 items) and "Legs"; open detail of a weightReps exercise → tap "Add to routine" → tap "Push Day" → Push Day has 1 item with targetSets 3, targetReps 10, restSeconds 90; snackbar "Added to Push Day" with "Edit".
+  - widget `asks before adding a duplicate`: exercise already in Push Day → dialog "… is already in Push Day. Add again?" → Cancel leaves 1 item; Add again → 2 items.
+  - widget `new routine from sheet`: "+ New routine" → name "Pull" → routine Pull exists with the exercise.
+  - widget `hidden for archived exercise`: archived custom exercise detail shows no "Add to routine".
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. Snackbar "Edit" pushes the routine editor for that routine. **Step 4:** Run → PASS; full suite; `flutter build apk --debug`.
+- [ ] **Step 5:** Commit `feat: add exercise to routine from library`.
