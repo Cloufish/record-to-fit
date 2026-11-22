@@ -651,6 +651,8 @@ test('import replaces, not merges', () async { /* db has workout X; import backu
 
 ---
 
+> **Execution order:** Tasks 17 and 18 (at the end of this file, from the calendar & reminders addendum) run **after Task 15 and before Task 16**.
+
 ### Task 16: Release build, install, and on-device acceptance
 
 **Files:**
@@ -660,5 +662,213 @@ test('import replaces, not merges', () async { /* db has workout X; import backu
 - [ ] **Step 2:** `flutter build apk --release`. Expected: `build/app/outputs/flutter-apk/app-release.apk`; report its size.
 - [ ] **Step 3:** Install: `adb install -r build/app/outputs/flutter-apk/app-release.apk` (or copy the APK to the phone and open it, allowing "install unknown apps").
 - [ ] **Step 4: Update-keeps-data check:** log a workout and a measurement, bump `version` in `pubspec.yaml`, rebuild, `adb install -r` again. Expected: installs without uninstall; data still present.
-- [ ] **Step 5: Acceptance walk-through on the OPPO, airplane mode on:** browse library + filter home equipment; build "Push Day" and see volume warnings; run it with locked-screen rest alarm; log a warm-up and a timed plank; check muscle balance; log measurements and see chart; take front/side/back photos and compare two dates; switch to lb and back; export backup, wipe app data, import backup, verify everything returned.
+- [ ] **Step 5: Acceptance walk-through on the OPPO, airplane mode on:** browse library + filter home equipment; build "Push Day" and see volume warnings; run it with locked-screen rest alarm; log a warm-up and a timed plank; check muscle balance; log measurements and see chart; take front/side/back photos and compare two dates; switch to lb and back; export backup, wipe app data, import backup, verify everything returned. Calendar & reminders: set a weekly plan with today planned, temporarily set reminder times a few minutes ahead, lock the phone and swipe the app away → reminder arrives on time with a sensible message; start a workout → later reminders for today don't arrive; skip a future day (free skip counter drops); restart the phone → a reminder set for after the restart still arrives; restore times to 11:00/15:00/18:00.
 - [ ] **Step 6:** Commit `docs: README with build and install steps` and tag `v1.0.0`.
+
+---
+
+# Addendum — Workout Calendar & Motivational Reminders
+
+**Spec:** `docs/superpowers/specs/2026-11-22-calendar-reminders-design.md` (extends the main spec; all Global Constraints above still apply)
+
+**Execution order:** Task 17 → Task 18, after Task 15, before Task 16.
+
+## Addendum Global Constraints
+
+- Reminder times default **11:00 / 15:00 / 18:00**, editable; no reminder between **22:00 and 07:00**; master on/off toggle.
+- Reminders only on planned days, plus gap nudges on days **4, 7, 14, 21, 28** after the last workout (skipped if that date is planned). Schedule horizon **28 days**.
+- Starting any workout today cancels today's remaining reminders; discarding it restores them (schedule rebuild).
+- "Trained" on a date = a workout with local start date = that date and ≥ 1 completed non-warm-up set.
+- Streak: planned days only; kept if trained that date or the next (one-day grace); each workout keeps at most one planned day (own date first, else previous date's); a planned day is pending until its grace day ends; unplanned workouts don't add; derived, never stored.
+- Skips: **2 free skips per calendar quarter**, no carry-over, counted in the skipped date's quarter; a free skip = neutral day; a skip with none left = missed. Moving a day never uses a skip.
+- Weekly pattern is versioned by effective-from date; editing creates a version effective today; dates before the first version have no planned days.
+- Milestones: **5, 10, 25, 50, 100**, then every 50.
+- Messages: offline templates; ≥ **8 per slot** (morning/afternoon/evening) and **6 gap-nudge**; English; never mention body, weight loss or appearance; cheeky evening templates only when streak ≥ 3 or at risk; avoid the last **10** template ids; weights in the owner's unit.
+- Reminder notifications: own channel `workout_reminders` (normal sound, respects DND), ids **1000–1999** (rest alarm keeps id 1); never `cancelAll`; tap opens the Workout tab.
+- Calendar lives at the top of the Workout tab; weeks start Monday.
+
+## Addendum Review Focus
+
+1. **A missed planned day followed by a workout the next day that is itself planned** → that one workout keeps only its own day; the previous day is missed. Test: Task 17 `one workout keeps one planned day`.
+2. **Editing the weekly plan** → past marks and streak unchanged. Test: Task 17 `pattern change does not rewrite history`.
+3. **Workout started today, then discarded** → today's later reminders come back on rebuild. Test: Task 18 `discarded workout restores todays reminders`.
+4. **Owner doesn't open the app for 3 weeks** → gap nudges still scheduled within the 28-day horizon; streak facts computed as if no workouts happened. Test: Task 18 `long absence schedules gap nudges`.
+5. **Reminder rebuild must not touch the rest alarm** → id 1 never cancelled by the reminder scheduler. Test: Task 18 `rebuild only cancels reminder id range`.
+
+---
+
+### Task 17: Weekly plan, day overrides, skips, streak and calendar
+
+**Files:**
+- Modify: `lib/data/db.dart` (+ regenerate `db.g.dart`) — tables below; schema stays v1 (pre-release, edited in place)
+- Create: `lib/domain/plan.dart`, `lib/domain/streak.dart`, `lib/data/plan_repo.dart`, `lib/ui/workout/calendar_section.dart`, `lib/ui/workout/day_sheet.dart`, `lib/ui/workout/weekly_plan_screen.dart`, `lib/ui/workout/milestone_dialog.dart`
+- Modify: `lib/data/workout_repo.dart` (add `trainedDayCounts`), `lib/ui/workout/workout_tab.dart` (calendar on top), active-workout finish flow (milestone dialog), `lib/data/providers.dart`
+- Test: `test/domain/plan_test.dart`, `test/domain/streak_test.dart`, `test/data/plan_repo_test.dart`, `test/ui/calendar_section_test.dart`
+
+**Interfaces:**
+- Consumes: `WorkoutRepo`, `RoutineRepo`, `AppDatabase`, injected clock (`workoutClockProvider`), Workout tab and finish flow from Task 10.
+- Produces:
+  - Tables: `PlanVersions(id, effectiveFrom DateTime /*local midnight*/)`; `PlanVersionDays(versionId FK cascade, weekday INT 1–7 /*DateTime.monday..sunday*/, planned bool, routineId INT? FK set null)`; `DayOverrides(date DateTime PK /*local midnight*/, kind TEXT 'skip'|'planned', routineId INT? FK set null, freeSkip bool, moved bool default false)`.
+  - `class PatternDay { final bool planned; final int? routineId; }`; `class DayOverride { DateTime date; String kind; int? routineId; bool freeSkip; bool moved; }`; `class DayPlan { final DateTime date; final bool planned; final int? routineId; final bool skipped; final bool neutral /*free skip or moved source*/; }` (planned && routineId == null → shown as "Workout").
+  - `List<DayPlan> planBetween(DateTime from, DateTime to, {required List<(DateTime, Map<int, PatternDay>)> versions, required Map<DateTime, DayOverride> overrides})` — inclusive local dates; overrides win; a skip ⇒ `planned:false, skipped:true, neutral: freeSkip || moved`.
+  - `int freeSkipsLeft(DateTime date, Iterable<DayOverride> overrides)` — 2 minus free (non-moved) skips in `date`'s calendar quarter, floor 0.
+  - `enum DayMark { trained, missed, pending, plannedFuture, rest, skippedFree, skippedMissed }`
+  - `class StreakResult { final int streak; final bool atRisk; final Map<DateTime, DayMark> marks; }`
+  - `StreakResult computeStreak({required List<DayPlan> days, required Map<DateTime, int> trainedCounts, required DateTime asOf})` — rules in Addendum Global Constraints; a non-neutral skip counts as missed; `atRisk` = streak > 0 and (a pending planned day's grace ends on `asOf`, or `asOf` is planned and untrained while the previous planned day is still pending).
+  - `bool isMilestone(int streak)`; `int nextMilestone(int streak)`.
+  - `WorkoutRepo.trainedDayCounts(DateTime from, DateTime to)` → `Future<Map<DateTime, int>>` (workouts with ≥1 non-warm-up set, keyed by local start date).
+  - `PlanRepo(AppDatabase db, DateTime Function() now)`: `currentPattern()`, `setWeeklyPattern(Map<int, PatternDay>)` (new version effective today; replaces one already effective today), `planBetween(from, to)`, `freeSkipsLeft(date)`, `Future<bool> skip(DateTime date)` (returns whether it was free), `moveDay(DateTime from, DateTime to)` (source gets a `skip` override with `moved:true`; target gets `planned` with the source's routine; throws `ArgumentError` if `from` isn't a today/future planned day or `to` is past or already planned), `planOn(DateTime date, int routineId)`, `clearOverride(DateTime date)`, `Stream<void> watchChanges()`.
+  - Providers: `planRepoProvider`, `streakProvider` (StreamProvider.autoDispose<StreakResult> as of today), `calendarMonthProvider` (family by month → DayPlans + marks).
+
+- [ ] **Step 1: Write failing pure tests** (`test/domain/plan_test.dart`, `test/domain/streak_test.dart`). Fixtures: `d(n) = DateTime(2026, 11, n)` (Mon 2 … Sun 8, Mon 9); patterns `monWedFri`, `monTue`; helpers `plan(pattern, from, to)` and `planWith(pattern, skips: {date: free}, from, to)` built from `planBetween`.
+
+```dart
+test('overrides win over pattern; skip makes day unplanned', () {
+  final days = planBetween(d(2), d(8), versions: [(d(1), monWedFri)],
+      overrides: {d(4): skipOv(d(4), free: true), d(7): plannedOv(d(7), routineId: 3)});
+  expect(days.where((x) => x.planned).map((x) => x.date), [d(2), d(6), d(7)]);
+  expect(days.firstWhere((x) => x.date == d(4)).skipped, isTrue);
+});
+test('pattern change does not rewrite history', () {
+  // v1 Mon/Wed/Fri from Nov 1; v2 Sat-only from Nov 5
+  final days = planBetween(d(2), d(8), versions: [(d(1), monWedFri), (d(5), satOnly)], overrides: {});
+  expect(days.where((x) => x.planned).map((x) => x.date), [d(2), d(4), d(7)]);
+});
+test('no planned days before first version', () {
+  expect(planBetween(d(2), d(8), versions: [(d(6), monWedFri)], overrides: {}).where((x) => x.planned).map((x) => x.date), [d(6)]);
+});
+test('free skips: 2 per quarter, no carry-over, moves excluded', () {
+  expect(freeSkipsLeft(DateTime(2026, 11, 20), [skipOv(DateTime(2026, 10, 5), free: true)]), 1);
+  expect(freeSkipsLeft(DateTime(2026, 11, 20), [skipOv(DateTime(2026, 10, 5), free: true), skipOv(DateTime(2026, 11, 1), free: true)]), 0);
+  expect(freeSkipsLeft(DateTime(2026, 11, 20), [skipOv(DateTime(2026, 11, 1), free: true, moved: true)]), 2);
+  expect(freeSkipsLeft(DateTime(2027, 1, 2), [skipOv(DateTime(2026, 12, 5), free: true)]), 2);
+});
+test('kept same day and with one-day grace', () {
+  final r = computeStreak(days: plan(monWedFri, d(2), d(9)), trainedCounts: {d(2): 1, d(5): 1, d(6): 1}, asOf: d(8));
+  expect(r.streak, 3);
+});
+test('one workout keeps one planned day', () {
+  final r = computeStreak(days: plan(monTue, d(2), d(9)), trainedCounts: {d(3): 1}, asOf: d(6));
+  expect(r.marks[d(2)], DayMark.missed);
+  expect(r.marks[d(3)], DayMark.trained);
+  expect(r.streak, 1);
+});
+test('yesterday is pending, not missed, and streak at risk', () {
+  final r = computeStreak(days: plan(monWedFri, d(2), d(7)), trainedCounts: {d(2): 1}, asOf: d(5));
+  expect(r.marks[d(4)], DayMark.pending);
+  expect(r.streak, 1);
+  expect(r.atRisk, isTrue);
+});
+test('free skips neutral; skip without free counts as missed', () {
+  final a = computeStreak(days: planWith(monWedFri, skips: {d(4): true}, from: d(2), to: d(9)), trainedCounts: {d(2): 1, d(6): 1}, asOf: d(8));
+  expect(a.streak, 2);
+  expect(a.marks[d(4)], DayMark.skippedFree);
+  final b = computeStreak(days: planWith(monWedFri, skips: {d(4): false}, from: d(2), to: d(9)), trainedCounts: {d(2): 1, d(6): 1}, asOf: d(8));
+  expect(b.streak, 1);
+  expect(b.marks[d(4)], DayMark.skippedMissed);
+});
+test('unplanned workouts do not add to streak', () {
+  expect(computeStreak(days: plan(monWedFri, d(2), d(9)), trainedCounts: {d(2): 1, d(3): 1}, asOf: d(4)).streak, 1);
+});
+test('milestones', () {
+  expect([4, 5, 10, 25, 50, 100, 120, 150].map(isMilestone), [false, true, true, true, true, true, false, true]);
+  expect(nextMilestone(12), 25);
+  expect(nextMilestone(100), 150);
+});
+```
+
+- [ ] **Step 2:** `flutter test test/domain/plan_test.dart test/domain/streak_test.dart` → FAIL (undefined symbols).
+- [ ] **Step 3:** Implement `lib/domain/plan.dart` and `lib/domain/streak.dart` (pure Dart). Matching: first let every planned, non-neutral day claim a workout on its own date; then let each still-unkept planned day claim a leftover workout on the next date; a workout is used at most once. Count back from the latest non-pending planned day to the first missed/`skippedMissed` day; add kept pending days.
+- [ ] **Step 4:** Run → PASS.
+- [ ] **Step 5: Failing repo tests** (`test/data/plan_repo_test.dart`, in-memory DB, fixed clock 2026-11-04 10:00): `setWeeklyPattern twice on the same day keeps one version`; `skip uses free skips then non-free` (third skip in the quarter returns false and stores freeSkip false); `moveDay does not consume a free skip` (freeSkipsLeft unchanged; target planned with same routine); `moveDay rejects past target and already-planned target` (ArgumentError); `trainedDayCounts ignores warm-up-only workouts`.
+- [ ] **Step 6:** Run → FAIL. **Step 7:** Implement tables, `PlanRepo`, `WorkoutRepo.trainedDayCounts`; regenerate drift code. **Step 8:** Run → PASS.
+- [ ] **Step 9: UI.** `CalendarSection` at the top of the Workout tab: streak line "🔥 Streak: N planned workouts in a row" (N=0 → "Start your streak today"); Monday-first month grid with prev/next arrows; marks ✓ trained, ✗ missed/skippedMissed, ● today planned, ○ future planned, with routine name (or "Workout") under the day number; free-skipped days greyed "skip". "Edit weekly plan" → `WeeklyPlanScreen` (Mon–Sun rows, dropdown "Rest" + routines). Day tap → `DaySheet`: past → that day's workouts; today → planned routine Start / Start empty workout; future planned → "Move to…" (date picker disabling past and planned dates) and "Skip" with dialog "Use a free skip (X of 2 left this quarter)" or "No free skips left — this will count as missed"; future rest → "Plan a routine here". Widget test `calendar_section_test.dart`: one trained, one missed, today planned → finds "✓", "✗", "●" and the streak line.
+- [ ] **Step 10:** In Task 10's finish flow: after finishing, recompute the streak; if it increased and `isMilestone(streak)`, show `MilestoneDialog` ("🔥 N planned workouts in a row!").
+- [ ] **Step 11:** `flutter test` all PASS; `flutter build apk --debug` succeeds. Commit `feat: workout calendar, weekly plan, skips and streak`.
+
+---
+
+### Task 18: Reminder messages and scheduling
+
+**Files:**
+- Create: `lib/domain/reminder_facts.dart`, `lib/domain/reminder_messages.dart`, `lib/domain/reminder_schedule.dart`, `lib/platform/reminder_scheduler.dart`, `lib/ui/settings/reminder_settings_section.dart`
+- Modify: `lib/data/settings_repo.dart`, `lib/platform/notifications.dart` (port interface, channel, tap handling), `lib/main.dart` (rebuild on start/resume, timezone change), workout start/finish/discard call sites, `PlanRepo` mutation call sites, backup import success path, `lib/data/providers.dart`
+- Test: `test/domain/reminder_messages_test.dart`, `test/domain/reminder_schedule_test.dart`, `test/platform/reminder_scheduler_test.dart`, `test/data/settings_repo_test.dart` (extend), `test/ui/reminder_settings_test.dart`
+
+**Interfaces:**
+- Consumes: `PlanRepo.planBetween`, `computeStreak`, `nextMilestone` (Task 17); `WorkoutRepo.trainedDayCounts` / `lastSessionSets` / `sessionsForExercise` (Tasks 8, 17); `bestPerSession` (Task 11); `actualSets` + thresholds (Task 7); `formatWeight` + unit setting; shared notifications helper and exact-alarm check (Task 9).
+- Produces:
+  - `class ReminderSettings { final bool enabled; final List<int> minutesOfDay; static const defaults = ReminderSettings(enabled: true, minutesOfDay: [660, 900, 1080]); }`; `SettingsRepo.reminderSettings()`, `setReminderSettings(ReminderSettings)` (throws `ArgumentError` if a time is < 420 or ≥ 1320 minutes, or times are not strictly ascending, or count ≠ 3), `recentTemplateIds()` / `setRecentTemplateIds(List<String>)` (keeps last 10), `storedTimezone()` / `setStoredTimezone(String)`. Keys `reminders.enabled`, `reminders.times`, `reminders.recent`, `reminders.tz`.
+  - `enum ReminderSlot { morning, afternoon, evening, gapNudge }` (times[0..2] → morning/afternoon/evening; gap nudge uses times[0]).
+  - `class ReminderFacts { final String? routineName; final String? lastBestSet; final int streak; final int nextMilestone; final bool streakAtRisk; final String? recentPr; final String? neglectedGroup; final int? neglectedDays; final int? daysSinceLastWorkout; }`
+  - `enum Fact { routineName, lastBestSet, streak, streakAtRisk, recentPr, neglectedGroup, daysSinceLastWorkout }`
+  - `class ReminderTemplate { final String id; final ReminderSlot slot; final Set<Fact> needs; final bool cheeky; final String title; final String Function(ReminderFacts) body; }`; `final List<ReminderTemplate> reminderTemplates` — ≥ 8 morning, ≥ 8 afternoon, ≥ 8 evening (≥ 3 cheeky, ≥ 3 not), ≥ 6 gapNudge; each slot has ≥ 1 template with `needs: {}`; includes the spec's three example lines.
+  - `class ReminderMessage { final String templateId; final String title; final String body; }`; `ReminderMessage compose(ReminderSlot slot, ReminderFacts facts, {required List<String> recentIds, required Random rng})` — eligible: slot matches; every `need` present (`streak` needs > 0, `streakAtRisk` needs true); cheeky only if `streak >= 3 || streakAtRisk`; prefer ids not in `recentIds`.
+  - `class PlannedReminder { final DateTime at; final ReminderSlot slot; final DateTime forDate; }`; `List<PlannedReminder> buildSchedule({required DateTime now, required List<DayPlan> days /*today..today+27*/, required ReminderSettings settings, required DateTime? lastTrainedDate, required bool workoutStartedToday})` — sorted by `at`, only `at > now`.
+  - `Future<ReminderFacts> factsFor(DateTime forDate, {…repos})` — streak via `computeStreak(asOf: forDate)` with current trained counts (i.e. assuming no further workouts); neglected group = tracked group (threshold not off) with most days since last trained, ties → lowest 7-day sets; recent PR = an exercise whose latest session best beats all earlier sessions, within 7 days before `forDate`; last best set of the planned routine's first exercise phrased per set type ("Bench Press 80 kg × 8", "Pull-up 12 reps", "Pull-up +10 kg × 6", "Plank 60 s").
+  - `abstract class NotificationsPort { Future<List<int>> pendingIds(); Future<void> cancel(int id); Future<void> schedule(int id, DateTime at, String title, String body, {required String channelId, required bool exact, String? payload}); Future<bool> canScheduleExact(); }` + real adapter over the Task 9 plugin instance.
+  - `ReminderScheduler(NotificationsPort port, …repos, DateTime Function() now, Random rng)` with `Future<void> rebuild()` — cancels only pending ids in 1000–1999; if disabled, stops there; otherwise schedules `buildSchedule` results as ids 1000+i on channel `workout_reminders` with payload `'open:workout'`, exact if `canScheduleExact()` else inexact; persists updated recent ids. `reminderSchedulerProvider`; `requestReminderRebuild(Ref)` debounced 500 ms.
+
+- [ ] **Step 1: Failing tests** (`reminder_schedule_test.dart`, `reminder_messages_test.dart`, settings tests). Helper `plan28(from, planned: {dates})` builds 28 `DayPlan`s.
+
+```dart
+test('three slots on planned days only, past slots dropped', () {
+  final s = buildSchedule(now: DateTime(2026, 11, 4, 12), days: plan28(from: DateTime(2026, 11, 4), planned: {DateTime(2026, 11, 4), DateTime(2026, 11, 6)}),
+      settings: ReminderSettings.defaults, lastTrainedDate: DateTime(2026, 11, 3), workoutStartedToday: false);
+  expect(s.where((r) => r.forDate == DateTime(2026, 11, 4)).map((r) => r.at.hour), [15, 18]);
+  expect(s.where((r) => r.forDate == DateTime(2026, 11, 6)).map((r) => r.at.hour), [11, 15, 18]);
+  expect(s.where((r) => r.forDate == DateTime(2026, 11, 5)), isEmpty);
+});
+test('discarded workout restores todays reminders', () {
+  List<PlannedReminder> b(bool started) => buildSchedule(now: DateTime(2026, 11, 4, 12), days: plan28(from: DateTime(2026, 11, 4), planned: {DateTime(2026, 11, 4)}),
+      settings: ReminderSettings.defaults, lastTrainedDate: DateTime(2026, 11, 3), workoutStartedToday: started);
+  expect(b(true).where((r) => r.forDate == DateTime(2026, 11, 4)), isEmpty);
+  expect(b(false).where((r) => r.forDate == DateTime(2026, 11, 4)).length, 2);
+});
+test('long absence schedules gap nudges', () {
+  final s = buildSchedule(now: DateTime(2026, 11, 4, 8), days: plan28(from: DateTime(2026, 11, 4), planned: {DateTime(2026, 11, 8)}),
+      settings: ReminderSettings.defaults, lastTrainedDate: DateTime(2026, 11, 1), workoutStartedToday: false);
+  final nudges = s.where((r) => r.slot == ReminderSlot.gapNudge);
+  expect(nudges.map((r) => r.forDate.day), [5, 15, 22, 29]); // day 7 (Nov 8) is planned → no nudge
+  expect(nudges.every((r) => r.at.hour == 11), isTrue);
+});
+test('disabled → empty schedule', () {
+  expect(buildSchedule(now: DateTime(2026, 11, 4, 8), days: plan28(from: DateTime(2026, 11, 4), planned: {DateTime(2026, 11, 4)}),
+      settings: const ReminderSettings(enabled: false, minutesOfDay: [660, 900, 1080]), lastTrainedDate: null, workoutStartedToday: false), isEmpty);
+});
+test('settings reject quiet hours and unordered times', () async {
+  expect(() => repo.setReminderSettings(const ReminderSettings(enabled: true, minutesOfDay: [400, 900, 1080])), throwsArgumentError);
+  expect(() => repo.setReminderSettings(const ReminderSettings(enabled: true, minutesOfDay: [660, 1320, 1080])), throwsArgumentError);
+  expect(await repo.reminderSettings(), ReminderSettings.defaults);
+});
+test('template pool sizes and safety', () {
+  int n(ReminderSlot s) => reminderTemplates.where((t) => t.slot == s).length;
+  expect([n(ReminderSlot.morning), n(ReminderSlot.afternoon), n(ReminderSlot.evening)].every((x) => x >= 8), isTrue);
+  expect(n(ReminderSlot.gapNudge), greaterThanOrEqualTo(6));
+  final banned = RegExp(r'\b(fat|belly|flabby|lazy|ugly|skinny|weight loss|lose weight|body)\b', caseSensitive: false);
+  for (final t in reminderTemplates) {
+    expect(banned.hasMatch('${t.title} ${t.body(fullFacts)}'), isFalse, reason: t.id);
+  }
+});
+test('cheeky only when streak >= 3 or at risk', () {
+  for (var i = 0; i < 50; i++) {
+    final m = compose(ReminderSlot.evening, factsWith(streak: 1, atRisk: false), recentIds: const [], rng: Random(i));
+    expect(reminderTemplates.firstWhere((t) => t.id == m.templateId).cheeky, isFalse);
+  }
+});
+test('needs respected and recent ids avoided', () {
+  final m = compose(ReminderSlot.morning, const ReminderFacts(streak: 0, nextMilestone: 5, streakAtRisk: false), recentIds: const [], rng: Random(1));
+  expect(reminderTemplates.firstWhere((t) => t.id == m.templateId).needs, isEmpty);
+  final ids = <String>[];
+  for (var i = 0; i < 8; i++) {
+    ids.add(compose(ReminderSlot.morning, fullFacts, recentIds: ids, rng: Random(i)).templateId);
+  }
+  expect(ids.toSet().length, 8);
+});
+```
+
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement the settings additions, `reminder_messages.dart` (tone: 11:00 friendly plan, 15:00 nudge, 18:00 cheeky-or-firm last call, warm gap nudges; jokes target the streak and equipment, never the person), `reminder_schedule.dart`, `reminder_facts.dart`. **Step 4:** Run → PASS.
+- [ ] **Step 5: Failing scheduler tests** (`test/platform/reminder_scheduler_test.dart`, fake `NotificationsPort`, in-memory DB): `rebuild only cancels reminder id range` (pending [1, 1003, 1500, 2001] → cancelled exactly [1003, 1500]); `rebuild schedules ids from 1000, exact when allowed, inexact otherwise`; `disabled reminders cancel and schedule nothing`; `recent template ids persisted after rebuild (max 10)`.
+- [ ] **Step 6:** Run → FAIL. **Step 7:** Implement `NotificationsPort` + adapter, `ReminderScheduler`, channel `workout_reminders` ("Workout reminders", default importance, normal sound), tap payload `'open:workout'` → AppShell switches to the Workout tab. Wire `requestReminderRebuild` into: app start; `AppLifecycleListener.onResume` (also compare the device timezone name with `storedTimezone()`; on change re-init tz, store, rebuild); workout start/finish/discard; every `PlanRepo` mutation call site; reminder settings save; backup import success. **Step 8:** Run → PASS.
+- [ ] **Step 9:** Settings → "Reminders" section: on/off switch; three time pickers (06:30 or 22:15 shows "Reminders can't be set between 22:00 and 07:00" and doesn't save; out-of-order times show "Times must be in order"); warning banner with "Fix" (opens the Task 9 checklist) when exact alarms are unavailable. Widget test `reminder_settings_test.dart`: picking 06:30 shows the error and settings stay at defaults.
+- [ ] **Step 10:** `flutter test` all PASS; `flutter build apk --debug` succeeds. Commit `feat: motivational workout reminders`.
