@@ -127,4 +127,16 @@ void main() {
     expect(sessions[0].$2.single.weightKg, 50);
     expect(sessions[1].$2.single.weightKg, 60);
   });
+
+  test('moveWorkout shifts start, finish and sets to the new day', () async {
+    final id = await repo.start();
+    await repo.logSet(set(id, 'a', 0, 50, 5));
+    clock = DateTime(2026, 3, 1, 11);
+    await repo.finish(id);
+    await repo.moveWorkout(id, DateTime(2026, 2, 27, 23, 59));
+    final w = (await repo.watchHistory().first).single;
+    expect(w.startedAt, DateTime(2026, 2, 27, 10));
+    expect(w.finishedAt, DateTime(2026, 2, 27, 11));
+    expect((await repo.setsFor(id)).single.completedAt, DateTime(2026, 2, 27, 10));
+  });
 }

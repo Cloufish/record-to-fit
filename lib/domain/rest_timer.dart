@@ -39,7 +39,10 @@ class RestTimer {
     if (_pausedRemaining != null) {
       _pausedRemaining = _pausedRemaining! + delta;
     } else if (_endsAt != null) {
-      _endsAt = _endsAt!.add(delta);
+      // An expired timer extends from now, not from the past end time.
+      final now = _clock();
+      final base = _endsAt!.isAfter(now) ? _endsAt! : now;
+      _endsAt = base.add(delta);
     }
   }
 

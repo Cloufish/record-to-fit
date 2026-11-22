@@ -57,11 +57,13 @@ class _State extends ConsumerState<PermissionChecklistScreen>
 
   Future<void> _fix(PermissionItem item) async {
     await ref.read(permissionCheckerProvider).request(item);
+    if (!mounted) return;
     await _refresh();
   }
 
   Future<void> _ack() async {
     await ref.read(permissionCheckerProvider).acknowledgeColorOs();
+    if (!mounted) return;
     await _refresh();
   }
 

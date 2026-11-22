@@ -1,0 +1,209 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/db.dart';
+import '../../data/providers.dart';
+import '../../domain/prefill.dart';
+import '../../domain/set_type.dart';
+import '../../domain/units.dart';
+import '../common/labels.dart';
+import 'set_entry.dart';
+import 'workout_providers.dart';
+
+String describeSet(WorkoutSet s, WeightUnit unit) {
+  final text = switch (s.setType) {
+    SetType.timed => '${s.seconds ?? 0} s',
+    SetType.weightReps =>
+      '${s.weightKg == null ? '-' : formatWeight(s.weightKg!, unit)} × ${s.reps ?? 0}',
+    SetType.bodyweightReps =>
+      '${s.reps ?? 0} reps${s.weightKg == null ? '' : ' + ${formatWeight(s.weightKg!, unit)}'}',
+    SetType.assisted =>
+      '${s.reps ?? 0} reps, ${s.weightKg == null ? '-' : formatWeight(s.weightKg!, unit)} assist',
+  };
+  return s.isWarmup ? '$text (warm-up)' : text;
+}
+
+/// A finished workout: edit or delete sets, change the date, or delete it.
+class WorkoutDetailScreen extends ConsumerStatefulWidget {
+  const WorkoutDetailScreen({super.key, required this.workoutId});
+
+  final int workoutId;
+
+  @override
+  ConsumerState<WorkoutDetailScreen> createState() => _State();
+}
+
+class _State extends ConsumerState<WorkoutDetailScreen> {
+  Workout? _workout;
+  List<WorkoutSet> _sets = const [];
+  Map<String, String> _names = const {};
+  WeightUnit? _unit;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final db = ref.read(databaseProvider);
+    final repo = ref.read(workoutRepoProvider);
+    final unit = await ref.read(weightUnitProvider.future);
+    final workout = await (db.select(
+      db.workouts,
+    )..where((w) => w.id.equals(widget.workoutId))).getSingleOrNull();
+    final sets = await repo.setsFor(widget.workoutId);
+    final exercises = await db.select(db.exercises).get();
+    if (!mounted) return;
+    setState(() {
+      _unit = unit;
+      _workout = workout;
+      _sets = sets;
+      _names = {for (final e in exercises) e.id: e.name};
+    });
+  }
+
+  Future<void> _edit(WorkoutSet s) async {
+    final unit = _unit!;
+    final values = await showDialog<SetValues>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_names[s.exerciseId] ?? 'Set'),
+        content: SetEntry(
+          type: s.setType,
+          initial: SetValues(weightKg: s.weightKg, reps: s.reps, seconds: s.seconds),
+          unit: unit,
+          showWarmupToggle: false,
+          doneLabel: 'Save',
+          onDone: (v, {warmup = false}) => Navigator.of(ctx).pop(v),
+        ),
+      ),
+    );
+    if (values == null) return;
+    await ref.read(workoutRepoProvider).updateSet(
+      WorkoutSetsCompanion(
+        id: Value(s.id),
+        weightKg: Value(values.weightKg),
+        reps: Value(values.reps),
+        seconds: Value(values.seconds),
+      ),
+    );
+    await _load();
+  }
+
+  Future<void> _delete(WorkoutSet s) async {
+    await ref.read(workoutRepoProvider).deleteSet(s.id);
+    await _load();
+  }
+
+  Future<void> _changeDate() async {
+    final w = _workout!;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: w.startedAt,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now().add(const Duration(days: 1)),
+    );
+    if (picked == null) return;
+    await ref.read(workoutRepoProvider).moveWorkout(w.id, picked);
+    await _load();
+  }
+
+  Future<void> _deleteWorkout() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete workout?'),
+        content: const Text('This removes the workout and all its sets.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await ref.read(workoutRepoProvider).discard(widget.workoutId);
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = _workout;
+    final unit = _unit;
+    if (unit == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Workout')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (w == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Workout')),
+        body: const Center(child: Text('Workout not found')),
+      );
+    }
+    final groups = <String, List<WorkoutSet>>{};
+    for (final s in _sets) {
+      groups.putIfAbsent('${s.exerciseOrder}|${s.exerciseId}', () => []).add(s);
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(w.routineName ?? 'Workout'),
+        actions: [
+          IconButton(
+            key: const Key('change-date'),
+            tooltip: 'Change date',
+            icon: const Icon(Icons.event),
+            onPressed: _changeDate,
+          ),
+          IconButton(
+            key: const Key('delete-workout'),
+            tooltip: 'Delete workout',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: _deleteWorkout,
+          ),
+        ],
+      ),
+      body: ListView(
+        children: [
+          ListTile(
+            title: Text(formatDateTime(w.startedAt)),
+            subtitle: w.finishedAt == null
+                ? null
+                : Text(
+                    '${w.finishedAt!.difference(w.startedAt).inMinutes} min',
+                  ),
+          ),
+          for (final entry in groups.entries) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Text(
+                _names[entry.value.first.exerciseId] ??
+                    entry.value.first.exerciseId,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            for (final s in entry.value)
+              ListTile(
+                dense: true,
+                title: Text(describeSet(s, unit)),
+                onTap: () => _edit(s),
+                trailing: IconButton(
+                  tooltip: 'Delete set',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => _delete(s),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}

@@ -46,6 +46,17 @@ void main() {
     expect(t.endsAt, isNull);
   });
 
+  test('addSeconds on an expired timer extends from now', () {
+    var now = DateTime(2026, 11, 22, 10);
+    final t = RestTimer(clock: () => now)..start(const Duration(seconds: 60));
+    now = now.add(const Duration(minutes: 5));
+    expect(t.remaining, Duration.zero);
+    t.addSeconds(30);
+    expect(t.remaining, const Duration(seconds: 30));
+    expect(t.endsAt, now.add(const Duration(seconds: 30)));
+    expect(t.isRunning, isTrue);
+  });
+
   test('idle timer has zero remaining; addSeconds is a no-op', () {
     final t = RestTimer(clock: () => DateTime(2026));
     expect(t.remaining, Duration.zero);

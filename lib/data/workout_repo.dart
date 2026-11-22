@@ -48,6 +48,29 @@ class WorkoutRepo {
         WorkoutsCompanion(finishedAt: Value(_now())),
       );
 
+  /// Moves the workout (start, finish and every set) to the calendar day of
+  /// [day], keeping times of day, so history and volume stay consistent.
+  Future<void> moveWorkout(int workoutId, DateTime day) => _db.transaction(() async {
+    final w = await (_db.select(
+      _db.workouts,
+    )..where((w) => w.id.equals(workoutId))).getSingle();
+    final s = w.startedAt;
+    final newStart = DateTime(day.year, day.month, day.day, s.hour, s.minute, s.second);
+    final delta = newStart.difference(s);
+    if (delta == Duration.zero) return;
+    await (_db.update(_db.workouts)..where((x) => x.id.equals(workoutId))).write(
+      WorkoutsCompanion(
+        startedAt: Value(newStart),
+        finishedAt: Value(w.finishedAt?.add(delta)),
+      ),
+    );
+    for (final set in await setsFor(workoutId)) {
+      await (_db.update(_db.workoutSets)..where((x) => x.id.equals(set.id))).write(
+        WorkoutSetsCompanion(completedAt: Value(set.completedAt.add(delta))),
+      );
+    }
+  });
+
   /// Deletes the workout; its sets cascade.
   Future<void> discard(int workoutId) =>
       (_db.delete(_db.workouts)..where((w) => w.id.equals(workoutId))).go();

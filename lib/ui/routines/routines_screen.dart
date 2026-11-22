@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import '../../data/routine_repo.dart';
+import '../workout/start_workout.dart';
 import 'routine_editor_screen.dart';
 
 final routinesProvider = StreamProvider<List<RoutineWithItems>>(
@@ -55,13 +56,13 @@ class RoutinesScreen extends ConsumerWidget {
   }
 }
 
-class _RoutineCard extends StatelessWidget {
+class _RoutineCard extends ConsumerWidget {
   const _RoutineCard(this.data);
 
   final RoutineWithItems data;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final r = data.routine;
     final n = data.items.length;
     return Card(
@@ -71,10 +72,9 @@ class _RoutineCard extends StatelessWidget {
         subtitle: Text(
           '$n ${n == 1 ? 'exercise' : 'exercises'} · ${r.timesPerWeek}x per week',
         ),
-        // TODO(Task 10): enable and wire "Start" to begin a workout.
-        trailing: const FilledButton.tonal(
-          onPressed: null,
-          child: Text('Start'),
+        trailing: FilledButton.tonal(
+          onPressed: () => startWorkout(context, ref, routineId: r.id),
+          child: const Text('Start'),
         ),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(

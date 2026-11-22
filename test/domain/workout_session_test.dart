@@ -149,4 +149,26 @@ void main() {
     expect(st.exercises[2].done.length, 1);
     expect(st.currentOrder, 0);
   });
+
+  test('concurrent completeSet calls log exactly one row', () async {
+    final c = container();
+    final s = c.read(workoutSessionProvider.notifier);
+    await s.startFromRoutine(routineId);
+    final f1 = s.completeSet(v);
+    final f2 = s.completeSet(v);
+    await Future.wait([f1, f2]);
+    final st = c.read(workoutSessionProvider);
+    expect(st.exercises[0].done.length, 1);
+    expect(await WorkoutRepo(db).setsFor(st.workoutId!), hasLength(1));
+  });
+
+  test('discard deletes the workout and resets the session', () async {
+    final c = container();
+    final s = c.read(workoutSessionProvider.notifier);
+    await s.startFromRoutine(routineId);
+    await s.completeSet(v);
+    await s.discard();
+    expect(c.read(workoutSessionProvider).workoutId, isNull);
+    expect(await WorkoutRepo(db).unfinished(), isNull);
+  });
 }

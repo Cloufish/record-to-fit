@@ -51,14 +51,21 @@ class AndroidPermissionChecker implements PermissionChecker {
   Future<void> request(PermissionItem item) async {
     switch (item) {
       case PermissionItem.notifications:
-        await Permission.notification.request();
+        await _requestOrOpenSettings(Permission.notification);
       case PermissionItem.exactAlarm:
         await (await androidNotifications())?.requestExactAlarmsPermission();
       case PermissionItem.batteryOptimization:
-        await Permission.ignoreBatteryOptimizations.request();
+        await _requestOrOpenSettings(Permission.ignoreBatteryOptimizations);
       case PermissionItem.colorOsBackground:
         await openAppSettings();
     }
+  }
+
+  /// Android stops showing the system prompt after repeated denials; the only
+  /// way forward is the app settings page.
+  Future<void> _requestOrOpenSettings(Permission p) async {
+    final status = await p.request();
+    if (status.isPermanentlyDenied) await openAppSettings();
   }
 
   @override

@@ -147,8 +147,21 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     );
   }
 
+  Future<Duration>? _inFlight;
+
   /// Persists the set immediately and returns the rest to run afterwards.
-  Future<Duration> completeSet(SetValues v, {bool warmup = false}) async {
+  ///
+  /// Re-entrancy safe: a call made while another is pending shares its result
+  /// instead of logging a duplicate set (double-tap protection).
+  Future<Duration> completeSet(SetValues v, {bool warmup = false}) {
+    final pending = _inFlight;
+    if (pending != null) return pending;
+    final f = _completeSet(v, warmup: warmup);
+    _inFlight = f;
+    return f.whenComplete(() => _inFlight = null);
+  }
+
+  Future<Duration> _completeSet(SetValues v, {bool warmup = false}) async {
     final workoutId = state.workoutId;
     final cur = state.current;
     if (workoutId == null || cur == null) {
@@ -234,6 +247,14 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     final id = state.workoutId;
     if (id == null) return;
     await ref.read(workoutRepoProvider).finish(id);
+    state = const WorkoutSessionState();
+  }
+
+  /// Deletes the in-progress workout and its sets.
+  Future<void> discard() async {
+    final id = state.workoutId;
+    if (id == null) return;
+    await ref.read(workoutRepoProvider).discard(id);
     state = const WorkoutSessionState();
   }
 
