@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
 import '../../data/settings_repo.dart';
+import '../../platform/permissions.dart';
 import '../../platform/reminder_scheduler.dart';
 import '../workout/permission_checklist_screen.dart';
 
@@ -13,6 +14,16 @@ final _reminderSettingsProvider = StreamProvider<ReminderSettings>(
 /// Whether exact alarms are allowed; reminders run late without them.
 final reminderExactAllowedProvider = FutureProvider.autoDispose<bool>(
   (ref) => ref.watch(notificationsPortProvider).canScheduleExact(),
+);
+
+/// Whether the notification permission is granted; without it no reminder is
+/// ever shown.
+final reminderNotificationsAllowedProvider = FutureProvider.autoDispose<bool>(
+  (ref) async =>
+      (await ref
+          .watch(permissionCheckerProvider)
+          .checkAll())[PermissionItem.notifications] ==
+      true,
 );
 
 String formatMinutes(int minutes) {
@@ -62,13 +73,14 @@ class _State extends ConsumerState<ReminderSettingsSection> {
     await _save(current.copyWith(minutesOfDay: times));
   }
 
-  Future<void> _fixExactAlarms() async {
+  Future<void> _openChecklist() async {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => const PermissionChecklistScreen(),
       ),
     );
     ref.invalidate(reminderExactAllowedProvider);
+    ref.invalidate(reminderNotificationsAllowedProvider);
     if (mounted) requestReminderRebuildFromUi(ref);
   }
 
@@ -77,6 +89,9 @@ class _State extends ConsumerState<ReminderSettingsSection> {
     final settings = ref.watch(_reminderSettingsProvider).value;
     if (settings == null) return const SizedBox.shrink();
     final exactAllowed = ref.watch(reminderExactAllowedProvider).value;
+    final notificationsAllowed = ref
+        .watch(reminderNotificationsAllowedProvider)
+        .value;
     final scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -88,6 +103,23 @@ class _State extends ConsumerState<ReminderSettingsSection> {
           value: settings.enabled,
           onChanged: (v) => _save(settings.copyWith(enabled: v)),
         ),
+        if (settings.enabled && notificationsAllowed == false)
+          Card(
+            key: const Key('reminders-notifications-warning'),
+            color: scheme.errorContainer,
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: ListTile(
+              leading: Icon(Icons.warning_amber, color: scheme.error),
+              title: const Text(
+                'Notifications are off, so reminders will not be shown.',
+              ),
+              trailing: TextButton(
+                key: const Key('reminders-notifications-fix'),
+                onPressed: _openChecklist,
+                child: const Text('Fix'),
+              ),
+            ),
+          ),
         if (settings.enabled && exactAllowed == false)
           Card(
             key: const Key('reminders-exact-warning'),
@@ -99,7 +131,7 @@ class _State extends ConsumerState<ReminderSettingsSection> {
                 'Exact alarms are off, so reminders may arrive late.',
               ),
               trailing: TextButton(
-                onPressed: _fixExactAlarms,
+                onPressed: _openChecklist,
                 child: const Text('Fix'),
               ),
             ),

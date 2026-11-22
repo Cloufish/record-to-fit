@@ -5,6 +5,7 @@ import 'package:record_to_fit/data/db.dart';
 import 'package:record_to_fit/data/providers.dart';
 import 'package:record_to_fit/data/settings_repo.dart';
 import 'package:record_to_fit/platform/notifications.dart';
+import 'package:record_to_fit/platform/permissions.dart';
 import 'package:record_to_fit/platform/reminder_scheduler.dart';
 import 'package:record_to_fit/ui/settings/reminder_settings_section.dart';
 
@@ -37,6 +38,24 @@ class _Port implements NotificationsPort {
   Future<String> localTimezone() async => 'UTC';
 }
 
+class _Checker implements PermissionChecker {
+  _Checker({required this.notifications});
+
+  final bool notifications;
+
+  @override
+  Future<Map<PermissionItem, bool>> checkAll() async => {
+    for (final p in PermissionItem.values)
+      p: p == PermissionItem.notifications ? notifications : true,
+  };
+
+  @override
+  Future<void> request(PermissionItem item) async {}
+
+  @override
+  Future<void> acknowledgeColorOs() async {}
+}
+
 void main() {
   late AppDatabase db;
   late SettingsRepo repo;
@@ -50,7 +69,11 @@ void main() {
     }
   }
 
-  Future<void> pumpSection(WidgetTester t, {bool exact = true}) async {
+  Future<void> pumpSection(
+    WidgetTester t, {
+    bool exact = true,
+    bool notifications = true,
+  }) async {
     db = AppDatabase.forTesting();
     repo = SettingsRepo(db);
     await t.pumpWidget(
@@ -58,6 +81,9 @@ void main() {
         overrides: [
           databaseProvider.overrideWithValue(db),
           notificationsPortProvider.overrideWithValue(_Port(exact: exact)),
+          permissionCheckerProvider.overrideWithValue(
+            _Checker(notifications: notifications),
+          ),
         ],
         child: const MaterialApp(
           home: Scaffold(
@@ -159,6 +185,30 @@ void main() {
   testWidgets('no warning when exact alarms are allowed', (t) async {
     await pumpSection(t);
     expect(find.byKey(const Key('reminders-exact-warning')), findsNothing);
+    await tearDownScreen(t);
+  });
+
+  testWidgets('warns with a Fix button when notifications are not granted', (
+    t,
+  ) async {
+    await pumpSection(t, notifications: false);
+    expect(
+      find.byKey(const Key('reminders-notifications-warning')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('reminders-notifications-fix')),
+      findsOneWidget,
+    );
+    await tearDownScreen(t);
+  });
+
+  testWidgets('no notification warning when granted', (t) async {
+    await pumpSection(t);
+    expect(
+      find.byKey(const Key('reminders-notifications-warning')),
+      findsNothing,
+    );
     await tearDownScreen(t);
   });
 }
