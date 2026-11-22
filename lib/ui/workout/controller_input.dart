@@ -39,6 +39,10 @@ class _ControllerInputState extends ConsumerState<ControllerInput> {
   late final ControllerPressFilter _filter;
   DateTime? _undoArmedAt;
 
+  /// The set the undo prompt was shown for; confirming needs it to still be
+  /// the latest one.
+  int? _undoArmedSetId;
+
   DateTime _now() => ref.read(workoutClockProvider)();
 
   @override
@@ -65,7 +69,10 @@ class _ControllerInputState extends ConsumerState<ControllerInput> {
     final action = mapping.actionFor(event.logicalKey.keyId);
     if (action == null) return false;
     // Swallow repeats of a mapped key too, so a held button does nothing.
-    if (event is KeyDownEvent && _filter.accept(action)) _run(action);
+    if (event is KeyDownEvent && _filter.accept(action)) {
+      if (action != ControllerAction.undoLastSet) _undoArmedSetId = null;
+      _run(action);
+    }
     return true;
   }
 
@@ -135,24 +142,32 @@ class _ControllerInputState extends ConsumerState<ControllerInput> {
     final last = ref.read(workoutSessionProvider).lastLoggedSet;
     if (last == null) {
       _undoArmedAt = null;
+      _undoArmedSetId = null;
       _say('Nothing to undo');
       return;
     }
-    final number = last.$2.setIndex + 1;
+    final set = last.$2;
+    final label = set.isWarmup
+        ? 'warm-up set'
+        : 'set ${last.$1.workingSetsDone}';
     final armed = _undoArmedAt;
-    if (armed == null || _now().difference(armed) > _undoWindow) {
+    if (armed == null ||
+        _undoArmedSetId != set.id ||
+        _now().difference(armed) > _undoWindow) {
       _undoArmedAt = _now();
-      _say('Press again to undo set $number');
+      _undoArmedSetId = set.id;
+      _say('Press again to undo $label');
       return;
     }
     _undoArmedAt = null;
+    _undoArmedSetId = null;
     final undone = await ref
         .read(workoutSessionProvider.notifier)
         .undoLastSet();
     if (!undone) return;
     // The rest that followed that set no longer applies.
     await ref.read(restControllerProvider.notifier).cancel();
-    _say('Set $number undone');
+    _say('Undone: $label');
   }
 
   @override

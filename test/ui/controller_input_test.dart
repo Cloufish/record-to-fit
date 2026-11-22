@@ -225,6 +225,25 @@ void main() {
     await teardown(t);
   });
 
+  testWidgets('undo prompt does not carry over to a newer set', (t) async {
+    await pumpShell(t);
+    await mapUndo(t);
+    await press(t, keyA);
+    now = now.add(const Duration(seconds: 1));
+    await press(t, keyU);
+    expect(find.text('Press again to undo set 1'), findsOneWidget);
+
+    now = now.add(const Duration(seconds: 1));
+    await press(t, keyA);
+    expect(await rows(t), hasLength(2));
+
+    now = now.add(const Duration(seconds: 1));
+    await press(t, keyU);
+    expect(await rows(t), hasLength(2));
+    expect(find.text('Press again to undo set 2'), findsOneWidget);
+    await teardown(t);
+  });
+
   testWidgets('a second undo press after 3 s only re-prompts', (t) async {
     await pumpShell(t);
     await mapUndo(t);
