@@ -7,19 +7,26 @@ import '../../domain/plan.dart';
 import '../../platform/reminder_scheduler.dart';
 import '../common/labels.dart';
 import '../routines/routines_screen.dart';
-import 'start_workout.dart';
 import 'workout_detail_screen.dart';
+
+/// The sheet's request to start a workout; the caller (which outlives the
+/// sheet) performs the start. [routineId] null means an empty workout.
+class DayStartRequest {
+  const DayStartRequest({this.routineId});
+  final int? routineId;
+}
 
 /// Bottom sheet for a tapped calendar day. [routineName] is the planned
 /// routine's name (null for a deleted routine or an unnamed "Workout").
-Future<void> showDaySheet(
+/// Resolves to a [DayStartRequest] when the user chose to start a workout.
+Future<DayStartRequest?> showDaySheet(
   BuildContext context,
   WidgetRef ref,
   DayPlan day, {
   required String? routineName,
 }) {
   final today = dayOf(ref.read(workoutClockProvider)());
-  return showModalBottomSheet<void>(
+  return showModalBottomSheet<DayStartRequest>(
     context: context,
     showDragHandle: true,
     builder: (_) => DaySheet(day: day, today: today, routineName: routineName),
@@ -77,12 +84,8 @@ class DaySheet extends ConsumerWidget {
   }
 
   Widget _today(BuildContext context, WidgetRef ref) {
-    void start({int? routineId}) {
-      final nav = Navigator.of(context);
-      nav.pop();
-      // Use the page's context, not the (now closed) sheet's.
-      startWorkout(nav.context, ref, routineId: routineId);
-    }
+    void start({int? routineId}) =>
+        Navigator.of(context).pop(DayStartRequest(routineId: routineId));
 
     return Column(
       children: [

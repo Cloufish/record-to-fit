@@ -6,6 +6,7 @@ import '../../domain/plan.dart';
 import '../../domain/streak.dart';
 import '../routines/routines_screen.dart';
 import 'day_sheet.dart';
+import 'start_workout.dart';
 import 'weekly_plan_screen.dart';
 
 const _monthNames = [
@@ -172,6 +173,18 @@ class _State extends ConsumerState<CalendarSection> {
     );
   }
 
+  Future<void> _openDay(DayPlan plan, String? routineName) async {
+    final request = await showDaySheet(
+      context,
+      ref,
+      plan,
+      routineName: routineName,
+    );
+    if (request == null || !mounted) return;
+    // This section outlives the sheet, so its ref/context stay valid.
+    await startWorkout(context, ref, routineId: request.routineId);
+  }
+
   Widget _cell(
     BuildContext context,
     DateTime date,
@@ -194,8 +207,7 @@ class _State extends ConsumerState<CalendarSection> {
     final label = plan.planned ? (names[plan.routineId] ?? 'Workout') : null;
     return InkWell(
       key: Key('day-${date.day}'),
-      onTap: () =>
-          showDaySheet(context, ref, plan, routineName: names[plan.routineId]),
+      onTap: () => _openDay(plan, names[plan.routineId]),
       child: Container(
         height: 58,
         margin: const EdgeInsets.all(1),
