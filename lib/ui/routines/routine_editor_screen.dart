@@ -27,10 +27,6 @@ String routineItemSummary(RoutineExercise item, Exercise exercise) {
   return '$work · $rest';
 }
 
-final _weightUnitProvider = StreamProvider<WeightUnit>(
-  (ref) => ref.watch(settingsRepoProvider).watchWeightUnit(),
-);
-
 class RoutineEditorScreen extends ConsumerStatefulWidget {
   const RoutineEditorScreen({super.key, required this.routineId});
 
@@ -187,11 +183,19 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
             key: ValueKey(item.id),
             title: Text(exercise.name),
             subtitle: Text(routineItemSummary(item, exercise)),
-            onTap: () => showModalBottomSheet<void>(
-              context: context,
-              isScrollControlled: true,
-              builder: (_) => _ItemEditSheet(item: item, exercise: exercise),
-            ),
+            onTap: () async {
+              final unit = await ref.read(settingsRepoProvider).weightUnit();
+              if (!context.mounted) return;
+              await showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                builder: (_) => _ItemEditSheet(
+                  item: item,
+                  exercise: exercise,
+                  unit: unit,
+                ),
+              );
+            },
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -214,8 +218,13 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
 }
 
 class _ItemEditSheet extends ConsumerStatefulWidget {
-  const _ItemEditSheet({required this.item, required this.exercise});
+  const _ItemEditSheet({
+    required this.item,
+    required this.exercise,
+    required this.unit,
+  });
 
+  final WeightUnit unit;
   final RoutineExercise item;
   final Exercise exercise;
 
@@ -232,7 +241,14 @@ class _ItemEditSheetState extends ConsumerState<_ItemEditSheet> {
     text: '${widget.item.targetSeconds ?? ''}',
   );
   late final _rest = TextEditingController(text: '${widget.item.restSeconds}');
-  TextEditingController? _weight;
+  late final String _initialWeightText = () {
+    final kg = widget.item.targetWeightKg;
+    if (kg == null) return '';
+    var t = toDisplay(kg, widget.unit).toStringAsFixed(1);
+    if (t.endsWith('.0')) t = t.substring(0, t.length - 2);
+    return t;
+  }();
+  late final _weight = TextEditingController(text: _initialWeightText);
 
   SetType get _type => widget.exercise.setType;
   bool get _hasWeight =>
@@ -240,19 +256,20 @@ class _ItemEditSheetState extends ConsumerState<_ItemEditSheet> {
 
   @override
   void dispose() {
-    for (final c in [_sets, _reps, _seconds, _rest, ?_weight]) {
+    for (final c in [_sets, _reps, _seconds, _rest, _weight]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  Future<void> _save(WeightUnit unit) async {
+  Future<void> _save() async {
+    final unit = widget.unit;
     final sets = int.tryParse(_sets.text.trim());
     final rest = int.tryParse(_rest.text.trim());
     final reps = int.tryParse(_reps.text.trim());
     final seconds = int.tryParse(_seconds.text.trim());
     final weight = double.tryParse(
-      _weight?.text.trim().replaceAll(',', '.') ?? '',
+      _weight.text.trim().replaceAll(',', '.'),
     );
     final timed = _type == SetType.timed;
     await ref
@@ -268,9 +285,13 @@ class _ItemEditSheetState extends ConsumerState<_ItemEditSheet> {
             ),
             targetReps: Value(timed ? null : reps),
             targetSeconds: Value(timed ? (seconds ?? 30) : null),
-            targetWeightKg: Value(
-              _hasWeight && weight != null ? toKg(weight, unit) : null,
-            ),
+            // Only rewrite the weight if the user changed the text, so a
+            // plain re-save never drifts the stored kg value.
+            targetWeightKg: !_hasWeight
+                ? const Value(null)
+                : _weight.text.trim() == _initialWeightText
+                ? const Value.absent()
+                : Value(weight != null ? toKg(weight, unit) : null),
           ),
         );
     if (mounted) Navigator.of(context).pop();
@@ -292,13 +313,7 @@ class _ItemEditSheetState extends ConsumerState<_ItemEditSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final unit = ref.watch(_weightUnitProvider).value ?? WeightUnit.kg;
-    if (_hasWeight && _weight == null) {
-      final kg = widget.item.targetWeightKg;
-      _weight = TextEditingController(
-        text: kg == null ? '' : formatWeight(kg, unit).split(' ').first,
-      );
-    }
+    final unit = widget.unit;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
@@ -319,7 +334,7 @@ class _ItemEditSheetState extends ConsumerState<_ItemEditSheet> {
                 _field(_reps, 'Target reps (optional)'),
               if (_hasWeight)
                 _field(
-                  _weight!,
+                  _weight,
                   'Target weight (${unit.name}, optional)',
                   decimal: true,
                 ),
@@ -327,7 +342,7 @@ class _ItemEditSheetState extends ConsumerState<_ItemEditSheet> {
               Align(
                 alignment: Alignment.centerRight,
                 child: FilledButton(
-                  onPressed: () => _save(unit),
+                  onPressed: () => _save(),
                   child: const Text('Save'),
                 ),
               ),
