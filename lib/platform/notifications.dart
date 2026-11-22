@@ -5,9 +5,17 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
-/// Notification id reserved for the rest alarm. Other features must use
-/// different ids and must never `cancelAll()`.
+/// Reserved notification ids (never `cancelAll()`):
+///   1         rest alarm
+///   500       workout foreground service
+///   1000-1999 workout reminders
+///
+/// Id reserved for the rest alarm.
 const restAlarmNotificationId = 1;
+
+/// Id of the workout foreground-service notification. The plugin default
+/// (1000) would collide with the reminder range.
+const workoutServiceNotificationId = 500;
 
 /// Reminder notifications use ids in `[reminderIdStart, reminderIdEnd)`.
 const reminderIdStart = 1000;
@@ -30,13 +38,35 @@ Stream<String> get notificationTaps => _taps.stream;
 Future<void>? _init;
 
 /// Initialises timezone data (local zone for `zonedSchedule`) and the plugin.
-/// Safe to call repeatedly; initialisation runs once.
-Future<void> ensureNotificationsInitialised() => _init ??= _initialise();
+/// Safe to call repeatedly; initialisation runs once on success, and is retried
+/// by the next call after a failure.
+Future<void> ensureNotificationsInitialised() async {
+  final running = _init ??= _initialise();
+  try {
+    await running;
+  } catch (_) {
+    if (identical(_init, running)) _init = null;
+    rethrow;
+  }
+}
+
+/// Points `tz.local` at the device zone and returns its name; falls back to
+/// UTC if the lookup fails (a wrong zone only shifts reminders, whereas a
+/// failed init would lose them all).
+Future<String> setLocalZoneOrUtc() async {
+  try {
+    final zone = (await FlutterTimezone.getLocalTimezone()).identifier;
+    tz.setLocalLocation(tz.getLocation(zone));
+    return zone;
+  } catch (_) {
+    tz.setLocalLocation(tz.UTC);
+    return 'UTC';
+  }
+}
 
 Future<void> _initialise() async {
   tzdata.initializeTimeZones();
-  final zone = (await FlutterTimezone.getLocalTimezone()).identifier;
-  tz.setLocalLocation(tz.getLocation(zone));
+  await setLocalZoneOrUtc();
   await notificationsPlugin.initialize(
     settings: const InitializationSettings(
       android: AndroidInitializationSettings('@mipmap/ic_launcher'),
@@ -156,8 +186,6 @@ class PluginNotificationsPort implements NotificationsPort {
   @override
   Future<String> localTimezone() async {
     await ensureNotificationsInitialised();
-    final zone = (await FlutterTimezone.getLocalTimezone()).identifier;
-    tz.setLocalLocation(tz.getLocation(zone));
-    return zone;
+    return setLocalZoneOrUtc();
   }
 }

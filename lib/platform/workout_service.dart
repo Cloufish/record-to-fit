@@ -1,6 +1,8 @@
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'notifications.dart';
+
 /// Keeps the process alive during a workout via an ongoing notification.
 abstract class WorkoutService {
   Future<void> start(String title);
@@ -41,6 +43,7 @@ class ForegroundWorkoutService implements WorkoutService {
       return;
     }
     await FlutterForegroundTask.startService(
+      serviceId: workoutServiceNotificationId,
       serviceTypes: [ForegroundServiceTypes.specialUse],
       notificationTitle: _title,
       notificationText: title,
