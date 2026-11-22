@@ -35,7 +35,8 @@ class ReminderFacts {
     this.daysSinceLastWorkout,
   });
 
-  /// The planned routine's name; null on unplanned days or a plain "Workout".
+  /// The planned routine's name; null on unplanned days and for a planned day
+  /// without a (surviving) routine, which is shown as "Workout".
   final String? routineName;
 
   /// e.g. "Bench Press 80 kg × 8".
@@ -324,8 +325,9 @@ final List<ReminderTemplate> reminderTemplates = [
     needs: {Fact.streak},
     title: 'Streak check',
     body: (f) =>
-        'Streak check: ${f.streak} planned workouts in a row. Let\'s make '
-        'it ${f.streak + 1}.',
+        'Streak check: ${f.streak} planned '
+        '${f.streak == 1 ? 'workout' : 'workouts'} in a row. '
+        'Let\'s make it ${f.streak + 1}.',
   ),
   ReminderTemplate(
     id: 'eve-neglected',

@@ -7,6 +7,7 @@ import 'package:record_to_fit/data/routine_repo.dart';
 import 'package:record_to_fit/data/settings_repo.dart';
 import 'package:record_to_fit/data/workout_repo.dart';
 import 'package:record_to_fit/domain/plan.dart';
+import 'package:record_to_fit/domain/set_type.dart';
 import 'package:record_to_fit/platform/notifications.dart';
 import 'package:record_to_fit/platform/reminder_scheduler.dart';
 
@@ -33,6 +34,12 @@ class Scheduled {
 class FakePort implements NotificationsPort {
   FakePort({this.pending = const [], this.exact = true});
 
+  /// Makes the permission check fail, i.e. a failure while computing.
+  bool failCheck = false;
+
+  /// Exact scheduling of this id throws, like a revoked permission.
+  int? failExactId;
+
   List<int> pending;
   bool exact;
   final cancelled = <int>[];
@@ -53,11 +60,16 @@ class FakePort implements NotificationsPort {
     required String channelId,
     required bool exact,
     String? payload,
-  }) async =>
-      scheduled.add(Scheduled(id, at, title, body, channelId, exact, payload));
+  }) async {
+    if (exact && id == failExactId) throw StateError("exact refused");
+    scheduled.add(Scheduled(id, at, title, body, channelId, exact, payload));
+  }
 
   @override
-  Future<bool> canScheduleExact() async => exact;
+  Future<bool> canScheduleExact() async {
+    if (failCheck) throw StateError("check failed");
+    return exact;
+  }
 
   @override
   Future<String> localTimezone() async => 'Europe/Warsaw';
@@ -162,5 +174,72 @@ void main() {
         if (port.scheduled[i].id == 1000) i,
     ];
     expect(starts, [0, 84]);
+  });
+
+  test(
+    'a failure while computing leaves pending reminders untouched',
+    () async {
+      final port = FakePort(pending: [1000, 1001])..failCheck = true;
+      await expectLater(make(port).rebuild(), throwsStateError);
+      expect(port.cancelled, isEmpty);
+      expect(port.scheduled, isEmpty);
+    },
+  );
+
+  test(
+    'a refused exact alarm is retried inexact, others still scheduled',
+    () async {
+      final port = FakePort()..failExactId = 1005;
+      await make(port).rebuild();
+      expect(port.scheduled.length, 84);
+      final retried = port.scheduled.singleWhere((s) => s.id == 1005);
+      expect(retried.exact, isFalse);
+      expect(
+        port.scheduled.where((s) => s.id != 1005).every((s) => s.exact),
+        isTrue,
+      );
+    },
+  );
+
+  test('a long absence schedules gap nudges at the first slot time', () async {
+    // No planned days; last workout 21 days before now.
+    await PlanRepo(db, () => now).setWeeklyPattern({});
+    final last = DateTime(2026, 10, 14, 10);
+    final id = await db
+        .into(db.workouts)
+        .insert(WorkoutsCompanion.insert(startedAt: last));
+    await db
+        .into(db.exercises)
+        .insert(
+          ExercisesCompanion.insert(
+            id: 'x',
+            name: 'X',
+            category: 'strength',
+            primaryMuscles: const ['chest'],
+            secondaryMuscles: const [],
+            instructions: const [],
+            images: const [],
+            setType: SetType.weightReps,
+            isCustom: false,
+          ),
+        );
+    await db
+        .into(db.workoutSets)
+        .insert(
+          WorkoutSetsCompanion.insert(
+            workoutId: id,
+            exerciseId: 'x',
+            exerciseOrder: 0,
+            setIndex: 0,
+            setType: SetType.weightReps,
+            completedAt: last,
+          ),
+        );
+    final port = FakePort();
+    await make(port).rebuild();
+    expect(port.scheduled.map((s) => s.at), [
+      DateTime(2026, 11, 4, 11),
+      DateTime(2026, 11, 11, 11),
+    ]);
   });
 }

@@ -66,54 +66,80 @@ class ReminderScheduler {
       // Not fatal: reminders still schedule against the current local time.
     }
 
+    final settings = await _settings.reminderSettings();
+    final planned = <(int, DateTime, ReminderMessage)>[];
+    var exact = false;
+    final recent = await _settings.recentTemplateIds();
+    if (settings.enabled) {
+      // Everything is computed before anything is cancelled, so a failure here
+      // leaves the previous reminders in place.
+      final now = _now();
+      final today = dayOf(now);
+      final days = await _plan.planBetween(
+        today,
+        addDays(today, reminderHorizonDays - 1),
+      );
+      final facts = await ReminderFactsLoader.load(
+        plan: _plan,
+        workouts: _workouts,
+        routines: _routines,
+        settings: _settings,
+        now: now,
+        horizonEnd: addDays(today, reminderHorizonDays - 1),
+      );
+      final schedule = buildSchedule(
+        now: now,
+        days: days,
+        settings: settings,
+        lastTrainedDate: facts.lastTrainedDate,
+        workoutStartedToday: (await _workouts.workoutsOn(today)).isNotEmpty,
+      );
+      exact = await _port.canScheduleExact();
+      final factsByDate = <DateTime, ReminderFacts>{};
+      for (var i = 0; i < schedule.length; i++) {
+        final r = schedule[i];
+        final f = factsByDate[r.forDate] ??= await facts.factsFor(r.forDate);
+        final message = compose(r.slot, f, recentIds: recent, rng: _rng);
+        recent.add(message.templateId);
+        if (recent.length > 10) recent.removeAt(0);
+        planned.add((reminderIdStart + i, r.at, message));
+      }
+    }
+
     for (final id in await _port.pendingIds()) {
       if (id >= reminderIdStart && id < reminderIdEnd) await _port.cancel(id);
     }
-    final settings = await _settings.reminderSettings();
-    if (!settings.enabled) return;
-
-    final now = _now();
-    final today = dayOf(now);
-    final days = await _plan.planBetween(
-      today,
-      addDays(today, reminderHorizonDays - 1),
-    );
-    final facts = await ReminderFactsLoader.load(
-      plan: _plan,
-      workouts: _workouts,
-      routines: _routines,
-      settings: _settings,
-      now: now,
-      horizonEnd: addDays(today, reminderHorizonDays - 1),
-    );
-    final schedule = buildSchedule(
-      now: now,
-      days: days,
-      settings: settings,
-      lastTrainedDate: facts.lastTrainedDate,
-      workoutStartedToday: (await _workouts.workoutsOn(today)).isNotEmpty,
-    );
-    final exact = await _port.canScheduleExact();
-
-    final recent = await _settings.recentTemplateIds();
-    final factsByDate = <DateTime, ReminderFacts>{};
-    for (var i = 0; i < schedule.length; i++) {
-      final r = schedule[i];
-      final f = factsByDate[r.forDate] ??= await facts.factsFor(r.forDate);
-      final message = compose(r.slot, f, recentIds: recent, rng: _rng);
-      recent.add(message.templateId);
-      if (recent.length > 10) recent.removeAt(0);
-      await _port.schedule(
-        reminderIdStart + i,
-        r.at,
-        message.title,
-        message.body,
-        channelId: reminderChannelId,
-        exact: exact,
-        payload: openWorkoutPayload,
-      );
+    for (final (id, at, message) in planned) {
+      await _scheduleOne(id, at, message, exact);
     }
-    await _settings.setRecentTemplateIds(recent);
+    if (settings.enabled) await _settings.setRecentTemplateIds(recent);
+  }
+
+  /// Schedules one reminder; if an exact alarm is refused (e.g. permission
+  /// revoked meanwhile) it is retried inexact, and a second failure only
+  /// loses that one reminder.
+  Future<void> _scheduleOne(
+    int id,
+    DateTime at,
+    ReminderMessage m,
+    bool exact,
+  ) async {
+    for (final useExact in exact ? [true, false] : [false]) {
+      try {
+        await _port.schedule(
+          id,
+          at,
+          m.title,
+          m.body,
+          channelId: reminderChannelId,
+          exact: useExact,
+          payload: openWorkoutPayload,
+        );
+        return;
+      } catch (_) {
+        // Try the next mode, then give up on this reminder only.
+      }
+    }
   }
 }
 
