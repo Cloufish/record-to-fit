@@ -6,7 +6,10 @@ import 'plan.dart';
 import 'reminder_messages.dart';
 
 /// Days after the last workout on which a gap nudge is sent.
-const gapNudgeDays = [4, 7, 14, 21, 28];
+/// Gap nudges fall on day 4, day 7, then every 7 days while no workout is
+/// logged (the schedule horizon is the only limit).
+bool isGapNudgeDay(int daysSinceLast) =>
+    daysSinceLast == 4 || (daysSinceLast >= 7 && daysSinceLast % 7 == 0);
 
 class PlannedReminder {
   const PlannedReminder({
@@ -45,9 +48,6 @@ List<PlannedReminder> buildSchedule({
     ReminderSlot.evening,
   ];
   final last = lastTrainedDate == null ? null : dayOf(lastTrainedDate);
-  final nudgeDates = last == null
-      ? const <DateTime>{}
-      : {for (final n in gapNudgeDays) addDays(last, n)};
 
   final out = <PlannedReminder>[];
   for (final d in days) {
@@ -64,7 +64,14 @@ List<PlannedReminder> buildSchedule({
           ),
         );
       }
-    } else if (nudgeDates.contains(date)) {
+    } else if (last != null &&
+        isGapNudgeDay(
+          DateTime.utc(
+            date.year,
+            date.month,
+            date.day,
+          ).difference(DateTime.utc(last.year, last.month, last.day)).inDays,
+        )) {
       out.add(
         PlannedReminder(
           at: _at(date, times[0]),

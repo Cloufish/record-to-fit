@@ -240,6 +240,8 @@ void main() {
     expect(port.scheduled.map((s) => s.at), [
       DateTime(2026, 11, 4, 11),
       DateTime(2026, 11, 11, 11),
+      DateTime(2026, 11, 18, 11),
+      DateTime(2026, 11, 25, 11),
     ]);
   });
 }

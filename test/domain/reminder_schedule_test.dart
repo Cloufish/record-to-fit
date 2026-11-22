@@ -120,4 +120,22 @@ void main() {
       isEmpty,
     );
   });
+
+  test('gap nudge days are 4, 7, then weekly beyond 28', () {
+    expect(
+      [
+        for (var d = 4; d <= 60; d++)
+          if (isGapNudgeDay(d)) d,
+      ],
+      [4, 7, 14, 21, 28, 35, 42, 49, 56],
+    );
+    final s = buildSchedule(
+      now: DateTime(2026, 11, 4, 8),
+      days: plan28(DateTime(2026, 11, 4), planned: {}),
+      settings: ReminderSettings.defaults,
+      lastTrainedDate: DateTime(2026, 10, 14),
+      workoutStartedToday: false,
+    );
+    expect(s.map((r) => r.forDate.day), [4, 11, 18, 25]);
+  });
 }
