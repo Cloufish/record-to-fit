@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show mapEquals;
+
 import '../domain/muscles.dart';
 import '../domain/units.dart';
 import 'db.dart';
@@ -67,5 +69,6 @@ class SettingsRepo {
   Stream<Map<MuscleGroup, int?>> watchThresholds() => _db
       .select(_db.settings)
       .watch()
-      .map((rows) => _thresholdsFrom(_toMap(rows)));
+      .map((rows) => _thresholdsFrom(_toMap(rows)))
+      .distinct(mapEquals);
 }

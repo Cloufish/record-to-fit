@@ -6,6 +6,8 @@ import '../../data/db.dart';
 import '../../data/providers.dart';
 import '../../domain/set_type.dart';
 import '../../domain/units.dart';
+import '../common/volume_panel.dart';
+import '../progress/volume_providers.dart';
 import 'exercise_picker.dart';
 import 'routines_screen.dart';
 
@@ -167,8 +169,31 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
                 label: const Text('Add exercise'),
               ),
             ),
-            // TODO(Task 7): weekly volume panel goes here.
-            const SizedBox(key: Key('volumePanelSlot')),
+            const Divider(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Muscles per week (all routines)',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+            ),
+            Consumer(
+              builder: (context, ref, _) {
+                final planned = ref.watch(plannedVolumeProvider);
+                final thresholds = ref.watch(thresholdsProvider);
+                if (!planned.hasValue || !thresholds.hasValue) {
+                  return const SizedBox.shrink();
+                }
+                return VolumePanel(
+                  key: const Key('volumePanel'),
+                  sets: planned.value!,
+                  thresholds: thresholds.value!,
+                );
+              },
+            ),
           ],
         ),
         itemCount: data.items.length,
