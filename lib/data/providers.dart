@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'db.dart';
 import 'exercise_repo.dart';
+import 'measurement_repo.dart';
 import 'routine_repo.dart';
 import 'settings_repo.dart';
 import 'workout_repo.dart';
@@ -41,4 +42,8 @@ final workoutRepoProvider = Provider<WorkoutRepo>(
     ref.watch(databaseProvider),
     now: ref.watch(workoutClockProvider),
   ),
+);
+
+final measurementRepoProvider = Provider<MeasurementRepo>(
+  (ref) => MeasurementRepo(ref.watch(databaseProvider)),
 );
