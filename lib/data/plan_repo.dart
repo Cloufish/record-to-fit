@@ -57,7 +57,7 @@ class PlanRepo {
         final today = _today;
         await (_db.delete(
           _db.planVersions,
-        )..where((v) => v.effectiveFrom.equals(today))).go();
+        )..where((v) => v.effectiveFrom.equalsValue(today))).go();
         final id = await _db
             .into(_db.planVersions)
             .insert(PlanVersionsCompanion.insert(effectiveFrom: today));
@@ -180,7 +180,7 @@ class PlanRepo {
 
   Future<void> clearOverride(DateTime date) => (_db.delete(
     _db.dayOverrides,
-  )..where((o) => o.date.equals(dayOf(date)))).go();
+  )..where((o) => o.date.equalsValue(dayOf(date)))).go();
 
   /// Emits whenever the pattern or an override changes.
   Stream<void> watchChanges() => _db

@@ -3964,18 +3964,15 @@ class $PlanVersionsTable extends PlanVersions
       'PRIMARY KEY AUTOINCREMENT',
     ),
   );
-  static const VerificationMeta _effectiveFromMeta = const VerificationMeta(
-    'effectiveFrom',
-  );
   @override
-  late final GeneratedColumn<DateTime> effectiveFrom =
-      GeneratedColumn<DateTime>(
+  late final GeneratedColumnWithTypeConverter<DateTime, String> effectiveFrom =
+      GeneratedColumn<String>(
         'effective_from',
         aliasedName,
         false,
-        type: DriftSqlType.dateTime,
+        type: DriftSqlType.string,
         requiredDuringInsert: true,
-      );
+      ).withConverter<DateTime>($PlanVersionsTable.$convertereffectiveFrom);
   @override
   List<GeneratedColumn> get $columns => [id, effectiveFrom];
   @override
@@ -3993,17 +3990,6 @@ class $PlanVersionsTable extends PlanVersions
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     }
-    if (data.containsKey('effective_from')) {
-      context.handle(
-        _effectiveFromMeta,
-        effectiveFrom.isAcceptableOrUnknown(
-          data['effective_from']!,
-          _effectiveFromMeta,
-        ),
-      );
-    } else if (isInserting) {
-      context.missing(_effectiveFromMeta);
-    }
     return context;
   }
 
@@ -4017,10 +4003,12 @@ class $PlanVersionsTable extends PlanVersions
         DriftSqlType.int,
         data['${effectivePrefix}id'],
       )!,
-      effectiveFrom: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}effective_from'],
-      )!,
+      effectiveFrom: $PlanVersionsTable.$convertereffectiveFrom.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}effective_from'],
+        )!,
+      ),
     );
   }
 
@@ -4028,6 +4016,9 @@ class $PlanVersionsTable extends PlanVersions
   $PlanVersionsTable createAlias(String alias) {
     return $PlanVersionsTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<DateTime, String> $convertereffectiveFrom =
+      const DateOnlyConverter();
 }
 
 class PlanVersion extends DataClass implements Insertable<PlanVersion> {
@@ -4038,7 +4029,11 @@ class PlanVersion extends DataClass implements Insertable<PlanVersion> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
-    map['effective_from'] = Variable<DateTime>(effectiveFrom);
+    {
+      map['effective_from'] = Variable<String>(
+        $PlanVersionsTable.$convertereffectiveFrom.toSql(effectiveFrom),
+      );
+    }
     return map;
   }
 
@@ -4113,7 +4108,7 @@ class PlanVersionsCompanion extends UpdateCompanion<PlanVersion> {
   }) : effectiveFrom = Value(effectiveFrom);
   static Insertable<PlanVersion> custom({
     Expression<int>? id,
-    Expression<DateTime>? effectiveFrom,
+    Expression<String>? effectiveFrom,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4138,7 +4133,9 @@ class PlanVersionsCompanion extends UpdateCompanion<PlanVersion> {
       map['id'] = Variable<int>(id.value);
     }
     if (effectiveFrom.present) {
-      map['effective_from'] = Variable<DateTime>(effectiveFrom.value);
+      map['effective_from'] = Variable<String>(
+        $PlanVersionsTable.$convertereffectiveFrom.toSql(effectiveFrom.value),
+      );
     }
     return map;
   }
@@ -4491,15 +4488,15 @@ class $DayOverridesTable extends DayOverrides
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $DayOverridesTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _dateMeta = const VerificationMeta('date');
   @override
-  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
-    'date',
-    aliasedName,
-    false,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: true,
-  );
+  late final GeneratedColumnWithTypeConverter<DateTime, String> date =
+      GeneratedColumn<String>(
+        'date',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($DayOverridesTable.$converterdate);
   static const VerificationMeta _kindMeta = const VerificationMeta('kind');
   @override
   late final GeneratedColumn<String> kind = GeneratedColumn<String>(
@@ -4571,14 +4568,6 @@ class $DayOverridesTable extends DayOverrides
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
-    if (data.containsKey('date')) {
-      context.handle(
-        _dateMeta,
-        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_dateMeta);
-    }
     if (data.containsKey('kind')) {
       context.handle(
         _kindMeta,
@@ -4614,10 +4603,12 @@ class $DayOverridesTable extends DayOverrides
   DayOverrideRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return DayOverrideRow(
-      date: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}date'],
-      )!,
+      date: $DayOverridesTable.$converterdate.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}date'],
+        )!,
+      ),
       kind: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}kind'],
@@ -4641,6 +4632,9 @@ class $DayOverridesTable extends DayOverrides
   $DayOverridesTable createAlias(String alias) {
     return $DayOverridesTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<DateTime, String> $converterdate =
+      const DateOnlyConverter();
 }
 
 class DayOverrideRow extends DataClass implements Insertable<DayOverrideRow> {
@@ -4661,7 +4655,11 @@ class DayOverrideRow extends DataClass implements Insertable<DayOverrideRow> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['date'] = Variable<DateTime>(date);
+    {
+      map['date'] = Variable<String>(
+        $DayOverridesTable.$converterdate.toSql(date),
+      );
+    }
     map['kind'] = Variable<String>(kind);
     if (!nullToAbsent || routineId != null) {
       map['routine_id'] = Variable<int>(routineId);
@@ -4781,7 +4779,7 @@ class DayOverridesCompanion extends UpdateCompanion<DayOverrideRow> {
   }) : date = Value(date),
        kind = Value(kind);
   static Insertable<DayOverrideRow> custom({
-    Expression<DateTime>? date,
+    Expression<String>? date,
     Expression<String>? kind,
     Expression<int>? routineId,
     Expression<bool>? freeSkip,
@@ -4820,7 +4818,9 @@ class DayOverridesCompanion extends UpdateCompanion<DayOverrideRow> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     if (date.present) {
-      map['date'] = Variable<DateTime>(date.value);
+      map['date'] = Variable<String>(
+        $DayOverridesTable.$converterdate.toSql(date.value),
+      );
     }
     if (kind.present) {
       map['kind'] = Variable<String>(kind.value);
@@ -8494,9 +8494,10 @@ class $$PlanVersionsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<DateTime> get effectiveFrom => $composableBuilder(
+  ColumnWithTypeConverterFilters<DateTime, DateTime, String>
+  get effectiveFrom => $composableBuilder(
     column: $table.effectiveFrom,
-    builder: (column) => ColumnFilters(column),
+    builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
   Expression<bool> planVersionDaysRefs(
@@ -8539,7 +8540,7 @@ class $$PlanVersionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<DateTime> get effectiveFrom => $composableBuilder(
+  ColumnOrderings<String> get effectiveFrom => $composableBuilder(
     column: $table.effectiveFrom,
     builder: (column) => ColumnOrderings(column),
   );
@@ -8557,10 +8558,11 @@ class $$PlanVersionsTableAnnotationComposer
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get effectiveFrom => $composableBuilder(
-    column: $table.effectiveFrom,
-    builder: (column) => column,
-  );
+  GeneratedColumnWithTypeConverter<DateTime, String> get effectiveFrom =>
+      $composableBuilder(
+        column: $table.effectiveFrom,
+        builder: (column) => column,
+      );
 
   Expression<T> planVersionDaysRefs<T extends Object>(
     Expression<T> Function($$PlanVersionDaysTableAnnotationComposer a) f,
@@ -9122,10 +9124,11 @@ class $$DayOverridesTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<DateTime> get date => $composableBuilder(
-    column: $table.date,
-    builder: (column) => ColumnFilters(column),
-  );
+  ColumnWithTypeConverterFilters<DateTime, DateTime, String> get date =>
+      $composableBuilder(
+        column: $table.date,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 
   ColumnFilters<String> get kind => $composableBuilder(
     column: $table.kind,
@@ -9175,7 +9178,7 @@ class $$DayOverridesTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<DateTime> get date => $composableBuilder(
+  ColumnOrderings<String> get date => $composableBuilder(
     column: $table.date,
     builder: (column) => ColumnOrderings(column),
   );
@@ -9228,7 +9231,7 @@ class $$DayOverridesTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<DateTime> get date =>
+  GeneratedColumnWithTypeConverter<DateTime, String> get date =>
       $composableBuilder(column: $table.date, builder: (column) => column);
 
   GeneratedColumn<String> get kind =>

@@ -19,6 +19,25 @@ class StringListConverter extends TypeConverter<List<String>, String> {
   String toSql(List<String> value) => jsonEncode(value);
 }
 
+/// Stores a calendar date as `yyyy-MM-dd` text, read back as local midnight.
+/// Plan dates are calendar days, not instants, so a timezone change must not
+/// move them.
+class DateOnlyConverter extends TypeConverter<DateTime, String> {
+  const DateOnlyConverter();
+
+  @override
+  DateTime fromSql(String fromDb) {
+    final p = fromDb.split('-').map(int.parse).toList();
+    return DateTime(p[0], p[1], p[2]);
+  }
+
+  @override
+  String toSql(DateTime value) =>
+      '${value.year.toString().padLeft(4, '0')}-'
+      '${value.month.toString().padLeft(2, '0')}-'
+      '${value.day.toString().padLeft(2, '0')}';
+}
+
 class Exercises extends Table {
   TextColumn get id => text()();
   TextColumn get name => text()();
@@ -130,7 +149,7 @@ class Settings extends Table {
 /// A weekly pattern, effective from a local-midnight date.
 class PlanVersions extends Table {
   IntColumn get id => integer().autoIncrement()();
-  DateTimeColumn get effectiveFrom => dateTime()();
+  TextColumn get effectiveFrom => text().map(const DateOnlyConverter())();
 }
 
 class PlanVersionDays extends Table {
@@ -151,7 +170,7 @@ class PlanVersionDays extends Table {
 /// Per-date change to the weekly pattern (local-midnight key).
 @DataClassName('DayOverrideRow')
 class DayOverrides extends Table {
-  DateTimeColumn get date => dateTime()();
+  TextColumn get date => text().map(const DateOnlyConverter())();
 
   /// 'skip' or 'planned'.
   TextColumn get kind => text()();

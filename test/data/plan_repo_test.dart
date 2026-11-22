@@ -76,7 +76,7 @@ void main() {
     expect(await repo.skip(DateTime(2026, 11, 12)), isFalse);
     final o = await (db.select(
       db.dayOverrides,
-    )..where((x) => x.date.equals(DateTime(2026, 11, 12)))).getSingle();
+    )..where((x) => x.date.equalsValue(DateTime(2026, 11, 12)))).getSingle();
     expect(o.freeSkip, isFalse);
     expect(await repo.freeSkipsLeft(DateTime(2026, 11, 20)), 0);
   });
