@@ -5,6 +5,7 @@ import '../../data/db.dart';
 import '../../data/providers.dart';
 import '../../domain/exercise_filter.dart';
 import '../../domain/muscles.dart';
+import '../../domain/popularity.dart';
 import '../common/exercise_image.dart';
 import '../common/labels.dart';
 
@@ -46,6 +47,9 @@ class ExerciseBrowser extends ConsumerWidget {
     final filter = ref.watch(filterProvider);
     final notifier = ref.read(filterProvider.notifier);
     final all = ref.watch(exerciseListProvider);
+    final sort = ref.watch(librarySortProvider).value ?? LibrarySort.popular;
+    final usage = ref.watch(usageCountsProvider).value ?? const {};
+    final curated = ref.watch(curatedPopularityProvider).value ?? const {};
 
     return Column(
       children: [
@@ -63,6 +67,17 @@ class ExerciseBrowser extends ConsumerWidget {
                   ),
                   onChanged: (q) => notifier.set(filter.copyWith(query: q)),
                 ),
+              ),
+              PopupMenuButton<LibrarySort>(
+                tooltip: 'Sort',
+                icon: const Icon(Icons.sort),
+                initialValue: sort,
+                onSelected: (s) =>
+                    ref.read(settingsRepoProvider).setLibrarySort(s),
+                itemBuilder: (_) => [
+                  for (final s in LibrarySort.values)
+                    PopupMenuItem(value: s, child: Text(s.label)),
+                ],
               ),
               IconButton(
                 tooltip: 'More filters',
@@ -108,14 +123,23 @@ class ExerciseBrowser extends ConsumerWidget {
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Center(child: Text('$e')),
             data: (list) {
-              final shown = list.where(filter.matches).toList();
+              final shown = sortExercises(
+                list.where(filter.matches).toList(),
+                sort: sort,
+                usage: usage,
+                curated: curated,
+              );
               if (shown.isEmpty) {
                 return const Center(child: Text('No exercises match'));
               }
               return ListView.builder(
                 itemCount: shown.length,
-                itemBuilder: (context, i) =>
-                    _ExerciseTile(shown[i], onTap: () => onSelect(shown[i])),
+                itemBuilder: (context, i) => _ExerciseTile(
+                  shown[i],
+                  stars: popularityOf(shown[i], curated),
+                  used: usage[shown[i].id] ?? 0,
+                  onTap: () => onSelect(shown[i]),
+                ),
               );
             },
           ),
@@ -192,9 +216,18 @@ class _MoreFiltersSheet extends ConsumerWidget {
 }
 
 class _ExerciseTile extends StatelessWidget {
-  const _ExerciseTile(this.exercise, {required this.onTap});
+  const _ExerciseTile(
+    this.exercise, {
+    required this.stars,
+    required this.used,
+    required this.onTap,
+  });
 
   final Exercise exercise;
+  final int stars;
+
+  /// Workouts in the last 90 days that included it; hidden when zero.
+  final int used;
   final VoidCallback onTap;
 
   @override
@@ -217,11 +250,23 @@ class _ExerciseTile extends StatelessWidget {
         ),
       ),
       title: Text(exercise.name),
-      subtitle: Text(
-        [
-          muscles,
-          capitalize(exercise.equipment ?? 'other'),
-        ].where((s) => s.isNotEmpty).join(' · '),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            [
+              muscles,
+              capitalize(exercise.equipment ?? 'other'),
+            ].where((s) => s.isNotEmpty).join(' · '),
+          ),
+          Row(
+            children: [
+              const Icon(Icons.star, size: 14, color: Colors.amber),
+              Text(' $stars'),
+              if (used > 0) ...[const Text(' · '), Text('Used $used×')],
+            ],
+          ),
+        ],
       ),
       trailing: exercise.isCustom ? const Icon(Icons.person, size: 16) : null,
       onTap: onTap,

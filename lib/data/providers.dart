@@ -1,9 +1,12 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
 import 'package:drift/drift.dart' show TableUpdateQuery;
 
+import '../domain/popularity.dart';
 import '../domain/streak.dart';
 import 'db.dart';
 import 'exercise_repo.dart';
@@ -117,3 +120,23 @@ final calendarMonthProvider = StreamProvider.autoDispose
         yield await loadMonth(plan, workouts, month, now());
       }
     });
+
+/// Curated popularity (id to 4 or 5 stars) bundled with the app.
+final curatedPopularityProvider = FutureProvider<Map<String, int>>((ref) async {
+  final raw = jsonDecode(
+    await rootBundle.loadString('assets/exercises/popularity.json'),
+  ) as Map<String, dynamic>;
+  return {for (final e in raw.entries) e.key: e.value as int};
+});
+
+/// Personal usage over the last 90 days; refreshes when workouts change.
+final usageCountsProvider = StreamProvider<Map<String, int>>((ref) {
+  final since = ref
+      .watch(workoutClockProvider)()
+      .subtract(const Duration(days: 90));
+  return ref.watch(workoutRepoProvider).watchUsageCounts(since: since);
+});
+
+final librarySortProvider = StreamProvider<LibrarySort>(
+  (ref) => ref.watch(settingsRepoProvider).watchLibrarySort(),
+);

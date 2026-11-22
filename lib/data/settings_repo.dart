@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 
 import '../domain/controller_actions.dart';
 import '../domain/muscles.dart';
+import '../domain/popularity.dart';
 import '../domain/units.dart';
 import 'db.dart';
 
@@ -219,6 +220,25 @@ class SettingsRepo {
       .select(_db.settings)
       .watch()
       .map((rows) => _controllerFrom(_toMap(rows)))
+      .distinct();
+
+  static const _librarySortKey = 'library.sort';
+
+  static LibrarySort _librarySortFrom(Map<String, String> m) {
+    for (final s in LibrarySort.values) {
+      if (s.name == m[_librarySortKey]) return s;
+    }
+    return LibrarySort.popular;
+  }
+
+  Future<LibrarySort> librarySort() async => _librarySortFrom(await _all());
+
+  Future<void> setLibrarySort(LibrarySort s) => _put(_librarySortKey, s.name);
+
+  Stream<LibrarySort> watchLibrarySort() => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => _librarySortFrom(_toMap(rows)))
       .distinct();
 
   Stream<WeightUnit> watchWeightUnit() => _db

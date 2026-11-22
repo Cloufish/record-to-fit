@@ -139,4 +139,60 @@ void main() {
     expect(w.finishedAt, DateTime(2026, 2, 27, 11));
     expect((await repo.setsFor(id)).single.completedAt, DateTime(2026, 2, 27, 10));
   });
+
+  group('usageCounts', () {
+    final since = DateTime(2026, 1, 1);
+
+    Future<int> workoutAt(DateTime at) async {
+      clock = at;
+      final w = await repo.start();
+      await repo.finish(w);
+      return w;
+    }
+
+    Future<void> addSet(int w, String ex, {bool warmup = false}) => db
+        .into(db.workoutSets)
+        .insert(
+          WorkoutSetsCompanion.insert(
+            workoutId: w,
+            exerciseId: ex,
+            exerciseOrder: 0,
+            setIndex: 0,
+            setType: SetType.weightReps,
+            isWarmup: Value(warmup),
+            completedAt: clock,
+          ),
+        );
+
+    test('counts distinct workouts with a working set, not warm-up only',
+        () async {
+      final w1 = await workoutAt(DateTime(2026, 3, 1));
+      await addSet(w1, 'a');
+      await addSet(w1, 'a');
+      await addSet(w1, 'a');
+      final w2 = await workoutAt(DateTime(2026, 3, 3));
+      await addSet(w2, 'a', warmup: true);
+      await addSet(w2, 'b');
+      expect(await repo.usageCounts(since: since), {'a': 1, 'b': 1});
+    });
+
+    test('ignores workouts before since', () async {
+      final old = await workoutAt(DateTime(2025, 11, 1));
+      await addSet(old, 'a');
+      final recent = await workoutAt(DateTime(2026, 3, 1));
+      await addSet(recent, 'a');
+      expect(await repo.usageCounts(since: since), {'a': 1});
+    });
+
+    test('watchUsageCounts emits updates', () async {
+      final w = await workoutAt(DateTime(2026, 3, 1));
+      final stream = repo.watchUsageCounts(since: since);
+      final next = expectLater(
+        stream,
+        emitsThrough(equals({'a': 1})),
+      );
+      await addSet(w, 'a');
+      await next;
+    });
+  });
 }

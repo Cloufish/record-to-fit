@@ -38,4 +38,25 @@ void main() {
     }
     expect(missing, isEmpty);
   });
+
+  test('popularity.json only lists real exercises with 4 or 5 stars', () {
+    final ids = {
+      for (final e in jsonDecode(
+        File('assets/exercises/exercises.json').readAsStringSync(),
+      ) as List)
+        (e as Map)['id'] as String,
+    };
+    final curated = jsonDecode(
+      File('assets/exercises/popularity.json').readAsStringSync(),
+    ) as Map;
+    expect(curated.length, greaterThanOrEqualTo(100));
+    expect(curated.keys.where((k) => !ids.contains(k)), isEmpty);
+    expect(curated.values.every((v) => v == 4 || v == 5), isTrue);
+    expect(
+      File('pubspec.yaml')
+          .readAsStringSync()
+          .contains('assets/exercises/popularity.json'),
+      isTrue,
+    );
+  });
 }

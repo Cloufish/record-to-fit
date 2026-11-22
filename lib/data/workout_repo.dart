@@ -4,7 +4,8 @@ import '../domain/plan.dart';
 import 'db.dart';
 
 class WorkoutRepo {
-  WorkoutRepo(this._db, {DateTime Function()? now}) : _now = now ?? DateTime.now;
+  WorkoutRepo(this._db, {DateTime Function()? now})
+    : _now = now ?? DateTime.now;
 
   final AppDatabase _db;
   final DateTime Function() _now;
@@ -18,13 +19,15 @@ class WorkoutRepo {
       )..where((r) => r.id.equals(routineId))).getSingleOrNull();
       name = r?.name;
     }
-    return _db.into(_db.workouts).insert(
-      WorkoutsCompanion.insert(
-        startedAt: _now(),
-        routineId: Value(routineId),
-        routineName: Value(name),
-      ),
-    );
+    return _db
+        .into(_db.workouts)
+        .insert(
+          WorkoutsCompanion.insert(
+            startedAt: _now(),
+            routineId: Value(routineId),
+            routineName: Value(name),
+          ),
+        );
   }
 
   Future<Workout?> unfinished() =>
@@ -51,26 +54,39 @@ class WorkoutRepo {
 
   /// Moves the workout (start, finish and every set) to the calendar day of
   /// [day], keeping times of day, so history and volume stay consistent.
-  Future<void> moveWorkout(int workoutId, DateTime day) => _db.transaction(() async {
-    final w = await (_db.select(
-      _db.workouts,
-    )..where((w) => w.id.equals(workoutId))).getSingle();
-    final s = w.startedAt;
-    final newStart = DateTime(day.year, day.month, day.day, s.hour, s.minute, s.second);
-    final delta = newStart.difference(s);
-    if (delta == Duration.zero) return;
-    await (_db.update(_db.workouts)..where((x) => x.id.equals(workoutId))).write(
-      WorkoutsCompanion(
-        startedAt: Value(newStart),
-        finishedAt: Value(w.finishedAt?.add(delta)),
-      ),
-    );
-    for (final set in await setsFor(workoutId)) {
-      await (_db.update(_db.workoutSets)..where((x) => x.id.equals(set.id))).write(
-        WorkoutSetsCompanion(completedAt: Value(set.completedAt.add(delta))),
+  Future<void> moveWorkout(int workoutId, DateTime day) => _db.transaction(
+    () async {
+      final w = await (_db.select(
+        _db.workouts,
+      )..where((w) => w.id.equals(workoutId))).getSingle();
+      final s = w.startedAt;
+      final newStart = DateTime(
+        day.year,
+        day.month,
+        day.day,
+        s.hour,
+        s.minute,
+        s.second,
       );
-    }
-  });
+      final delta = newStart.difference(s);
+      if (delta == Duration.zero) return;
+      await (_db.update(
+        _db.workouts,
+      )..where((x) => x.id.equals(workoutId))).write(
+        WorkoutsCompanion(
+          startedAt: Value(newStart),
+          finishedAt: Value(w.finishedAt?.add(delta)),
+        ),
+      );
+      for (final set in await setsFor(workoutId)) {
+        await (_db.update(
+          _db.workoutSets,
+        )..where((x) => x.id.equals(set.id))).write(
+          WorkoutSetsCompanion(completedAt: Value(set.completedAt.add(delta))),
+        );
+      }
+    },
+  );
 
   /// Deletes the workout; its sets cascade.
   Future<void> discard(int workoutId) =>
@@ -96,18 +112,19 @@ class WorkoutRepo {
     String exerciseId, {
     int? excludeWorkoutId,
   }) async {
-    final q = _db.select(_db.workouts).join([
-      innerJoin(
-        _db.workoutSets,
-        _db.workoutSets.workoutId.equalsExp(_db.workouts.id),
-      ),
-    ])
-      ..where(
-        _db.workouts.finishedAt.isNotNull() &
-            _db.workoutSets.exerciseId.equals(exerciseId),
-      )
-      ..orderBy([OrderingTerm.desc(_db.workouts.startedAt)])
-      ..limit(1);
+    final q =
+        _db.select(_db.workouts).join([
+            innerJoin(
+              _db.workoutSets,
+              _db.workoutSets.workoutId.equalsExp(_db.workouts.id),
+            ),
+          ])
+          ..where(
+            _db.workouts.finishedAt.isNotNull() &
+                _db.workoutSets.exerciseId.equals(exerciseId),
+          )
+          ..orderBy([OrderingTerm.desc(_db.workouts.startedAt)])
+          ..limit(1);
     if (excludeWorkoutId != null) {
       q.where(_db.workouts.id.equals(excludeWorkoutId).not());
     }
@@ -115,30 +132,65 @@ class WorkoutRepo {
     if (row == null) return [];
     final wid = row.readTable(_db.workouts).id;
     return (_db.select(_db.workoutSets)
-          ..where((s) => s.workoutId.equals(wid) & s.exerciseId.equals(exerciseId))
+          ..where(
+            (s) => s.workoutId.equals(wid) & s.exerciseId.equals(exerciseId),
+          )
           ..orderBy([(s) => OrderingTerm.asc(s.setIndex)]))
         .get();
+  }
+
+  /// Distinct workouts started at or after [since] that contain at least one
+  /// non-warm-up set, per exercise id.
+  Future<Map<String, int>> usageCounts({required DateTime since}) =>
+      _usageQuery(since).get().then(_usageFrom);
+
+  Stream<Map<String, int>> watchUsageCounts({required DateTime since}) =>
+      _usageQuery(since).watch().map(_usageFrom);
+
+  JoinedSelectStatement<HasResultSet, dynamic> _usageQuery(DateTime since) {
+    final workoutCount = _db.workouts.id.count(distinct: true);
+    return _db.selectOnly(_db.workoutSets).join([
+        innerJoin(
+          _db.workouts,
+          _db.workouts.id.equalsExp(_db.workoutSets.workoutId),
+        ),
+      ])
+      ..addColumns([_db.workoutSets.exerciseId, workoutCount])
+      ..where(
+        _db.workoutSets.isWarmup.equals(false) &
+            _db.workouts.startedAt.isBiggerOrEqualValue(since),
+      )
+      ..groupBy([_db.workoutSets.exerciseId]);
+  }
+
+  Map<String, int> _usageFrom(List<TypedResult> rows) {
+    final workoutCount = _db.workouts.id.count(distinct: true);
+    return {
+      for (final r in rows)
+        r.read(_db.workoutSets.exerciseId)!: r.read(workoutCount)!,
+    };
   }
 
   /// Finished sessions that include [exerciseId], ascending by start time.
   Future<List<(DateTime, List<WorkoutSet>)>> sessionsForExercise(
     String exerciseId,
   ) async {
-    final q = _db.select(_db.workoutSets).join([
-      innerJoin(
-        _db.workouts,
-        _db.workouts.id.equalsExp(_db.workoutSets.workoutId),
-      ),
-    ])
-      ..where(
-        _db.workouts.finishedAt.isNotNull() &
-            _db.workoutSets.exerciseId.equals(exerciseId),
-      )
-      ..orderBy([
-        OrderingTerm.asc(_db.workouts.startedAt),
-        OrderingTerm.asc(_db.workouts.id),
-        OrderingTerm.asc(_db.workoutSets.setIndex),
-      ]);
+    final q =
+        _db.select(_db.workoutSets).join([
+            innerJoin(
+              _db.workouts,
+              _db.workouts.id.equalsExp(_db.workoutSets.workoutId),
+            ),
+          ])
+          ..where(
+            _db.workouts.finishedAt.isNotNull() &
+                _db.workoutSets.exerciseId.equals(exerciseId),
+          )
+          ..orderBy([
+            OrderingTerm.asc(_db.workouts.startedAt),
+            OrderingTerm.asc(_db.workouts.id),
+            OrderingTerm.asc(_db.workoutSets.setIndex),
+          ]);
     final byWorkout = <int, (DateTime, List<WorkoutSet>)>{};
     for (final row in await q.get()) {
       final w = row.readTable(_db.workouts);
@@ -173,13 +225,13 @@ class WorkoutRepo {
   }) async {
     final start = dayOf(from);
     final end = addDays(dayOf(to), 1);
-    final workouts = await (_db.select(_db.workouts)
-          ..where(
-            (w) =>
-                w.startedAt.isBiggerOrEqualValue(start) &
-                w.startedAt.isSmallerThanValue(end),
-          ))
-        .get();
+    final workouts =
+        await (_db.select(_db.workouts)..where(
+              (w) =>
+                  w.startedAt.isBiggerOrEqualValue(start) &
+                  w.startedAt.isSmallerThanValue(end),
+            ))
+            .get();
     final ids = [
       for (final w in workouts)
         if (w.id != excludeWorkoutId) w.id,
@@ -208,17 +260,18 @@ class WorkoutRepo {
     DateTime from,
     DateTime to,
   ) async {
-    final q = _db.select(_db.workoutSets).join([
-      innerJoin(
-        _db.exercises,
-        _db.exercises.id.equalsExp(_db.workoutSets.exerciseId),
-      ),
-    ])
-      ..where(
-        _db.workoutSets.completedAt.isBiggerOrEqualValue(from) &
-            _db.workoutSets.completedAt.isSmallerThanValue(to),
-      )
-      ..orderBy([OrderingTerm.asc(_db.workoutSets.completedAt)]);
+    final q =
+        _db.select(_db.workoutSets).join([
+            innerJoin(
+              _db.exercises,
+              _db.exercises.id.equalsExp(_db.workoutSets.exerciseId),
+            ),
+          ])
+          ..where(
+            _db.workoutSets.completedAt.isBiggerOrEqualValue(from) &
+                _db.workoutSets.completedAt.isSmallerThanValue(to),
+          )
+          ..orderBy([OrderingTerm.asc(_db.workoutSets.completedAt)]);
     return [
       for (final row in await q.get())
         (row.readTable(_db.workoutSets), row.readTable(_db.exercises)),
