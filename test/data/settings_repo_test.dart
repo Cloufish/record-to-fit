@@ -39,4 +39,10 @@ void main() {
     final th = await repo.watchThresholds().first;
     expect(th[MuscleGroup.neck], isNull);
   });
+
+  test('coloros_ack defaults false and persists', () async {
+    expect(await repo.colorOsAck(), isFalse);
+    await repo.setColorOsAck(true);
+    expect(await repo.colorOsAck(), isTrue);
+  });
 }

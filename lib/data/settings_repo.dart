@@ -14,6 +14,7 @@ class SettingsRepo {
   final AppDatabase _db;
 
   static const _unitKey = 'weightUnit';
+  static const _colorOsAckKey = 'coloros_ack';
   static const _off = 'off';
   static String _thresholdKey(MuscleGroup g) => 'threshold.${g.name}';
 
@@ -59,6 +60,11 @@ class SettingsRepo {
 
   Future<void> setThreshold(MuscleGroup g, int? sets) =>
       _put(_thresholdKey(g), sets == null ? _off : '$sets');
+
+  Future<bool> colorOsAck() async => (await _all())[_colorOsAckKey] == 'true';
+
+  Future<void> setColorOsAck(bool done) =>
+      _put(_colorOsAckKey, done ? 'true' : 'false');
 
   Stream<WeightUnit> watchWeightUnit() => _db
       .select(_db.settings)

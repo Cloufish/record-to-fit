@@ -1,0 +1,55 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:record_to_fit/domain/rest_timer.dart';
+
+void main() {
+  test('remaining time follows wall clock after a jump', () {
+    var now = DateTime(2026, 11, 22, 10);
+    final t = RestTimer(clock: () => now)..start(const Duration(seconds: 90));
+    now = now.add(const Duration(seconds: 60)); // app was frozen in background
+    expect(t.remaining, const Duration(seconds: 30));
+    now = now.add(const Duration(seconds: 45));
+    expect(t.remaining, Duration.zero);
+    expect(t.isRunning, isFalse);
+  });
+
+  test('pause freezes, +30s extends', () {
+    var now = DateTime(2026, 11, 22, 10);
+    final t = RestTimer(clock: () => now)..start(const Duration(seconds: 60));
+    now = now.add(const Duration(seconds: 10));
+    t.pause();
+    now = now.add(const Duration(minutes: 5));
+    expect(t.remaining, const Duration(seconds: 50));
+    expect(t.isPaused, isTrue);
+    expect(t.endsAt, isNull);
+    t.resume();
+    t.addSeconds(30);
+    expect(t.remaining, const Duration(seconds: 80));
+    expect(t.endsAt, now.add(const Duration(seconds: 80)));
+  });
+
+  test('addSeconds while paused extends the frozen remaining', () {
+    var now = DateTime(2026, 11, 22, 10);
+    final t = RestTimer(clock: () => now)..start(const Duration(seconds: 60));
+    t.pause();
+    t.addSeconds(30);
+    expect(t.remaining, const Duration(seconds: 90));
+    expect(t.isPaused, isTrue);
+  });
+
+  test('cancel stops and clears', () {
+    var now = DateTime(2026, 11, 22, 10);
+    final t = RestTimer(clock: () => now)..start(const Duration(seconds: 60));
+    t.cancel();
+    expect(t.isRunning, isFalse);
+    expect(t.isPaused, isFalse);
+    expect(t.remaining, Duration.zero);
+    expect(t.endsAt, isNull);
+  });
+
+  test('idle timer has zero remaining; addSeconds is a no-op', () {
+    final t = RestTimer(clock: () => DateTime(2026));
+    expect(t.remaining, Duration.zero);
+    t.addSeconds(30);
+    expect(t.isRunning, isFalse);
+  });
+}
