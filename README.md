@@ -1,32 +1,70 @@
-# record_to_fit
+# record-to-fit
 
-A new Flutter project.
+A personal, offline-first Android workout tracker. It has an exercise library
+(free-exercise-db), routines, a workout logger with a rest-timer alarm, muscle
+balance, body measurements, progress photos, a workout calendar with streaks,
+and motivational reminders. All data stays on the phone.
 
-## Getting Started
+## Build the APK
 
-This project is a starting point for a Flutter application.
+```
+flutter build apk --release
+```
 
-A few resources to get you started if this is your first Flutter project:
+The result is `build/app/outputs/flutter-apk/app-release.apk` (about 110 MB).
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Install on the phone
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Option A, copy the file:
+1. Copy `app-release.apk` to the phone (USB cable, cloud drive, etc.).
+2. Open it from the Files app. When asked, allow "Install unknown apps" for
+   that app, then tap Install.
 
-## SQLite / database setup
+Option B, over USB:
+1. On the phone enable Developer options and USB debugging.
+2. Connect the cable and run `adb install -r build/app/outputs/flutter-apk/app-release.apk`.
 
-The database uses `drift` with `NativeDatabase` (from `drift/native.dart`).
-The `sqlite3` package (3.x) loads native SQLite through its build hooks, so no
-extra native library is needed:
+Installing a newer build over the old one (`-r`, or just opening the new APK)
+keeps your data, as long as it is signed with the same key (see below).
 
-- `sqlite3_flutter_libs` is intentionally **not** a dependency (it is an
-  end-of-life stub). The Android debug APK still contains `libsqlite3.so` for
-  arm64-v8a, armeabi-v7a and x86_64, produced by the hooks.
-- In-memory tests (`AppDatabase.forTesting()`) run on Windows with plain
-  `flutter test`; no `sqlite3.dll` on PATH is required.
-- After editing tables in `lib/data/db.dart`, regenerate with
-  `dart run build_runner build --delete-conflicting-outputs` (`db.g.dart` is
-  committed).
+## Back up the signing key (important)
+
+Releases are signed with `android/app/upload-keystore.jks`, configured by
+`android/key.properties`. Both files are git-ignored. **Copy them somewhere
+safe outside this repo (cloud drive, USB stick, password manager).** If they
+are lost, you can no longer build updates that install over the existing app;
+you would have to uninstall it first, which **deletes all your data**.
+(Use the in-app backup export before any such step.)
+
+## First-run setup on the phone
+
+The first time you start a workout, the app shows a permissions checklist:
+- Allow notifications.
+- Allow exact alarms (needed for the rest alarm and reminders).
+- Set battery usage to "Unrestricted".
+
+On OPPO / ColorOS also go to Settings -> Apps -> record-to-fit -> Battery and
+allow background activity / auto-launch, otherwise reminders may not arrive.
+
+## Update the exercise library
+
+```
+dart run tool/fetch_exercises.dart
+```
+
+This re-downloads the exercise data and images into the assets folder. If the
+output adds new asset folders, make sure they are listed under `flutter: assets:`
+in `pubspec.yaml`, then rebuild the APK.
+
+## Acceptance testing
+
+See `docs/device-acceptance-checklist.md` for the on-device checklist.
+
+## Developer notes: SQLite / database
+
+The database uses `drift` with `NativeDatabase`. The `sqlite3` package (3.x)
+loads native SQLite through build hooks, so no extra library is needed;
+`sqlite3_flutter_libs` is intentionally not a dependency. In-memory tests
+(`AppDatabase.forTesting()`) run with plain `flutter test`. After editing tables
+in `lib/data/db.dart`, run
+`dart run build_runner build --delete-conflicting-outputs` (`db.g.dart` is committed).

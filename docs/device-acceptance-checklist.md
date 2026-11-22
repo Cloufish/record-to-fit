@@ -1,0 +1,43 @@
+# Device acceptance checklist (OPPO)
+
+Install the release APK first (see README). Turn airplane mode on for the main walk-through.
+
+## Install and update
+- [ ] Install the APK; it opens and the exercise library shows with images, offline.
+- [ ] Log a workout and a measurement, bump `version` in `pubspec.yaml`, rebuild, install over the old app (no uninstall); both entries are still there.
+
+## Core walk-through (airplane mode on)
+- [ ] Browse the library and filter by home equipment; only matching exercises show.
+- [ ] Build a "Push Day" routine; volume warnings appear when a muscle is under/over target.
+- [ ] Run Push Day, lock the screen during rest; the rest alarm sounds on time.
+- [ ] Start a set timer, swipe the app away; the rest alarm still sounds.
+- [ ] Log a warm-up set and a timed plank; both save and the plank shows a duration.
+- [ ] Open muscle balance; the logged sets appear in the right muscle groups.
+- [ ] Log body measurements; the chart shows the new points.
+- [ ] Take front, side and back progress photos, then compare two dates; both photos show side by side.
+- [ ] Switch units to lb and back to kg; all weights convert and nothing is lost.
+
+## Photos and privacy
+- [ ] Open the OPPO Photos/Gallery app; the progress photos are NOT visible there.
+- [ ] Add a progress photo from the gallery; the original stays in the gallery and no leftover copy appears in the camera/cache folder.
+
+## Crash recovery
+- [ ] Force-stop the app mid-workout, reopen it; a resume dialog appears and all logged sets are intact.
+
+## Backup
+- [ ] Export a backup via the share sheet and choose Save to Files; the file is saved.
+- [ ] Wipe app data (or uninstall/reinstall), import the backup; workouts, routines, measurements and photos all return.
+
+## Calendar and reminders
+- [ ] Set a weekly plan with today planned; today shows as planned in the calendar.
+- [ ] Set reminder times a few minutes ahead, lock the phone and swipe the app away; the reminder arrives on time with a sensible message.
+- [ ] Tap a reminder while the app is open; the Workout tab opens.
+- [ ] Tap a reminder after swiping the app away; the app launches on the Workout tab.
+- [ ] Start a workout; later reminders for today do not arrive.
+- [ ] Discard that workout; today's remaining reminders come back.
+- [ ] Skip a future planned day; the free-skip counter drops by one.
+- [ ] Set a reminder for after a phone restart, restart the phone; the reminder still arrives.
+- [ ] Restore reminder times to 11:00 / 15:00 / 18:00.
+
+## Finish
+- [ ] Everything above passes; tag the release `v1.0.0`.
