@@ -898,3 +898,40 @@ test('needs respected and recent ids avoided', () {
   - widget `hidden for archived exercise`: archived custom exercise detail shows no "Add to routine".
 - [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. Snackbar "Edit" pushes the routine editor for that routine. **Step 4:** Run → PASS; full suite; `flutter build apk --debug`.
 - [ ] **Step 5:** Commit `feat: add exercise to routine from library`.
+
+---
+
+# Addendum 3 — Controller (gamepad) support
+
+**Spec:** `docs/superpowers/specs/2026-11-22-gamepad-design.md`
+
+### Task 20: Controller buttons on the workout screen + keep screen awake
+
+**Files:**
+- Create: `lib/domain/controller_actions.dart`, `lib/ui/workout/controller_input.dart`, `lib/ui/settings/controller_settings_screen.dart`
+- Modify: `lib/data/settings_repo.dart`, `lib/domain/workout_session.dart` (`undoLastSet`), `lib/data/workout_repo.dart` (if needed), `lib/ui/workout/active_workout_screen.dart`, `lib/ui/settings/settings_screen.dart`, `pubspec.yaml` (`wakelock_plus`)
+- Test: `test/domain/controller_actions_test.dart`, `test/ui/controller_input_test.dart`, `test/ui/controller_settings_test.dart`, `test/domain/workout_session_test.dart` (extend), `test/data/settings_repo_test.dart` (extend)
+
+**Interfaces:**
+- Produces:
+  - `enum ControllerAction { completeSet, addRest30, skipRest, togglePauseRest, undoLastSet }` with `label`.
+  - `class ControllerMapping { final Map<ControllerAction, int /*LogicalKeyboardKey.keyId*/> keys; static final defaults = {completeSet: LogicalKeyboardKey.gameButtonA.keyId, addRest30: LogicalKeyboardKey.gameButtonB.keyId}; ControllerAction? actionFor(int keyId); ControllerMapping assign(ControllerAction a, int keyId) /*removes keyId from any other action*/; ControllerMapping clear(ControllerAction a); }`
+  - `SettingsRepo.controllerMapping()` / `setControllerMapping(ControllerMapping)` / `watchControllerMapping()` (key `controller.<action>`; value keyId or `none`).
+  - `class ControllerPressFilter { ControllerPressFilter({DateTime Function() now}); bool accept(ControllerAction a); }` — rejects the same action within 600 ms.
+  - `Future<bool> WorkoutSession.undoLastSet()` — deletes the most recent set of the current workout, restores current exercise/set position, returns false if none.
+  - `ControllerInput` widget wrapping the active workout body: registers a `HardwareKeyboard` handler on mount (KeyDownEvent only, ignores KeyRepeatEvent), unregisters on dispose, maps via `ControllerMapping`, dispatches to the same code paths as the on-screen buttons, gives `HapticFeedback.mediumImpact()` + snackbar. Undo needs a second press within 3 s ("Press again to undo set N").
+  - Wakelock: `WakelockPlus.enable()` when the active workout screen mounts, `disable()` on dispose (behind a small `ScreenAwake` interface + provider so tests use a fake).
+
+- [ ] **Step 1: Failing tests**
+  - `ControllerMapping`: defaults; `assign` moves a key off another action; `actionFor` unknown key → null.
+  - settings repo: mapping round-trip; cleared action persists as none.
+  - `ControllerPressFilter`: same action at +300 ms rejected, at +700 ms accepted; different action at +100 ms accepted.
+  - `undoLastSet`: after 2 logged sets → 1 row left, currentSetIndex back to 1; with none → false.
+  - widget `controller A logs one set and starts rest`: active workout with fakes; simulate `gameButtonA` key down (`simulateKeyDownEvent(LogicalKeyboardKey.gameButtonA)`) → exactly one set row with prefilled values, rest timer running, snackbar shows "logged".
+  - widget `double press within 600 ms logs once`.
+  - widget `undo needs a second press` (first press → no deletion + prompt; second within 3 s → deleted).
+  - widget `keys ignored outside the workout screen` (on Library tab, pressing A logs nothing).
+  - widget `wakelock enabled on open and disabled on leave` (fake ScreenAwake).
+  - settings widget `learn a button`: tap "Complete set" → press `keyX` → mapping shows keyX for Complete set.
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS; full suite; `flutter build apk --debug`.
+- [ ] **Step 5:** Add to `docs/device-acceptance-checklist.md`: pair 8BitDo Micro (Android/D-input mode), press A on the workout screen → set logged + rest starts; screen stays on during the workout; try keyboard mode and re-learn the button. Commit `feat: controller buttons and keep-awake during workouts`.
