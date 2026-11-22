@@ -9,7 +9,6 @@ import '../../domain/set_type.dart';
 import '../../domain/units.dart';
 import '../common/labels.dart';
 import 'set_entry.dart';
-import 'workout_providers.dart';
 
 String describeSet(WorkoutSet s, WeightUnit unit) {
   final text = switch (s.setType) {
@@ -49,7 +48,7 @@ class _State extends ConsumerState<WorkoutDetailScreen> {
   Future<void> _load() async {
     final db = ref.read(databaseProvider);
     final repo = ref.read(workoutRepoProvider);
-    final unit = await ref.read(weightUnitProvider.future);
+    final unit = await ref.read(settingsRepoProvider).weightUnit();
     final workout = await (db.select(
       db.workouts,
     )..where((w) => w.id.equals(widget.workoutId))).getSingleOrNull();

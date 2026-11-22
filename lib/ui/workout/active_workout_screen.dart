@@ -80,6 +80,12 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
           .read(restControllerProvider.notifier)
           .start(rest, exerciseName: name);
       await ref.read(workoutServiceProvider).update(name);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Couldn't save the set: $e")),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

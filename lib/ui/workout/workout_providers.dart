@@ -22,10 +22,14 @@ final workoutHistoryProvider = StreamProvider<List<Workout>>(
   (ref) => ref.watch(workoutRepoProvider).watchHistory(),
 );
 
-final workoutSetCountProvider = FutureProvider.family<int, int>(
-  (ref, workoutId) async =>
-      (await ref.watch(workoutRepoProvider).setsFor(workoutId)).length,
-);
+/// Live set count, so History never shows a stale number after edits.
+final workoutSetCountProvider = StreamProvider.family<int, int>((ref, workoutId) {
+  final db = ref.watch(databaseProvider);
+  return (db.select(db.workoutSets)
+        ..where((s) => s.workoutId.equals(workoutId)))
+      .watch()
+      .map((rows) => rows.length);
+});
 
 /// Sets of the exercise from its last finished session (for "Last time").
 final lastSessionProvider =

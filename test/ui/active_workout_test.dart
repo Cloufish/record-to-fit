@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +12,8 @@ import 'package:record_to_fit/domain/set_type.dart';
 import 'package:record_to_fit/platform/permissions.dart';
 import 'package:record_to_fit/platform/rest_alarm.dart';
 import 'package:record_to_fit/platform/workout_service.dart';
+import 'package:record_to_fit/ui/workout/history_screen.dart';
+import 'package:record_to_fit/ui/workout/start_workout.dart';
 import 'package:record_to_fit/ui/workout/workout_tab.dart';
 
 class FakeAlarm implements RestAlarmScheduler {
@@ -185,6 +189,80 @@ void main() {
     await settle(t);
     expect(find.textContaining('Resume workout from'), findsNothing);
     expect(await t.runAsync(() => db.select(db.workouts).get()), isEmpty);
+    await teardown(t);
+  });
+
+  testWidgets('two concurrent startWorkout calls create one workout', (
+    t,
+  ) async {
+    late WidgetRef captured;
+    late BuildContext ctx;
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          restAlarmProvider.overrideWithValue(alarm),
+          workoutServiceProvider.overrideWithValue(service),
+          permissionCheckerProvider.overrideWithValue(AllGranted()),
+        ],
+        child: MaterialApp(
+          home: Consumer(
+            builder: (context, ref, _) {
+              captured = ref;
+              ctx = context;
+              return const SizedBox();
+            },
+          ),
+        ),
+      ),
+    );
+    unawaited(startWorkout(ctx, captured));
+    unawaited(startWorkout(ctx, captured));
+    await settle(t);
+    final rows = await t.runAsync(() => db.select(db.workouts).get());
+    expect(rows, hasLength(1));
+    await teardown(t);
+  });
+
+  testWidgets('history set count updates after deleting a set', (t) async {
+    await t.runAsync(() async {
+      final wid = await db.into(db.workouts).insert(
+        WorkoutsCompanion.insert(
+          startedAt: DateTime(2026, 3, 1, 10),
+          finishedAt: Value(DateTime(2026, 3, 1, 11)),
+        ),
+      );
+      for (var i = 0; i < 2; i++) {
+        await db.into(db.workoutSets).insert(
+          WorkoutSetsCompanion.insert(
+            workoutId: wid,
+            exerciseId: 'a',
+            exerciseOrder: 0,
+            setIndex: i,
+            setType: SetType.weightReps,
+            completedAt: DateTime(2026, 3, 1, 10),
+          ),
+        );
+      }
+    });
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: HistoryScreen()),
+      ),
+    );
+    await settle(t);
+    expect(find.textContaining('2 sets'), findsOneWidget);
+    await t.tap(find.textContaining('2 sets'));
+    await settle(t);
+    await settle(t);
+    await settle(t);
+    await t.tap(find.byTooltip('Delete set').first);
+    await settle(t);
+    await t.pageBack();
+    await settle(t);
+    expect(find.textContaining('1 set'), findsOneWidget);
+    expect(find.textContaining('2 sets'), findsNothing);
     await teardown(t);
   });
 }

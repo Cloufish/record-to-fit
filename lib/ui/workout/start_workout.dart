@@ -14,6 +14,8 @@ Future<void> _openActive(BuildContext context) => Navigator.of(context).push(
   MaterialPageRoute<void>(builder: (_) => const ActiveWorkoutScreen()),
 );
 
+bool _starting = false;
+
 /// Runs the permission check, starts the workout and opens the active screen.
 /// With no [routineId] it starts an empty workout. If a workout is already in
 /// progress it just reopens that one.
@@ -25,17 +27,36 @@ Future<void> startWorkout(
   if (ref.read(workoutSessionProvider).workoutId != null) {
     return _openActive(context);
   }
+  // Shared guard: a second tap (from any tab) while a start is underway is
+  // ignored, so only one workout row is ever created.
+  if (_starting) return;
+  _starting = true;
+  bool started;
+  try {
+    started = await _prepareAndStart(context, ref, routineId);
+  } finally {
+    _starting = false;
+  }
+  if (!started || !context.mounted) return;
+  await _openActive(context);
+}
+
+Future<bool> _prepareAndStart(
+  BuildContext context,
+  WidgetRef ref,
+  int? routineId,
+) async {
   final granted = allRequiredGranted(
     await ref.read(permissionCheckerProvider).checkAll(),
   );
-  if (!context.mounted) return;
+  if (!context.mounted) return false;
   if (!granted) {
     final ok = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => const PermissionChecklistScreen(),
       ),
     );
-    if (ok != true || !context.mounted) return;
+    if (ok != true || !context.mounted) return false;
   }
   final session = ref.read(workoutSessionProvider.notifier);
   if (routineId == null) {
@@ -44,8 +65,7 @@ Future<void> startWorkout(
     await session.startFromRoutine(routineId);
   }
   await ref.read(workoutServiceProvider).start('Workout in progress');
-  if (!context.mounted) return;
-  await _openActive(context);
+  return true;
 }
 
 /// Rebuilds the session for an unfinished workout and opens it.
