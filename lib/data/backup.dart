@@ -71,6 +71,7 @@ Future<File> exportBackup(
   DateTime? now,
 }) async {
   final stamp = now ?? DateTime.now();
+  cleanupBackupLeftovers(appDocs);
   final tables = <String, Object>{};
   for (final t in db.allTables) {
     final name = t.actualTableName;
@@ -168,7 +169,10 @@ Future<_Opened> _open(File zip) async {
     for (final f in archive.files)
       if (f.isFile) _norm(f.name),
   };
-  void need(String rel) {
+  void need(String rel, String dir) {
+    if (!rel.startsWith('$dir/') || rel.split('/').contains('..')) {
+      throw BackupException('The backup contains an invalid path: $rel');
+    }
     if (!present.contains(rel)) {
       throw BackupException('The backup is missing a file: $rel');
     }
@@ -176,12 +180,15 @@ Future<_Opened> _open(File zip) async {
 
   try {
     for (final r in tables['progress_photos'] ?? const []) {
-      need(_norm(r['relative_path'] as String));
+      need(_norm(r['relative_path'] as String), 'photos');
     }
     for (final r in tables['exercises'] ?? const []) {
       for (final s in (jsonDecode(r['images'] as String) as List)) {
         if ((s as String).startsWith('file:')) {
-          need(_toRelative(s.substring(5), Directory('/none')));
+          need(
+            _toRelative(s.substring(5), Directory('/none')),
+            'custom_exercises',
+          );
         }
       }
     }
@@ -234,13 +241,19 @@ Future<List<String>> _insertOrder(AppDatabase db) async {
 /// Replaces all data and files with the backup's. On any failure the DB
 /// transaction rolls back and existing files are untouched. [onImported] runs
 /// after a successful import (hook for e.g. re-seeding or rescheduling).
-Future<void> importBackup(
+Future<ImportResult> importBackup(
   AppDatabase db,
   Directory appDocs,
   File zip, {
   Future<void> Function()? onImported,
+
+  /// Test seam for forcing directory-swap failures.
+  void Function(Directory from, String to)? renameDir,
 }) async {
   final opened = await _open(zip);
+  final rename = renameDir ?? (Directory d, String to) => d.renameSync(to);
+  final warnings = <String>[];
+  cleanupBackupLeftovers(appDocs);
   final stamp = DateTime.now().microsecondsSinceEpoch;
   final staging = Directory('${appDocs.path}/.backup_staging_$stamp')
     ..createSync(recursive: true);
@@ -282,15 +295,57 @@ Future<void> importBackup(
       }
     });
 
+    // The DB is committed; from here on nothing throws. Problems are reported
+    // as warnings so the caller can still restart the app.
     for (final d in _fileDirs) {
       final live = Directory('${appDocs.path}/$d');
       final old = Directory('${appDocs.path}/.backup_old_${stamp}_$d');
-      if (live.existsSync()) live.renameSync(old.path);
-      Directory('$root/$d').renameSync(live.path);
-      if (old.existsSync()) old.deleteSync(recursive: true);
+      try {
+        if (live.existsSync()) rename(live, old.path);
+        try {
+          rename(Directory('$root/$d'), live.path);
+        } catch (_) {
+          if (!live.existsSync() && old.existsSync()) rename(old, live.path);
+          rethrow;
+        }
+      } catch (_) {
+        warnings.add('the $d files could not be replaced');
+      }
+      try {
+        if (old.existsSync()) old.deleteSync(recursive: true);
+      } catch (_) {}
     }
   } finally {
-    if (staging.existsSync()) staging.deleteSync(recursive: true);
+    try {
+      if (staging.existsSync()) staging.deleteSync(recursive: true);
+    } catch (_) {}
   }
-  await onImported?.call();
+  try {
+    await onImported?.call();
+  } catch (_) {
+    warnings.add('a post-import step failed');
+  }
+  return ImportResult(warnings);
+}
+
+class ImportResult {
+  const ImportResult(this.warnings);
+
+  /// Non-fatal problems after the data was already replaced.
+  final List<String> warnings;
+}
+
+/// Removes staging/old directories left behind by an interrupted import.
+void cleanupBackupLeftovers(Directory appDocs) {
+  if (!appDocs.existsSync()) return;
+  for (final e in appDocs.listSync()) {
+    final name = _norm(e.path).split('/').last;
+    if (e is Directory &&
+        (name.startsWith('.backup_staging_') ||
+            name.startsWith('.backup_old_'))) {
+      try {
+        e.deleteSync(recursive: true);
+      } catch (_) {}
+    }
+  }
 }

@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'app_restart.dart';
 import 'app_shell.dart';
+import 'data/backup.dart';
 import 'data/db.dart';
 import 'data/providers.dart';
 import 'data/seed.dart';
@@ -19,19 +20,22 @@ Future<void> main() async {
   final db = AppDatabase(
     NativeDatabase.createInBackground(File('${docs.path}/record_to_fit.db')),
   );
+  cleanupBackupLeftovers(docs);
   await seedLibrary(
     db,
     await rootBundle.loadString('assets/exercises/exercises.json'),
   );
   runApp(
-    AppRestart(child: ProviderScope(
-      overrides: [
-        databaseProvider.overrideWithValue(db),
-        appDocsDirProvider.overrideWithValue(docs),
-        photoCacheDirProvider.overrideWithValue(cache),
-      ],
-      child: const MyApp(),
-    )),
+    AppRestart(
+      child: ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          appDocsDirProvider.overrideWithValue(docs),
+          photoCacheDirProvider.overrideWithValue(cache),
+        ],
+        child: const MyApp(),
+      ),
+    ),
   );
 }
 
@@ -42,8 +46,14 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'record-to-fit',
-      theme: ThemeData(colorSchemeSeed: Colors.teal, brightness: Brightness.light),
-      darkTheme: ThemeData(colorSchemeSeed: Colors.teal, brightness: Brightness.dark),
+      theme: ThemeData(
+        colorSchemeSeed: Colors.teal,
+        brightness: Brightness.light,
+      ),
+      darkTheme: ThemeData(
+        colorSchemeSeed: Colors.teal,
+        brightness: Brightness.dark,
+      ),
       themeMode: ThemeMode.system,
       home: const AppShell(),
     );

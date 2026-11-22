@@ -8,6 +8,7 @@ import 'package:record_to_fit/data/backup.dart';
 import 'package:record_to_fit/data/db.dart';
 import 'package:record_to_fit/data/exercise_repo.dart';
 import 'package:record_to_fit/data/photo_repo.dart';
+import 'package:record_to_fit/data/seed.dart';
 import 'package:record_to_fit/data/settings_repo.dart';
 import 'package:record_to_fit/domain/muscles.dart';
 import 'package:record_to_fit/domain/set_type.dart';
@@ -287,5 +288,97 @@ void main() {
     expect(info.sets, 3);
     expect(info.photos, 0);
     expect(info.exportedAt, isNotNull);
+  });
+
+  test('failed directory swap rolls back and still reports', () async {
+    await _addExercise(db, 'bench');
+    await _addWorkout(db, 'bench', 100);
+    final zip = await exportBackup(db, docs, out);
+
+    final dbB = AppDatabase.forTesting();
+    addTearDown(dbB.close);
+    final docsB = tmp('docsB');
+    final oldFile = File('${docsB.path}/custom_exercises/keep.jpg')
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync([7]);
+    File('${docsB.path}/photos/old.jpg')
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync([1]);
+    var hooked = false;
+    final result = await importBackup(
+      dbB,
+      docsB,
+      zip,
+      onImported: () async => hooked = true,
+      renameDir: (from, to) {
+        if (from.path.endsWith('custom_exercises') &&
+            from.path.contains('.backup_staging_')) {
+          throw const FileSystemException('forced');
+        }
+        from.renameSync(to);
+      },
+    );
+    expect(result.warnings, hasLength(1));
+    expect(hooked, isTrue);
+    expect(await _count(dbB, 'workouts'), 1); // DB replaced
+    expect(oldFile.readAsBytesSync(), [7]); // live dir rolled back
+    expect(File('${docsB.path}/photos/old.jpg').existsSync(), isFalse);
+    expect(Directory('${docsB.path}/photos').existsSync(), isTrue);
+    expect(
+      docsB.listSync().map((e) => e.path).where((p) => p.contains('.backup')),
+      isEmpty,
+    );
+  });
+
+  test('post-import hook failure is a warning, not an exception', () async {
+    final zip = await exportBackup(db, docs, out);
+    final result = await importBackup(
+      db,
+      docs,
+      zip,
+      onImported: () async => throw StateError('boom'),
+    );
+    expect(result.warnings, hasLength(1));
+  });
+
+  test('rejects paths outside photos/ and custom_exercises/', () async {
+    final bad = zipOf({
+      'backup.json': utf8.encode(
+        jsonEncode({
+          'format': 'record-to-fit',
+          'version': 1,
+          'tables': {
+            'progress_photos': [
+              {'relative_path': '../evil.jpg'},
+            ],
+          },
+        }),
+      ),
+      '../evil.jpg': [1],
+    });
+    await expectLater(inspectBackup(bad), throwsA(isA<BackupException>()));
+  });
+
+  test('library exercises missing from the backup are re-seeded', () async {
+    await _addExercise(db, 'bench');
+    final zip = await exportBackup(db, docs, out);
+    await importBackup(
+      db,
+      docs,
+      zip,
+      onImported: () => seedLibrary(
+        db,
+        jsonEncode([
+          {
+            'id': 'newer',
+            'name': 'Newer',
+            'category': 'strength',
+            'primaryMuscles': ['chest'],
+          },
+        ]),
+      ).then((_) {}),
+    );
+    final ids = (await db.select(db.exercises).get()).map((e) => e.id).toSet();
+    expect(ids, {'bench', 'newer'});
   });
 }

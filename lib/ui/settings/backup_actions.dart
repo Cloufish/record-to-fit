@@ -16,10 +16,12 @@ import '../../data/seed.dart';
 Future<void> exportBackupFlow(BuildContext context, WidgetRef ref) async {
   final messenger = ScaffoldMessenger.of(context);
   try {
+    final outDir = Directory('${ref.read(photoCacheDirProvider).path}/backups');
+    if (outDir.existsSync()) outDir.deleteSync(recursive: true);
     final file = await exportBackup(
       ref.read(databaseProvider),
       ref.read(appDocsDirProvider),
-      Directory('${ref.read(photoCacheDirProvider).path}/backups'),
+      outDir,
     );
     await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
   } catch (e) {
@@ -68,7 +70,7 @@ Future<void> importBackupFlow(BuildContext context, WidgetRef ref) async {
     final library = await rootBundle.loadString(
       'assets/exercises/exercises.json',
     );
-    await importBackup(
+    final result = await importBackup(
       db,
       docs,
       zip,
@@ -78,8 +80,16 @@ Future<void> importBackupFlow(BuildContext context, WidgetRef ref) async {
         await afterImport();
       },
     );
+    // Data is replaced at this point: always restart the app.
+    final warn = result.warnings;
     messenger.showSnackBar(
-      const SnackBar(content: Text('Restored. The app is reloading.')),
+      SnackBar(
+        content: Text(
+          warn.isEmpty
+              ? 'Restored. The app is reloading.'
+              : 'Data restored, but ${warn.join('; ')}.',
+        ),
+      ),
     );
     if (context.mounted) AppRestart.restart(context);
   } on BackupException catch (e) {
