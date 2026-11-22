@@ -1,0 +1,664 @@
+# record-to-fit Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** A personal, offline, subscription-free Flutter Android app for logging strength workouts (routines, rest timer, set logging), browsing a pictured exercise library, spotting undertrained muscles, and tracking body photos and measurements.
+
+**Architecture:** Single Flutter app. All state lives in one local SQLite database (drift) plus photo files in app-private storage. Pure-Dart domain logic (muscle volume, prefill, best set, unit conversion, rest timer) is kept separate from Flutter widgets and unit-tested; repositories wrap drift; Riverpod providers connect repositories to screens. The exercise library is bundled as a JSON asset + compressed images and seeded into the database on first launch.
+
+**Tech Stack:** Flutter (latest stable) / Dart, drift + sqlite3_flutter_libs, flutter_riverpod, fl_chart, flutter_local_notifications, flutter_foreground_task, permission_handler, image_picker, path_provider, archive, share_plus, file_picker, uuid, image (tool script only). Use latest stable versions at install time.
+
+**Spec:** `docs/superpowers/specs/2026-11-22-record-to-fit-design.md`
+
+## Global Constraints
+
+- Android only; target device OPPO Reno15 FS 5G, ColorOS 16, Android 16. `targetSdk` = Android 16 (API 36); `minSdk` 26.
+- Installed as a sideloaded APK; no store, no accounts, no network calls at runtime (only the build-time exercise fetch script touches the network).
+- Fully offline; all data on device. Progress photos stored in app-private storage only — never written to MediaStore / public gallery.
+- Weights stored internally in **kg**; display in kg (default) or lb per setting.
+- Undertraining: default threshold **10 sets/week** for Chest, Back, Shoulders, Biceps, Triceps, Core, Quads, Hamstrings, Glutes, Calves; warnings **off** by default for Forearms, Hips, Neck. Per set: group gets 1 if a primary muscle is in it, else 0.5 if a secondary is, else 0.
+- Default measurement list: Body weight (kg), Waist, Chest, Hips, Arms, Thighs (cm).
+- Photo poses: exactly `front`, `side`, `back`.
+- Rest alarm: sound + vibration on an alarm-category channel; does not override Do Not Disturb.
+- Every APK (debug and release) is signed with the single project keystore created in Task 1, so updates install over the top without uninstalling (no data loss).
+- UI language English; theme follows system light/dark.
+- Package id: `dev.recordtofit.app`; app label "record-to-fit".
+
+## Review Focus
+
+1. **App killed or phone restarted mid-workout** (ColorOS kills apps) → every completed set is already in the DB and the unfinished workout is offered for resume on next launch. Test: Task 8 `resumes unfinished workout after restart`.
+2. **Screen locked / app backgrounded during rest** → remaining time derives from the stored wall-clock end time, not from ticks, and the alarm is scheduled at that end time. Test: Task 9 `remaining time follows wall clock after a jump`.
+3. **Importing a corrupt, foreign or newer-version backup** → current data is left completely untouched, with a clear error. Test: Task 15 `invalid backup leaves existing data intact`.
+4. **One exercise hitting several muscles in the same group** (lat pulldown: lats primary, middle back secondary) → Back counts 1 per set, not 1.5. Test: Task 7 `same group counted once per set`.
+5. **Deleting a custom exercise or editing a routine that has history** → past workouts keep their sets and names. Tests: Task 5 `deleting used custom exercise archives it`, Task 8 `finished workout keeps routine name after rename`.
+
+---
+
+## File Structure
+
+```
+pubspec.yaml
+android/app/build.gradle(.kts)          signing config, minSdk/targetSdk, package id
+android/app/src/main/AndroidManifest.xml permissions, foreground service declaration
+android/key.properties                   (git-ignored) keystore credentials
+tool/fetch_exercises.dart                downloads + compresses free-exercise-db
+assets/exercises/exercises.json          trimmed library data (generated)
+assets/exercises/img/<id>/0.jpg, 1.jpg   compressed images (generated)
+lib/main.dart                            app bootstrap, ProviderScope, theme
+lib/app_shell.dart                       bottom navigation (Workout, Routines, Library, Progress, Settings)
+lib/domain/muscles.dart                  Muscle, MuscleGroup, muscle→group map, default thresholds
+lib/domain/set_type.dart                 SetType + defaultSetTypeFor()
+lib/domain/units.dart                    kg/lb conversion + formatting
+lib/domain/volume.dart                   planned/actual weekly sets per group, status
+lib/domain/prefill.dart                  prefill values for next set
+lib/domain/best_set.dart                 per-session best value per set type, e1RM
+lib/domain/rest_timer.dart               RestTimer state machine (clock-injected)
+lib/data/db.dart                         drift database + tables
+lib/data/seed.dart                       library seeding from asset
+lib/data/exercise_repo.dart
+lib/data/routine_repo.dart
+lib/data/workout_repo.dart
+lib/data/measurement_repo.dart
+lib/data/photo_repo.dart
+lib/data/settings_repo.dart
+lib/data/backup.dart                     export/import zip
+lib/platform/rest_alarm.dart             RestAlarmScheduler (notifications, exact alarm)
+lib/platform/workout_service.dart        foreground service start/stop
+lib/platform/permissions.dart            permission checklist logic
+lib/ui/library/…, lib/ui/routines/…, lib/ui/workout/…, lib/ui/progress/…, lib/ui/settings/…
+test/…                                   mirrors lib/
+```
+
+---
+
+### Task 1: Toolchain, project scaffold, signing, first install on the phone
+
+**Files:**
+- Create: Flutter project in repo root, `.gitignore` additions, `android/key.properties`, `android/app/upload-keystore.jks` (both git-ignored)
+- Modify: `android/app/build.gradle(.kts)`, `pubspec.yaml`
+- Test: `test/smoke_test.dart`
+
+**Interfaces:**
+- Produces: buildable project, `flutter test` and `flutter build apk --release` working, keystore used by both debug and release builds.
+
+- [ ] **Step 1:** Install toolchain on Windows: Flutter SDK (stable, via official zip or `winget install Google.Flutter` if available), Android Studio (`winget install Google.AndroidStudio`), Android SDK Platform 36 + build-tools + platform-tools, then `flutter doctor --android-licenses`. Owner may need to click through installers.
+- [ ] **Step 2:** Run `flutter doctor`. Expected: Flutter and Android toolchain checks green (Chrome/Visual Studio may be red — irrelevant).
+- [ ] **Step 3:** `git init` in repo root; `flutter create --org dev.recordtofit --project-name record_to_fit --platforms android .` (keeps existing `docs/`). Set app label "record-to-fit", `minSdk 26`, `targetSdk 36`, applicationId `dev.recordtofit.app`.
+- [ ] **Step 4:** Create keystore with `keytool -genkey -v -keystore android/app/upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias recordtofit`; write `android/key.properties`; configure **both** `debug` and `release` buildTypes to use this signing config. Add `*.jks` and `key.properties` to `.gitignore`. Tell the owner to back up the keystore + password outside the repo (losing it means a future update requires uninstall = data loss).
+- [ ] **Step 5:** Add dependencies from Tech Stack (`flutter pub add …`; `drift_dev`, `build_runner` as dev deps). Write `test/smoke_test.dart`: pumps `MyApp`, expects `find.text('record-to-fit')`.
+- [ ] **Step 6:** Run `flutter test`. Expected: PASS.
+- [ ] **Step 7:** Owner enables Developer options + USB debugging on the OPPO (Settings → About device → Version → tap Build number 7×). Run `flutter run` with phone connected. Expected: app opens on the phone.
+- [ ] **Step 8:** Commit: `git add -A && git commit -m "chore: scaffold Flutter app with signing config"`.
+
+---
+
+### Task 2: Core domain types — muscles, set types, units
+
+**Files:**
+- Create: `lib/domain/muscles.dart`, `lib/domain/set_type.dart`, `lib/domain/units.dart`
+- Test: `test/domain/muscles_test.dart`, `test/domain/set_type_test.dart`, `test/domain/units_test.dart`
+
+**Interfaces:**
+- Produces:
+  - `enum Muscle { abdominals, abductors, adductors, biceps, calves, chest, forearms, glutes, hamstrings, lats, lowerBack, middleBack, neck, quadriceps, shoulders, traps, triceps }` with `static Muscle? fromDb(String s)` accepting free-exercise-db strings (`"lower back"`, `"middle back"`).
+  - `enum MuscleGroup { chest, back, shoulders, biceps, triceps, forearms, core, quads, hamstrings, glutes, calves, hips, neck }` with `String get label`.
+  - `MuscleGroup groupOf(Muscle m)`; `const Map<MuscleGroup, int?> defaultThresholds` (10 for the big ten, `null` = warnings off for forearms/hips/neck).
+  - `enum SetType { weightReps, bodyweightReps, assisted, timed }`; `SetType defaultSetTypeFor({required String name, required String? equipment})`.
+  - `enum WeightUnit { kg, lb }`; `double toDisplay(double kg, WeightUnit u)`; `double toKg(double value, WeightUnit u)`; `String formatWeight(double kg, WeightUnit u)` (max 1 decimal, trailing `.0` dropped, unit suffix).
+
+- [ ] **Step 1: Write failing tests**
+
+```dart
+test('back group collects lats, middle back, lower back, traps', () {
+  for (final m in [Muscle.lats, Muscle.middleBack, Muscle.lowerBack, Muscle.traps]) {
+    expect(groupOf(m), MuscleGroup.back);
+  }
+  expect(groupOf(Muscle.abdominals), MuscleGroup.core);
+  expect(groupOf(Muscle.abductors), MuscleGroup.hips);
+  expect(groupOf(Muscle.quadriceps), MuscleGroup.quads);
+});
+test('fromDb parses spaced names', () {
+  expect(Muscle.fromDb('lower back'), Muscle.lowerBack);
+  expect(Muscle.fromDb('nonsense'), isNull);
+});
+test('default thresholds', () {
+  expect(defaultThresholds[MuscleGroup.chest], 10);
+  expect(defaultThresholds[MuscleGroup.neck], isNull);
+  expect(defaultThresholds[MuscleGroup.forearms], isNull);
+  expect(defaultThresholds[MuscleGroup.hips], isNull);
+});
+test('default set types', () {
+  expect(defaultSetTypeFor(name: 'Plank', equipment: 'body only'), SetType.timed);
+  expect(defaultSetTypeFor(name: 'Wall Sit Hold', equipment: null), SetType.timed);
+  expect(defaultSetTypeFor(name: 'Band Assisted Pull-Up', equipment: 'bands'), SetType.assisted);
+  expect(defaultSetTypeFor(name: 'Pushups', equipment: 'body only'), SetType.bodyweightReps);
+  expect(defaultSetTypeFor(name: 'Barbell Bench Press', equipment: 'barbell'), SetType.weightReps);
+});
+test('units round-trip and format', () {
+  expect(toDisplay(100, WeightUnit.lb), closeTo(220.46, 0.01));
+  expect(toKg(225, WeightUnit.lb), closeTo(102.06, 0.01));
+  expect(formatWeight(80, WeightUnit.kg), '80 kg');
+  expect(formatWeight(82.5, WeightUnit.kg), '82.5 kg');
+  expect(formatWeight(100, WeightUnit.lb), '220.5 lb');
+});
+```
+
+- [ ] **Step 2:** `flutter test test/domain` → FAIL (undefined symbols).
+- [ ] **Step 3:** Implement. `defaultSetTypeFor` rule order (case-insensitive name): contains `plank` or `hold` → timed; contains `assisted` → assisted; equipment `body only` → bodyweightReps; else weightReps.
+- [ ] **Step 4:** `flutter test test/domain` → PASS.
+- [ ] **Step 5:** Commit `feat: domain types for muscles, set types, units`.
+
+---
+
+### Task 3: Database schema and settings
+
+**Files:**
+- Create: `lib/data/db.dart` (+ generated `db.g.dart`), `lib/data/settings_repo.dart`
+- Test: `test/data/db_test.dart`, `test/data/settings_repo_test.dart`
+
+**Interfaces:**
+- Consumes: `SetType`, `MuscleGroup`, `WeightUnit` (Task 2).
+- Produces: `class AppDatabase extends _$AppDatabase` with `AppDatabase(QueryExecutor e)`, `schemaVersion => 1`, and `AppDatabase.forTesting()` using `NativeDatabase.memory()`. Tables (drift, enums stored via `textEnum`, lists as JSON text via a `StringListConverter`):
+  - `Exercises`: `id TEXT PK` (library id or uuid), `name`, `category`, `equipment?`, `level?`, `primaryMuscles` (List<String>), `secondaryMuscles`, `instructions`, `images` (List<String>; `asset:` or `file:` prefix), `setType`, `isCustom bool`, `archived bool default false`.
+  - `Routines`: `id INT PK auto`, `name`, `timesPerWeek INT default 1`, `sortOrder INT`.
+  - `RoutineExercises`: `id`, `routineId FK cascade`, `exerciseId FK`, `position`, `targetSets`, `targetReps?`, `targetWeightKg?`, `targetSeconds?`, `restSeconds`.
+  - `Workouts`: `id`, `routineId?` (FK set null), `routineName?` (snapshot), `startedAt DateTime`, `finishedAt DateTime?`, `note?`.
+  - `WorkoutSets`: `id`, `workoutId FK cascade`, `exerciseId FK`, `exerciseOrder INT`, `setIndex INT`, `setType`, `weightKg REAL?`, `reps INT?`, `seconds INT?`, `isWarmup bool`, `completedAt DateTime`.
+  - `MeasurementTypes`: `id`, `name`, `unit TEXT ('kg'|'cm')`, `isBodyWeight bool`, `sortOrder`, `active bool`.
+  - `Measurements`: `id`, `typeId FK cascade`, `value REAL`, `takenAt DateTime`.
+  - `ProgressPhotos`: `id`, `takenAt DateTime`, `pose TEXT ('front'|'side'|'back')`, `relativePath TEXT`, `note?`.
+  - `Settings`: `key TEXT PK`, `value TEXT`.
+  - `onCreate` inserts the six default measurement types from Global Constraints.
+- `class SettingsRepo { Future<WeightUnit> weightUnit(); Future<void> setWeightUnit(WeightUnit); Future<Map<MuscleGroup,int?>> thresholds(); Future<void> setThreshold(MuscleGroup, int?); Stream<…> watch…; }` — missing keys fall back to `WeightUnit.kg` / `defaultThresholds`.
+
+- [ ] **Step 1: Failing tests**
+
+```dart
+test('fresh db has six default measurement types', () async {
+  final db = AppDatabase.forTesting();
+  final types = await db.select(db.measurementTypes).get();
+  expect(types.map((t) => t.name), ['Body weight','Waist','Chest','Hips','Arms','Thighs']);
+  expect(types.first.isBodyWeight, isTrue);
+  expect(types.first.unit, 'kg');
+});
+test('deleting a workout cascades its sets', () async { /* insert workout + 2 sets, delete workout, expect 0 sets */ });
+test('settings fall back to defaults then persist', () async {
+  final repo = SettingsRepo(AppDatabase.forTesting());
+  expect(await repo.weightUnit(), WeightUnit.kg);
+  expect((await repo.thresholds())[MuscleGroup.back], 10);
+  await repo.setWeightUnit(WeightUnit.lb);
+  await repo.setThreshold(MuscleGroup.neck, 4);
+  expect(await repo.weightUnit(), WeightUnit.lb);
+  expect((await repo.thresholds())[MuscleGroup.neck], 4);
+});
+```
+
+- [ ] **Step 2:** `flutter test test/data` → FAIL. (If drift's native in-memory DB can't find sqlite on Windows, follow drift's "testing on desktop" note and put `sqlite3.dll` on PATH — record what was needed in `README.md`.)
+- [ ] **Step 3:** Implement tables, `dart run build_runner build --delete-conflicting-outputs`, implement `SettingsRepo`. Enable `PRAGMA foreign_keys = ON` in `beforeOpen`.
+- [ ] **Step 4:** `flutter test test/data` → PASS.
+- [ ] **Step 5:** Commit `feat: drift schema and settings repo`.
+
+---
+
+### Task 4: Exercise library data pipeline and seeding
+
+**Files:**
+- Create: `tool/fetch_exercises.dart`, `assets/exercises/**` (generated, committed), `lib/data/seed.dart`
+- Modify: `pubspec.yaml` (assets)
+- Test: `test/data/seed_test.dart`, `test/fixtures/exercises_sample.json`
+
+**Interfaces:**
+- Consumes: `AppDatabase`, `defaultSetTypeFor`.
+- Produces: `Future<int> seedLibrary(AppDatabase db, String json)` — inserts library exercises not yet present (by id), never touches existing rows (keeps owner's set-type changes), returns number inserted. Called at app start with `rootBundle.loadString('assets/exercises/exercises.json')`.
+
+- [ ] **Step 1:** Write `tool/fetch_exercises.dart` (run with `dart run tool/fetch_exercises.dart`): download `https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json` and each image from `…/main/exercises/<path>`; resize to max 480 px width, JPEG quality 70 (package `image`); write `assets/exercises/img/<id>/<n>.jpg` and a trimmed `exercises.json` with fields `id,name,category,equipment,level,primaryMuscles,secondaryMuscles,instructions,images` (images rewritten to `asset:assets/exercises/img/<id>/<n>.jpg`). Skip already-downloaded files so reruns are cheap.
+- [ ] **Step 2:** Run it. Expected: ~800 entries, ~1,600 images; print total asset size (target < 80 MB; lower quality if above).
+- [ ] **Step 3: Failing tests** (fixture with 3 exercises: barbell bench press, plank, pushups)
+
+```dart
+test('seeds library with default set types', () async {
+  final db = AppDatabase.forTesting();
+  expect(await seedLibrary(db, fixture), 3);
+  final plank = await (db.select(db.exercises)..where((e) => e.name.equals('Plank'))).getSingle();
+  expect(plank.setType, SetType.timed);
+  expect(plank.isCustom, isFalse);
+});
+test('reseeding is idempotent and keeps user changes', () async {
+  final db = AppDatabase.forTesting();
+  await seedLibrary(db, fixture);
+  await (db.update(db.exercises)..where((e) => e.name.equals('Pushups')))
+      .write(const ExercisesCompanion(setType: Value(SetType.weightReps)));
+  expect(await seedLibrary(db, fixture), 0);
+  final p = await (db.select(db.exercises)..where((e) => e.name.equals('Pushups'))).getSingle();
+  expect(p.setType, SetType.weightReps);
+});
+```
+
+- [ ] **Step 4:** Run → FAIL. **Step 5:** Implement `seedLibrary` (single transaction, `insertOrIgnore`). **Step 6:** Run → PASS.
+- [ ] **Step 7:** Commit `feat: bundle free-exercise-db and seed on first launch`.
+
+---
+
+### Task 5: Exercise library — repository and screens (incl. custom exercises)
+
+**Files:**
+- Create: `lib/data/exercise_repo.dart`, `lib/domain/exercise_filter.dart`, `lib/ui/library/library_screen.dart`, `lib/ui/library/exercise_detail_screen.dart`, `lib/ui/library/custom_exercise_form.dart`, `lib/ui/common/exercise_image.dart`, `lib/app_shell.dart`
+- Test: `test/domain/exercise_filter_test.dart`, `test/data/exercise_repo_test.dart`
+
+**Interfaces:**
+- Consumes: `AppDatabase`, `Muscle`, `MuscleGroup`, `SetType`.
+- Produces:
+  - `class ExerciseFilter { String query; Set<MuscleGroup> groups; Set<String> equipment; Set<String> categories; }` with `static const strengthCategories = {'strength','powerlifting','olympic weightlifting','strongman','plyometrics'}` as the default `categories`, and `bool matches(Exercise e)` (name contains query case-insensitively; group matches any primary muscle; equipment `null` treated as `'other'`).
+  - `ExerciseRepo`: `Stream<List<Exercise>> watchAll({bool includeArchived = false})`, `Future<Exercise> get(String id)`, `Future<String> createCustom({required String name, required List<Muscle> primary, List<Muscle> secondary, String? equipment, required SetType setType, String? photoPath})` (copies photo into app docs `custom_exercises/<uuid>.jpg`, stores `file:` path), `Future<void> setSetType(String id, SetType t)`, `Future<void> deleteCustom(String id)` (hard delete if unused, else `archived = true`).
+  - `ExerciseImage(String ref)` widget resolving `asset:` / `file:` refs.
+  - `AppShell` with five tabs; Library tab wired now, others placeholder.
+
+- [ ] **Step 1: Failing tests**
+
+```dart
+test('default filter hides stretching', () {
+  final f = ExerciseFilter();
+  expect(f.matches(ex(category: 'stretching')), isFalse);
+  expect(f.matches(ex(category: 'strength')), isTrue);
+});
+test('home filter: body only + dumbbell', () {
+  final f = ExerciseFilter(equipment: {'body only', 'dumbbell'});
+  expect(f.matches(ex(equipment: 'barbell')), isFalse);
+  expect(f.matches(ex(equipment: 'dumbbell')), isTrue);
+});
+test('group filter matches primary muscles only', () {
+  final f = ExerciseFilter(groups: {MuscleGroup.back});
+  expect(f.matches(ex(primary: ['lats'])), isTrue);
+  expect(f.matches(ex(primary: ['biceps'], secondary: ['lats'])), isFalse);
+});
+test('deleting used custom exercise archives it', () async {
+  // create custom, log one WorkoutSet referencing it, deleteCustom
+  // expect row still exists with archived == true, not in watchAll(), set still present
+});
+test('deleting unused custom exercise removes it', () async { /* expect row gone */ });
+```
+
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement filter + repo. **Step 4:** Run → PASS.
+- [ ] **Step 5:** Build screens: Library list (search field, filter chips for muscle group / equipment / category, thumbnail of image 0), detail (both images, muscles, equipment, instructions, set-type dropdown → `setSetType`, placeholder area for progress chart from Task 11), "+" FAB → custom exercise form (name, primary/secondary muscle multi-select, equipment, set type, optional photo via `image_picker`).
+- [ ] **Step 6:** `flutter run` on phone: search "bench", filter Back, open detail with images, create a custom exercise with a photo. Expected: all work offline (airplane mode).
+- [ ] **Step 7:** Commit `feat: exercise library screens and custom exercises`.
+
+---
+
+### Task 6: Routines — repository and builder screen
+
+**Files:**
+- Create: `lib/data/routine_repo.dart`, `lib/ui/routines/routines_screen.dart`, `lib/ui/routines/routine_editor_screen.dart`, `lib/ui/routines/exercise_picker.dart`
+- Test: `test/data/routine_repo_test.dart`
+
+**Interfaces:**
+- Consumes: `AppDatabase`, `ExerciseRepo`, library filter UI (reused in picker).
+- Produces: `class RoutineWithItems { Routine routine; List<(RoutineExercise item, Exercise exercise)> items; }`; `RoutineRepo`: `Stream<List<RoutineWithItems>> watchAll()`, `Future<RoutineWithItems> get(int id)`, `Future<int> create(String name)`, `rename(int id, String)`, `setTimesPerWeek(int id, int)`, `addExercise(int routineId, String exerciseId)` (defaults: 3 sets, 10 reps or 30 s for timed, rest 90 s, appended last), `updateItem(RoutineExercisesCompanion)`, `removeItem(int itemId)`, `reorder(int routineId, List<int> itemIdsInOrder)`, `delete(int id)`.
+
+- [ ] **Step 1: Failing tests**
+
+```dart
+test('addExercise uses defaults by set type', () async {
+  // weightReps exercise → targetSets 3, targetReps 10, restSeconds 90, targetSeconds null
+  // timed exercise → targetSeconds 30, targetReps null
+});
+test('reorder persists positions', () async { /* add A,B,C; reorder [C,A,B]; get → C,A,B */ });
+test('deleting routine keeps its past workouts', () async {
+  // workout with routineId set; delete routine → workout remains, routineId null, routineName unchanged
+});
+```
+
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [ ] **Step 5:** Screens: routines list (start button per routine is wired in Task 10), editor with name, times-per-week stepper (1–7), reorderable list showing "4 sets × 8 · rest 2:00" (or "3 × 30 s"), tap to edit targets (fields shown per set type), "+ Add exercise" opens picker. Leave a slot below the list for the volume panel (Task 7).
+- [ ] **Step 6:** Commit `feat: routine builder`.
+
+---
+
+### Task 7: Muscle volume analysis — planned and actual
+
+**Files:**
+- Create: `lib/domain/volume.dart`, `lib/ui/common/volume_panel.dart`, `lib/ui/progress/muscle_balance_screen.dart`
+- Modify: `lib/ui/routines/routine_editor_screen.dart` (insert panel)
+- Test: `test/domain/volume_test.dart`
+
+**Interfaces:**
+- Consumes: `Muscle`, `MuscleGroup`, `groupOf`, thresholds from `SettingsRepo`, `RoutineRepo.watchAll`, `WorkoutRepo.setsBetween` (Task 8 — the actual-view screen can be finished at the end of Task 8 if needed).
+- Produces:
+  - `double groupCredit(MuscleGroup g, List<Muscle> primary, List<Muscle> secondary)` → 1, 0.5, or 0.
+  - `Map<MuscleGroup, double> plannedWeeklySets(List<PlannedItem> items)` where `PlannedItem(List<Muscle> primary, List<Muscle> secondary, int sets, int timesPerWeek)`.
+  - `Map<MuscleGroup, double> actualSets(List<LoggedSet> sets, {required DateTime now})` where `LoggedSet(List<Muscle> primary, List<Muscle> secondary, bool isWarmup, DateTime completedAt)`; counts non-warm-up sets with `completedAt` in `(now - 7 days, now]`.
+  - `enum VolumeStatus { ok, low, missing, notTracked }`; `VolumeStatus statusFor(double sets, int? threshold)` — null threshold → notTracked; 0 → missing; < threshold → low; else ok.
+  - `VolumePanel(Map<MuscleGroup,double>, Map<MuscleGroup,int?> thresholds)` bar list as in the spec sketch ("12 sets ✓", "2 sets ⚠ low", "0 sets ⚠ missing"); notTracked groups shown greyed, no warning. Every group always listed (all 13).
+
+- [ ] **Step 1: Failing tests**
+
+```dart
+test('same group counted once per set', () {
+  expect(groupCredit(MuscleGroup.back, [Muscle.lats], [Muscle.middleBack]), 1.0);
+  expect(groupCredit(MuscleGroup.biceps, [Muscle.lats], [Muscle.biceps]), 0.5);
+  expect(groupCredit(MuscleGroup.chest, [Muscle.lats], [Muscle.biceps]), 0.0);
+});
+test('planned multiplies sets by times per week', () {
+  final r = plannedWeeklySets([PlannedItem([Muscle.chest], [Muscle.triceps], 4, 2)]);
+  expect(r[MuscleGroup.chest], 8);
+  expect(r[MuscleGroup.triceps], 4);
+  expect(r[MuscleGroup.hamstrings], 0);
+});
+test('actual ignores warm-ups and sets older than 7 days', () {
+  final now = DateTime(2026, 11, 22, 12);
+  final r = actualSets([
+    LoggedSet([Muscle.chest], [], false, now.subtract(const Duration(days: 1))),
+    LoggedSet([Muscle.chest], [], true,  now.subtract(const Duration(days: 1))),
+    LoggedSet([Muscle.chest], [], false, now.subtract(const Duration(days: 8))),
+  ], now: now);
+  expect(r[MuscleGroup.chest], 1);
+});
+test('status', () {
+  expect(statusFor(0, 10), VolumeStatus.missing);
+  expect(statusFor(2, 10), VolumeStatus.low);
+  expect(statusFor(10, 10), VolumeStatus.ok);
+  expect(statusFor(0, null), VolumeStatus.notTracked);
+});
+```
+
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [ ] **Step 5:** Put `VolumePanel` (planned, all routines) under the routine editor list; add Muscle balance screen (actual, last 7 days) reachable from the Progress tab.
+- [ ] **Step 6:** Commit `feat: planned and actual muscle volume`.
+
+---
+
+### Task 8: Workout session logic and persistence
+
+**Files:**
+- Create: `lib/data/workout_repo.dart`, `lib/domain/prefill.dart`, `lib/domain/workout_session.dart`
+- Test: `test/domain/prefill_test.dart`, `test/domain/workout_session_test.dart`, `test/data/workout_repo_test.dart`
+
+**Interfaces:**
+- Consumes: `AppDatabase`, `RoutineRepo.get`, `SetType`.
+- Produces:
+  - `WorkoutRepo`: `Future<int> start({int? routineId})` (snapshots `routineName`), `Future<Workout?> unfinished()`, `Future<int> logSet(WorkoutSetsCompanion)`, `updateSet(…)`, `deleteSet(int id)`, `finish(int workoutId)`, `discard(int workoutId)`, `Stream<List<Workout>> watchHistory()`, `Future<List<WorkoutSet>> setsFor(int workoutId)`, `Future<List<WorkoutSet>> lastSessionSets(String exerciseId, {int? excludeWorkoutId})` (sets from the most recent *finished* workout containing that exercise), `Future<List<(WorkoutSet, Exercise)>> setsBetween(DateTime from, DateTime to)`.
+  - `class SetValues { double? weightKg; int? reps; int? seconds; }`
+  - `SetValues prefillFor({required int setIndex, required List<WorkoutSet> lastSession, required RoutineExercise? target})` — working (non-warm-up) set at same index from last session; else last working set of last session; else routine target; else empty.
+  - `class WorkoutSession extends Notifier<WorkoutSessionState>` (Riverpod) with `startFromRoutine(int id)`, `startEmpty()`, `resume(int workoutId)`, `completeSet(SetValues v, {bool warmup = false})` (persists immediately, then returns rest duration for the timer), `addSet()`, `skipExercise()`, `addExercise(String exerciseId)`, `goToExercise(int order)`, `finish()`. State: list of `SessionExercise(exercise, order, plannedSets, restSeconds, done: List<WorkoutSet>)`, `currentOrder`, `currentSetIndex`.
+
+- [ ] **Step 1: Failing tests**
+
+```dart
+test('prefill uses same set index from last time', () {
+  final last = [s(0, 80, 8), s(1, 80, 8), s(2, 80, 7)];
+  expect(prefillFor(setIndex: 2, lastSession: last, target: null).reps, 7);
+});
+test('prefill skips warm-ups and falls back to last working set', () {
+  final last = [s(0, 40, 10, warmup: true), s(1, 80, 8)];
+  expect(prefillFor(setIndex: 0, lastSession: last, target: null).weightKg, 80);
+  expect(prefillFor(setIndex: 5, lastSession: last, target: null).weightKg, 80);
+});
+test('prefill falls back to routine target', () {
+  expect(prefillFor(setIndex: 0, lastSession: [], target: t(reps: 10, weightKg: 60)).weightKg, 60);
+});
+test('resumes unfinished workout after restart', () async {
+  // start workout, log 2 sets, create a NEW WorkoutSession on the same db, resume(unfinished().id)
+  // expect done sets == 2 and currentSetIndex == 2 on the first exercise
+});
+test('finished workout keeps routine name after rename', () async {
+  // start from routine "Push Day", finish, rename routine "Push A" → history row routineName == "Push Day"
+});
+test('lastSessionSets ignores the current unfinished workout', () async { /* … */ });
+test('skip and extra set', () async {
+  // routine 2 exercises × 3 sets; addSet → plannedSets 4; skipExercise → currentOrder == 1
+});
+```
+
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [ ] **Step 5:** Commit `feat: workout session logic with immediate persistence`.
+
+---
+
+### Task 9: Rest timer, alarm, foreground service, permission checklist
+
+**Files:**
+- Create: `lib/domain/rest_timer.dart`, `lib/platform/rest_alarm.dart`, `lib/platform/workout_service.dart`, `lib/platform/permissions.dart`, `lib/ui/workout/permission_checklist_screen.dart`
+- Modify: `android/app/src/main/AndroidManifest.xml`
+- Test: `test/domain/rest_timer_test.dart`, `test/platform/permissions_test.dart`
+
+**Interfaces:**
+- Produces:
+  - `class RestTimer { RestTimer({DateTime Function() clock = DateTime.now}); void start(Duration d); void addSeconds(int s); void pause(); void resume(); void cancel(); Duration get remaining; bool get isRunning; bool get isPaused; DateTime? get endsAt; }` — running state stores absolute `endsAt`; paused state stores remaining.
+  - `abstract class RestAlarmScheduler { Future<void> scheduleAt(DateTime at, {required String exerciseName}); Future<void> cancel(); }` + `NotificationRestAlarm` implementation: channel id `rest_timer`, importance max, `AudioAttributesUsage.alarm`, vibration on, `AndroidScheduleMode.exactAllowWhileIdle`; title "Rest over", body "Next: <exercise>".
+  - `WorkoutService.start(String title)` / `.stop()` / `.update(String text)` using `flutter_foreground_task` (ongoing notification "Workout in progress").
+  - `enum PermissionItem { notifications, exactAlarm, batteryOptimization, colorOsBackground }`; `Future<Map<PermissionItem,bool>> checkAll()`; `Future<void> request(PermissionItem)`; `colorOsBackground` cannot be read — it's shown as a manual step that opens app settings (`openAppSettings()`), with instructions text "Settings → Battery → allow background activity / auto-launch for record-to-fit", and marked done when the owner taps "I've done this" (stored in settings key `coloros_ack`).
+  - `bool allRequiredGranted(Map<PermissionItem,bool>)`.
+- Manifest: `POST_NOTIFICATIONS`, `USE_EXACT_ALARM` (sideloaded, timer app → auto-granted), `SCHEDULE_EXACT_ALARM` (maxSdk fallback), `VIBRATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE` with the service's `foregroundServiceType="specialUse"` and property explaining "workout rest timer", `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED` (as required by the notifications plugin).
+
+- [ ] **Step 1: Failing tests**
+
+```dart
+test('remaining time follows wall clock after a jump', () {
+  var now = DateTime(2026, 11, 22, 10);
+  final t = RestTimer(clock: () => now)..start(const Duration(seconds: 90));
+  now = now.add(const Duration(seconds: 60)); // app was frozen in background
+  expect(t.remaining, const Duration(seconds: 30));
+  now = now.add(const Duration(seconds: 45));
+  expect(t.remaining, Duration.zero);
+  expect(t.isRunning, isFalse);
+});
+test('pause freezes, +30s extends', () {
+  var now = DateTime(2026, 11, 22, 10);
+  final t = RestTimer(clock: () => now)..start(const Duration(seconds: 60));
+  now = now.add(const Duration(seconds: 10));
+  t.pause();
+  now = now.add(const Duration(minutes: 5));
+  expect(t.remaining, const Duration(seconds: 50));
+  t.resume(); t.addSeconds(30);
+  expect(t.remaining, const Duration(seconds: 80));
+  expect(t.endsAt, now.add(const Duration(seconds: 80)));
+});
+test('checklist requires notifications, exact alarm, battery, coloros ack', () {
+  expect(allRequiredGranted({for (final p in PermissionItem.values) p: true}), isTrue);
+  expect(allRequiredGranted({for (final p in PermissionItem.values) p: p != PermissionItem.batteryOptimization}), isFalse);
+});
+```
+
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement `RestTimer` and `allRequiredGranted`; implement platform classes + manifest. **Step 4:** Run → PASS.
+- [ ] **Step 5:** Build the checklist screen (one row per item with status + "Fix" button). It is shown before the first workout and whenever `checkAll()` reports a missing item at workout start.
+- [ ] **Step 6:** Commit `feat: rest timer, exact alarm, foreground service, permission checklist`.
+
+---
+
+### Task 10: Workout screen, history and editing past workouts
+
+**Files:**
+- Create: `lib/ui/workout/workout_tab.dart`, `lib/ui/workout/active_workout_screen.dart`, `lib/ui/workout/set_entry.dart`, `lib/ui/workout/history_screen.dart`, `lib/ui/workout/workout_detail_screen.dart`
+- Modify: `lib/ui/routines/routines_screen.dart` (Start button), `lib/main.dart` (resume prompt)
+- Test: `test/ui/set_entry_test.dart`
+
+**Interfaces:**
+- Consumes: `WorkoutSession`, `RestTimer`, `RestAlarmScheduler`, `WorkoutService`, `PermissionItem` checklist, `formatWeight`/`toKg`, `SettingsRepo.weightUnit`.
+- Produces: `SetEntry({required SetType type, required SetValues initial, required WeightUnit unit, required void Function(SetValues, {bool warmup}) onDone})` — fields per set type: weightReps → weight + reps; bodyweightReps → reps + optional "added weight"; assisted → "assistance" weight + reps; timed → seconds. Weight steppers move ±2.5 kg (±5 lb).
+
+- [ ] **Step 1: Failing widget tests**
+
+```dart
+testWidgets('weightReps shows weight and reps prefilled, done returns kg', (t) async {
+  SetValues? got;
+  await t.pumpWidget(wrap(SetEntry(type: SetType.weightReps,
+      initial: SetValues(weightKg: 80, reps: 8), unit: WeightUnit.kg,
+      onDone: (v, {warmup = false}) => got = v)));
+  expect(find.text('80'), findsOneWidget);
+  expect(find.text('8'), findsOneWidget);
+  await t.tap(find.byKey(const Key('set-done')));
+  expect(got!.weightKg, 80); expect(got!.reps, 8);
+});
+testWidgets('lb entry converts to kg', (t) async { /* initial 100 kg shows 220.5; done returns ~100 kg */ });
+testWidgets('timed shows seconds only', (t) async { /* no weight field */ });
+```
+
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement `SetEntry`. **Step 4:** Run → PASS.
+- [ ] **Step 5:** Active workout screen per spec sketch: header "Bench Press — set 2 of 4", "Last time: 80 kg × 8, 80 × 8, 80 × 7", big rest countdown with ⏸ and +30s, `SetEntry` for the next set, warm-up toggle, overflow menu (skip exercise, add set, add exercise, go to exercise, finish). Done → `completeSet` → `RestTimer.start(rest)` + `RestAlarmScheduler.scheduleAt(endsAt)`; +30s / pause reschedule or cancel the alarm. Starting a workout runs the permission check then `WorkoutService.start`; finish/discard stops it and cancels alarms.
+- [ ] **Step 6:** Workout tab: "Resume workout" card if `unfinished()`, "Start empty workout", list of routines with Start, link to History. History: list by date (routine name, duration, set count); detail screen lets you edit/delete sets and change the date.
+- [ ] **Step 7:** On launch, if an unfinished workout exists, show a dialog "Resume workout from <time>?" (Resume / Discard).
+- [ ] **Step 8: Device check on the OPPO** (release-signed build): start a routine, complete a set with 60 s rest, lock the screen, wait. Expected: phone sounds + vibrates at 60 s. Repeat after swiping the app away from recents. Force-stop via settings mid-workout, reopen → resume dialog with sets intact.
+- [ ] **Step 9:** Commit `feat: active workout screen and history`.
+
+---
+
+### Task 11: Exercise progress (best set) charts
+
+**Files:**
+- Create: `lib/domain/best_set.dart`, `lib/ui/library/exercise_progress_chart.dart`
+- Modify: `lib/ui/library/exercise_detail_screen.dart`
+- Test: `test/domain/best_set_test.dart`
+
+**Interfaces:**
+- Consumes: `WorkoutRepo` (sets per exercise grouped by workout), `SetType`.
+- Produces: `double estimatedOneRepMax(double kg, int reps)` (Epley `kg * (1 + reps / 30)`, `reps == 1 → kg`); `class SessionBest { DateTime date; double value; String label; }`; `List<SessionBest> bestPerSession(SetType type, List<(DateTime workoutDate, List<WorkoutSet>)> sessions)` — warm-ups excluded; weightReps → heaviest weight (also exposes e1RM series via `e1rmPerSession`); bodyweightReps → most reps; assisted → lowest assistance weight; timed → longest seconds; sorted by date ascending; sessions with no working sets skipped.
+
+- [ ] **Step 1: Failing tests**
+
+```dart
+test('e1rm Epley', () {
+  expect(estimatedOneRepMax(100, 1), 100);
+  expect(estimatedOneRepMax(100, 10), closeTo(133.33, 0.01));
+});
+test('best per session by type, warm-ups ignored', () {
+  final d1 = DateTime(2026, 11, 1), d2 = DateTime(2026, 11, 8);
+  expect(bestPerSession(SetType.weightReps, [(d2, [w(80, 8), w(120, 1, warmup: true)]), (d1, [w(75, 8)])])
+      .map((b) => b.value), [75, 80]);
+  expect(bestPerSession(SetType.assisted, [(d1, [w(30, 8), w(20, 6)])]).single.value, 20);
+  expect(bestPerSession(SetType.timed, [(d1, [sec(45), sec(60)])]).single.value, 60);
+});
+```
+
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement + `fl_chart` line chart on exercise detail (weightReps shows toggle Best weight / Est. 1RM; values converted to display unit). **Step 4:** Run → PASS.
+- [ ] **Step 5:** Commit `feat: exercise progress charts`.
+
+---
+
+### Task 12: Body measurements
+
+**Files:**
+- Create: `lib/data/measurement_repo.dart`, `lib/ui/progress/progress_tab.dart`, `lib/ui/progress/measurements_screen.dart`, `lib/ui/progress/measurement_chart_screen.dart`
+- Test: `test/data/measurement_repo_test.dart`
+
+**Interfaces:**
+- Consumes: `AppDatabase`, `formatWeight` (body weight respects kg/lb; others always cm).
+- Produces: `MeasurementRepo`: `Stream<List<MeasurementType>> watchActiveTypes()`, `addType(String name, {String unit = 'cm'})`, `setActive(int typeId, bool)` (removing a type = deactivate; history kept), `reorderTypes(List<int>)`, `Future<void> record(int typeId, double value, DateTime at)` (body weight value in kg), `updateEntry`, `deleteEntry`, `Stream<List<Measurement>> watchHistory(int typeId)` ascending, `Future<Map<int, Measurement?>> latestPerType()`.
+- `ProgressTab` lists: Measurements, Photos (Task 13), Muscle balance (Task 7).
+
+- [ ] **Step 1: Failing tests**
+
+```dart
+test('deactivated type keeps history', () async {
+  // record waist 85 → setActive(waist, false) → not in watchActiveTypes, watchHistory(waist) still has 85
+});
+test('latestPerType picks newest by takenAt', () async { /* two entries, older inserted last → latest is newer one */ });
+```
+
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement repo. **Step 4:** Run → PASS.
+- [ ] **Step 5:** Screens: "Log measurements" form showing all active types with last value as hint (enter any subset, one date); per-type chart screen (fl_chart line) with entry list (edit/delete); manage types (add, hide, reorder).
+- [ ] **Step 6:** Commit `feat: body measurements`.
+
+---
+
+### Task 13: Progress photos with poses and comparison
+
+**Files:**
+- Create: `lib/data/photo_repo.dart`, `lib/ui/progress/photos_screen.dart`, `lib/ui/progress/photo_compare_screen.dart`
+- Test: `test/data/photo_repo_test.dart`
+
+**Interfaces:**
+- Consumes: `AppDatabase`, `path_provider` (`getApplicationDocumentsDirectory()` → `photos/`), `image_picker`.
+- Produces: `enum Pose { front, side, back }`; `PhotoRepo(AppDatabase db, Directory photosDir)`: `Future<int> add(File source, {required Pose pose, required DateTime takenAt, String? note})` (copies to `photos/<uuid>.jpg`, stores relative path, deletes `source` if it is inside the app cache), `delete(int id)` (row + file), `Stream<List<ProgressPhoto>> watchAll()` newest first, `Future<List<DateTime>> datesWithPhotos()` (distinct calendar days), `Future<Map<Pose,(ProgressPhoto?, ProgressPhoto?)>> compare(DateTime dayA, DateTime dayB)`, `File fileFor(ProgressPhoto)`.
+
+- [ ] **Step 1: Failing tests** (use a temp dir)
+
+```dart
+test('add copies into private dir and stores relative path', () async {
+  // add(tempFile, pose: Pose.front) → file exists under photosDir, row.relativePath starts with 'photos/' or is relative, row.pose == 'front'
+});
+test('compare matches poses across two days', () async {
+  // day A: front, side; day B: front, back
+  // compare → front: (A,B), side: (A,null), back: (null,B)
+});
+test('delete removes file and row', () async { /* … */ });
+```
+
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [ ] **Step 5:** Screens: photo grid grouped by date with pose badge; "+" → camera or gallery → pose picker (front/side/back, required) + date (default now) + note; compare screen: pick two dates, tabs Front/Side/Back, side-by-side images with dates.
+- [ ] **Step 6: Device check:** take a photo via the app, open the OPPO Photos/Gallery app. Expected: the photo does **not** appear there.
+- [ ] **Step 7:** Commit `feat: progress photos with pose comparison`.
+
+---
+
+### Task 14: Settings screen
+
+**Files:**
+- Create: `lib/ui/settings/settings_screen.dart`
+- Modify: `lib/main.dart` (theme `ThemeMode.system`)
+- Test: `test/ui/settings_screen_test.dart`
+
+**Interfaces:**
+- Consumes: `SettingsRepo`, `MuscleGroup.label`, backup actions (Task 15 adds buttons), `PermissionItem` checklist screen.
+- Produces: settings UI: Weight unit (kg/lb), Muscle targets (per group: number field or "Off"), "Rest timer permissions" (opens checklist), Backup section placeholder.
+
+- [ ] **Step 1: Failing widget test**
+
+```dart
+testWidgets('switching to lb persists', (t) async {
+  // pump with in-memory db, tap 'lb' → SettingsRepo.weightUnit() == WeightUnit.lb
+});
+testWidgets('turning a group target off stores null', (t) async { /* neck → Off → thresholds()[neck] == null */ });
+```
+
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [ ] **Step 5:** Commit `feat: settings screen`.
+
+---
+
+### Task 15: Backup export and import
+
+**Files:**
+- Create: `lib/data/backup.dart`
+- Modify: `lib/ui/settings/settings_screen.dart`
+- Test: `test/data/backup_test.dart`
+
+**Interfaces:**
+- Consumes: `AppDatabase`, photo dir, custom exercise photo dir.
+- Produces:
+  - `const backupFormatVersion = 1;`
+  - `Future<File> exportBackup(AppDatabase db, Directory appDocs, Directory outDir)` → `record-to-fit-backup-YYYY-MM-DD.zip` containing `backup.json` (`{"format":"record-to-fit","version":1,"schemaVersion":1,"exportedAt":…, "tables": {<table>: [rows]}}` for every table incl. exercises and settings) plus `photos/**` and `custom_exercises/**`.
+  - `Future<BackupInfo> inspectBackup(File zip)` → counts (workouts, sets, photos, measurements, exportedAt) or throws `BackupException(message)` for: not a zip, missing `backup.json`, `format` ≠ `record-to-fit`, `version` > `backupFormatVersion`, referenced photo missing in zip.
+  - `Future<void> importBackup(AppDatabase db, Directory appDocs, File zip)` — calls `inspectBackup` first; extracts files to a staging dir; replaces all tables in one transaction; only after commit swaps staging dirs in for `photos/` and `custom_exercises/`; on any failure the DB transaction rolls back and existing files stay.
+  - UI: "Export backup" → share sheet (`share_plus`) and also save to Downloads; "Import backup" → `file_picker` → show `BackupInfo` → confirm "This replaces all current data" → import → snackbar.
+
+- [ ] **Step 1: Failing tests**
+
+```dart
+test('export then import round-trips everything', () async {
+  // db A: routine, finished workout with 3 sets, measurement, photo file, custom exercise with photo, unit=lb
+  // export → import into fresh db B + empty dir → same row counts, same set values, photo file bytes equal, unit lb
+});
+test('invalid backup leaves existing data intact', () async {
+  // db with 1 workout + 1 photo; for each of [random bytes, zip without backup.json, version 99, format 'other']:
+  //   expect(importBackup(...), throwsA(isA<BackupException>()))
+  //   expect workouts count still 1 and photo file still exists
+});
+test('import replaces, not merges', () async { /* db has workout X; import backup with workout Y → only Y */ });
+```
+
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [ ] **Step 5:** Commit `feat: backup export and import`.
+
+---
+
+### Task 16: Release build, install, and on-device acceptance
+
+**Files:**
+- Create: `README.md` (build, install, keystore backup reminder, rerunning `tool/fetch_exercises.dart`)
+
+- [ ] **Step 1:** `flutter test` → all PASS. `flutter analyze` → no errors.
+- [ ] **Step 2:** `flutter build apk --release`. Expected: `build/app/outputs/flutter-apk/app-release.apk`; report its size.
+- [ ] **Step 3:** Install: `adb install -r build/app/outputs/flutter-apk/app-release.apk` (or copy the APK to the phone and open it, allowing "install unknown apps").
+- [ ] **Step 4: Update-keeps-data check:** log a workout and a measurement, bump `version` in `pubspec.yaml`, rebuild, `adb install -r` again. Expected: installs without uninstall; data still present.
+- [ ] **Step 5: Acceptance walk-through on the OPPO, airplane mode on:** browse library + filter home equipment; build "Push Day" and see volume warnings; run it with locked-screen rest alarm; log a warm-up and a timed plank; check muscle balance; log measurements and see chart; take front/side/back photos and compare two dates; switch to lb and back; export backup, wipe app data, import backup, verify everything returned.
+- [ ] **Step 6:** Commit `docs: README with build and install steps` and tag `v1.0.0`.
