@@ -33,28 +33,36 @@ final plannedVolumeProvider = Provider<AsyncValue<Map<MuscleGroup, double>>>(
 );
 
 /// Non-warm-up sets logged in the last 7 days (any workout), per group.
-final actualVolumeProvider = StreamProvider<Map<MuscleGroup, double>>((ref) {
-  final db = ref.watch(databaseProvider);
-  final now = DateTime.now();
-  final q = db.select(db.workoutSets).join([
-    innerJoin(
-      db.exercises,
-      db.exercises.id.equalsExp(db.workoutSets.exerciseId),
-    ),
-  ])..where(
-    db.workoutSets.completedAt.isBiggerThanValue(
-      now.subtract(const Duration(days: 7)),
-    ),
-  );
-  return q.watch().map(
-    (rows) => actualSets([
-      for (final row in rows)
-        LoggedSet(
-          _muscles(row.readTable(db.exercises).primaryMuscles),
-          _muscles(row.readTable(db.exercises).secondaryMuscles),
-          row.readTable(db.workoutSets).isWarmup,
-          row.readTable(db.workoutSets).completedAt,
+///
+/// The query bound is generous (8 days, per subscription); [actualSets]
+/// applies the exact window against a fresh `now` on every emission.
+final actualVolumeProvider =
+    StreamProvider.autoDispose<Map<MuscleGroup, double>>((ref) {
+      final db = ref.watch(databaseProvider);
+      final q = db.select(db.workoutSets).join([
+        innerJoin(
+          db.exercises,
+          db.exercises.id.equalsExp(db.workoutSets.exerciseId),
         ),
-    ], now: now),
-  );
-});
+      ])..where(
+        db.workoutSets.completedAt.isBiggerThanValue(
+          DateTime.now().subtract(const Duration(days: 8)),
+        ),
+      );
+      return q.watch().map((rows) {
+        final logged = <LoggedSet>[];
+        for (final row in rows) {
+          final ex = row.readTable(db.exercises);
+          final set = row.readTable(db.workoutSets);
+          logged.add(
+            LoggedSet(
+              _muscles(ex.primaryMuscles),
+              _muscles(ex.secondaryMuscles),
+              set.isWarmup,
+              set.completedAt,
+            ),
+          );
+        }
+        return actualSets(logged, now: DateTime.now());
+      });
+    });
