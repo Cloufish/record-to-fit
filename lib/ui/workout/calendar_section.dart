@@ -38,6 +38,7 @@ class CalendarSection extends ConsumerStatefulWidget {
 }
 
 class _State extends ConsumerState<CalendarSection> {
+  late final AppLifecycleListener _lifecycle;
   late DateTime _month;
 
   @override
@@ -45,6 +46,20 @@ class _State extends ConsumerState<CalendarSection> {
     super.initState();
     final now = ref.read(workoutClockProvider)();
     _month = DateTime(now.year, now.month);
+    // After midnight the streak, marks and "today" must be recomputed.
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        ref.invalidate(streakProvider);
+        ref.invalidate(calendarMonthProvider);
+        if (mounted) setState(() {});
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   void _shift(int delta) =>
@@ -172,7 +187,7 @@ class _State extends ConsumerState<CalendarSection> {
       DayMark.missed || DayMark.skippedMissed => ('✗', scheme.error),
       DayMark.pending => ('●', scheme.primary),
       DayMark.plannedFuture => ('○', scheme.primary),
-      DayMark.skippedFree => ('skip', scheme.outline),
+      DayMark.skippedFree => (plan.moved ? 'moved' : 'skip', scheme.outline),
       _ => ('', scheme.outline),
     };
     final isToday = date == today;
@@ -198,7 +213,7 @@ class _State extends ConsumerState<CalendarSection> {
               glyph,
               style: TextStyle(
                 color: color,
-                fontSize: glyph == 'skip' ? 10 : 14,
+                fontSize: glyph.length > 1 && glyph != '✓' ? 10 : 14,
               ),
             ),
             Text(

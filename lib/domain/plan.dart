@@ -39,6 +39,7 @@ class DayPlan {
     this.routineId,
     this.skipped = false,
     this.neutral = false,
+    this.moved = false,
   });
 
   final DateTime date;
@@ -50,6 +51,9 @@ class DayPlan {
 
   /// A free skip or a moved-away source: never breaks the streak.
   final bool neutral;
+
+  /// A skip created by moving this day elsewhere.
+  final bool moved;
 }
 
 /// Plan for every local date in [from]..[to] inclusive. [versions] are
@@ -72,6 +76,7 @@ List<DayPlan> planBetween(
             planned: false,
             skipped: true,
             neutral: ov.freeSkip || ov.moved,
+            moved: ov.moved,
           ),
         );
       } else {

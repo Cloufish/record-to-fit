@@ -103,6 +103,54 @@ void main() {
     expect(r.marks[d(7)], DayMark.rest);
   });
 
+  test('grace across a rest day', () {
+    final r = computeStreak(
+      days: plan(monWedFri, d(2), d(9)),
+      trainedCounts: {d(3): 1, d(4): 1},
+      asOf: d(5),
+    );
+    expect(r.marks[d(2)], DayMark.trained);
+    expect(r.streak, 2);
+  });
+
+  test('moved-away source is neutral and never breaks the streak', () {
+    final days = planBetween(
+      d(2),
+      d(9),
+      versions: [(d(1), monWedFri)],
+      overrides: {d(4): DayOverride(date: d(4), kind: 'skip', moved: true)},
+    );
+    final r = computeStreak(
+      days: days,
+      trainedCounts: {d(2): 1, d(6): 1},
+      asOf: d(8),
+    );
+    expect(r.streak, 2);
+    expect(r.marks[d(4)], DayMark.skippedFree);
+  });
+
+  test('two workouts on one day keep yesterday and today', () {
+    final r = computeStreak(
+      days: plan(monTue, d(2), d(9)),
+      trainedCounts: {d(3): 2},
+      asOf: d(3),
+    );
+    expect(r.marks[d(2)], DayMark.trained);
+    expect(r.marks[d(3)], DayMark.trained);
+    expect(r.streak, 2);
+  });
+
+  test('not at risk when the streak is 0', () {
+    final r = computeStreak(
+      days: plan(monWedFri, d(2), d(7)),
+      trainedCounts: {},
+      asOf: d(5),
+    );
+    expect(r.marks[d(4)], DayMark.pending);
+    expect(r.streak, 0);
+    expect(r.atRisk, isFalse);
+  });
+
   test('milestones', () {
     expect([4, 5, 10, 25, 50, 100, 120, 150].map(isMilestone), [
       false,

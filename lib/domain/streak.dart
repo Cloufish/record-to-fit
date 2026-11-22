@@ -114,10 +114,6 @@ StreakResult computeStreak({
   if (streak > 0) {
     // A pending day whose grace ends today.
     atRisk = pendingUnkept.any((d) => addDays(d, 1) == today);
-    // Today is planned and untrained while the previous planned day is pending.
-    if (!atRisk && pendingUnkept.contains(today) && pendingUnkept.length > 1) {
-      atRisk = true;
-    }
   }
   return StreakResult(streak: streak, atRisk: atRisk, marks: marks);
 }

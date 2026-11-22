@@ -111,6 +111,14 @@ void main() {
     );
   });
 
+  test('skip rejects past, rest and unplanned days', () async {
+    await repo.setWeeklyPattern(pattern({5}, routine: routineId)); // Fridays
+    expect(() => repo.skip(DateTime(2026, 11, 3)), throwsArgumentError);
+    expect(() => repo.skip(DateTime(2026, 11, 7)), throwsArgumentError);
+    expect(await repo.freeSkipsLeft(DateTime(2026, 11, 7)), 2);
+    expect(await repo.skip(DateTime(2026, 11, 6)), isTrue);
+  });
+
   test('planOn and clearOverride', () async {
     await repo.planOn(DateTime(2026, 11, 8), routineId);
     var d = (await repo.planBetween(

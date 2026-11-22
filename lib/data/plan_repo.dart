@@ -106,6 +106,12 @@ class PlanRepo {
   /// Skips [date]. Returns whether it used a free skip.
   Future<bool> skip(DateTime date) => _db.transaction(() async {
     final day = dayOf(date);
+    if (day.isBefore(_today)) {
+      throw ArgumentError('Only today or a future day can be skipped');
+    }
+    if (!(await planBetween(day, day)).single.planned) {
+      throw ArgumentError('Only a planned day can be skipped');
+    }
     final others = (await _overrides()).where((o) => o.date != day);
     final free = plan.freeSkipsLeft(day, others) > 0;
     await _put(

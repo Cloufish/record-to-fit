@@ -157,11 +157,25 @@ class DaySheet extends ConsumerWidget {
         if (p.planned) p.date,
     };
     if (!context.mounted) return;
+    final last = addDays(today, 365);
+    DateTime? initial;
+    for (var d = today; !d.isAfter(last); d = addDays(d, 1)) {
+      if (!planned.contains(d)) {
+        initial = d;
+        break;
+      }
+    }
+    if (initial == null) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('No free day to move to')),
+      );
+      return;
+    }
     final picked = await showDatePicker(
       context: context,
-      initialDate: today,
+      initialDate: initial,
       firstDate: today,
-      lastDate: addDays(today, 365),
+      lastDate: last,
       selectableDayPredicate: (d) => !planned.contains(dayOf(d)),
     );
     if (picked == null) return;
