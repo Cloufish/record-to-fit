@@ -65,6 +65,17 @@ class WorkoutSessionState {
   /// Whether at least one non-warm-up set has been logged.
   bool get hasWorkingSets => exercises.any((e) => e.workingSetsDone > 0);
 
+  /// The most recently logged set (highest id) and its exercise, if any.
+  (SessionExercise, WorkoutSet)? get lastLoggedSet {
+    (SessionExercise, WorkoutSet)? last;
+    for (final e in exercises) {
+      for (final s in e.done) {
+        if (last == null || s.id > last.$2.id) last = (e, s);
+      }
+    }
+    return last;
+  }
+
   WorkoutSessionState copyWith({
     List<SessionExercise>? exercises,
     int? currentOrder,
@@ -212,6 +223,34 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
           : cur.order,
     );
     return Duration(seconds: cur.restSeconds);
+  }
+
+  /// Deletes the most recently logged set and moves back to its exercise.
+  /// False when nothing has been logged.
+  Future<bool> undoLastSet() async {
+    final pending = _inFlight;
+    if (pending != null) {
+      try {
+        await pending;
+      } catch (_) {
+        // A failed log has nothing to undo; carry on with what is saved.
+      }
+    }
+    final last = state.lastLoggedSet;
+    if (last == null) return false;
+    final (ex, set) = last;
+    await ref.read(workoutRepoProvider).deleteSet(set.id);
+    final updated = ex.copyWith(
+      done: [
+        for (final s in ex.done)
+          if (s.id != set.id) s,
+      ],
+    );
+    final list = [...state.exercises]..[ex.order] = updated;
+    state = state.copyWith(exercises: list, currentOrder: ex.order);
+    // A workout with no working sets no longer counts as trained.
+    requestReminderRebuild(ref);
+    return true;
   }
 
   /// Adds one more planned set to the current exercise.

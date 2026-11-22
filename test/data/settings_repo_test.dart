@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:record_to_fit/data/db.dart';
 import 'package:record_to_fit/data/settings_repo.dart';
+import 'package:flutter/services.dart';
+import 'package:record_to_fit/domain/controller_actions.dart';
 import 'package:record_to_fit/domain/muscles.dart';
 import 'package:record_to_fit/domain/units.dart';
 
@@ -97,5 +99,20 @@ void main() {
     expect(await repo.storedTimezone(), isNull);
     await repo.setStoredTimezone('Europe/Warsaw');
     expect(await repo.storedTimezone(), 'Europe/Warsaw');
+  });
+
+  test('controller mapping defaults, round-trips and keeps cleared as none',
+      () async {
+    expect(await repo.controllerMapping(), ControllerMapping.defaults);
+    final x = LogicalKeyboardKey.keyX.keyId;
+    final m = ControllerMapping.defaults
+        .assign(ControllerAction.skipRest, x)
+        .clear(ControllerAction.completeSet);
+    await repo.setControllerMapping(m);
+    final back = await repo.controllerMapping();
+    expect(back, m);
+    expect(back.keys.containsKey(ControllerAction.completeSet), isFalse);
+    expect(back.actionFor(x), ControllerAction.skipRest);
+    expect(await repo.watchControllerMapping().first, m);
   });
 }

@@ -38,10 +38,10 @@ class SetEntry extends StatefulWidget {
   final String doneLabel;
 
   @override
-  State<SetEntry> createState() => _SetEntryState();
+  State<SetEntry> createState() => SetEntryState();
 }
 
-class _SetEntryState extends State<SetEntry> {
+class SetEntryState extends State<SetEntry> {
   late final TextEditingController _weight;
   late final TextEditingController _reps;
   late final TextEditingController _seconds;
@@ -108,14 +108,22 @@ class _SetEntryState extends State<SetEntry> {
     return v == null ? null : toKg(v, widget.unit);
   }
 
-  void _done() {
+  /// What Done would submit right now, or null while the fields are invalid.
+  /// The controller's Complete set uses this so it logs exactly the same.
+  ({SetValues values, bool warmup})? get pending {
+    if (_weightInvalid) return null;
     final values = widget.type == SetType.timed
         ? SetValues(seconds: int.tryParse(_seconds.text.trim()))
         : SetValues(
             weightKg: _weightKg(),
             reps: int.tryParse(_reps.text.trim()),
           );
-    widget.onDone(values, warmup: _warmup);
+    return (values: values, warmup: _warmup);
+  }
+
+  void _done() {
+    final p = pending;
+    if (p != null) widget.onDone(p.values, warmup: p.warmup);
   }
 
   @override

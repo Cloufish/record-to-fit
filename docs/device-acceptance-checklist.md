@@ -39,5 +39,12 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 - [ ] Set a reminder for after a phone restart, restart the phone; the reminder still arrives.
 - [ ] Restore reminder times to 11:00 / 15:00 / 18:00.
 
+## Controller and screen
+- [ ] Pair the 8BitDo Micro (Android / D-input mode). On the workout screen press A; a set is logged with the pre-filled values and the rest timer starts.
+- [ ] Press B during rest; 30 s is added. Pressing A twice quickly logs only one set.
+- [ ] The screen stays on for the whole workout and may sleep again after leaving the workout screen.
+- [ ] Switch the controller to keyboard mode; in Settings > Controller buttons re-learn Complete set by tapping it and pressing the button; it works on the workout screen.
+- [ ] Map Undo last set; one press only prompts, a second press within 3 s removes the last set and resets the rest timer.
+
 ## Finish
 - [ ] Everything above passes; tag the release `v1.0.0`.

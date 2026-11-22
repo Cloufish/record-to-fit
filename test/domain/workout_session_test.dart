@@ -171,4 +171,46 @@ void main() {
     expect(c.read(workoutSessionProvider).workoutId, isNull);
     expect(await WorkoutRepo(db).unfinished(), isNull);
   });
+
+  test('undoLastSet deletes the latest set and steps back', () async {
+    final c = container();
+    final s = c.read(workoutSessionProvider.notifier);
+    await s.startFromRoutine(routineId);
+    await s.completeSet(v);
+    await s.completeSet(v);
+    expect(c.read(workoutSessionProvider).currentSetIndex, 2);
+
+    expect(await s.undoLastSet(), isTrue);
+    final st = c.read(workoutSessionProvider);
+    expect(st.currentSetIndex, 1);
+    expect(st.currentOrder, 0);
+    expect(await WorkoutRepo(db).setsFor(st.workoutId!), hasLength(1));
+
+    // The next logged set reuses the freed position.
+    await s.completeSet(v);
+    final rows = await WorkoutRepo(db).setsFor(st.workoutId!);
+    expect(rows.map((r) => r.setIndex), [0, 1]);
+  });
+
+  test('undoLastSet returns to the previous exercise after it advanced',
+      () async {
+    final c = container();
+    final s = c.read(workoutSessionProvider.notifier);
+    await s.startFromRoutine(routineId);
+    for (var i = 0; i < 3; i++) {
+      await s.completeSet(v);
+    }
+    expect(c.read(workoutSessionProvider).currentOrder, 1);
+    expect(await s.undoLastSet(), isTrue);
+    final st = c.read(workoutSessionProvider);
+    expect(st.currentOrder, 0);
+    expect(st.currentSetIndex, 2);
+  });
+
+  test('undoLastSet with nothing logged returns false', () async {
+    final c = container();
+    final s = c.read(workoutSessionProvider.notifier);
+    await s.startFromRoutine(routineId);
+    expect(await s.undoLastSet(), isFalse);
+  });
 }

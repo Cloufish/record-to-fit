@@ -7,10 +7,12 @@ import '../../data/db.dart';
 import '../../data/plan_repo.dart';
 import '../../data/providers.dart';
 import '../../domain/streak.dart';
+import 'controller_input.dart';
 import 'milestone_dialog.dart';
 import '../../domain/prefill.dart';
 import '../../domain/units.dart';
 import '../../domain/workout_session.dart';
+import '../../platform/screen_awake.dart';
 import '../../platform/workout_service.dart';
 import '../routines/exercise_picker.dart';
 import 'rest_controller.dart';
@@ -47,6 +49,8 @@ String lastTimeText(List<WorkoutSet> sets, WeightUnit unit) {
 
 enum _Menu { skip, addSet, addExercise, goTo, discard }
 
+enum _Completed { saved, savedAlarmFailed, failed }
+
 class ActiveWorkoutScreen extends ConsumerStatefulWidget {
   const ActiveWorkoutScreen({super.key});
 
@@ -58,10 +62,19 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
   Timer? _ticker;
   bool _busy = false;
   bool _finishing = false;
+  late final ScreenAwake _awake;
+
+  /// Reaches the current [SetEntry] so the controller can submit its fields.
+  /// Renewed whenever the entry is rebuilt for a new set.
+  GlobalKey<SetEntryState>? _entryKey;
+  String? _entryId;
 
   @override
   void initState() {
     super.initState();
+    _awake = ref.read(screenAwakeProvider);
+    // The screen staying on is a convenience; never let it break the workout.
+    unawaited(_awake.enable().catchError((_) {}));
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
@@ -70,12 +83,32 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
   @override
   void dispose() {
     _ticker?.cancel();
+    unawaited(_awake.disable().catchError((_) {}));
     super.dispose();
   }
 
-  Future<void> _complete(SetValues v, {bool warmup = false}) async {
-    if (_busy) return;
+  /// Complete set from the controller: logs exactly what Done would submit.
+  Future<String?> _completeFromController() async {
+    if (_busy || _finishing) return null;
+    final session = ref.read(workoutSessionProvider);
+    final entry = _entryKey?.currentState;
+    if (session.current == null || entry == null) {
+      return 'Not ready to log a set yet';
+    }
+    final pending = entry.pending;
+    if (pending == null) return 'Check the weight - nothing logged';
+    final label = pending.warmup
+        ? 'Warm-up'
+        : 'Set ${session.currentSetIndex + 1}';
+    final result = await _complete(pending.values, warmup: pending.warmup);
+    // Errors were already shown by _complete.
+    return result == _Completed.saved ? '$label logged' : null;
+  }
+
+  Future<_Completed> _complete(SetValues v, {bool warmup = false}) async {
+    if (_busy) return _Completed.failed;
     setState(() => _busy = true);
+    var result = _Completed.saved;
     try {
       final session = ref.read(workoutSessionProvider.notifier);
       final Duration rest;
@@ -83,7 +116,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
         rest = await session.completeSet(v, warmup: warmup);
       } catch (e) {
         _say("Couldn't save the set: $e");
-        return;
+        return _Completed.failed;
       }
       // The set is saved; a failing alarm or service must not read as a
       // failed save (the in-app timer keeps running regardless).
@@ -95,8 +128,10 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
             .start(rest, exerciseName: name);
         await ref.read(workoutServiceProvider).update(name);
       } catch (e) {
+        result = _Completed.savedAlarmFailed;
         _say("Rest alarm couldn't be set: $e");
       }
+      return result;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -254,40 +289,43 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
       return const Scaffold(body: SizedBox.shrink());
     }
     final cur = session.current;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(cur?.exercise.name ?? 'Workout'),
-        actions: [
-          TextButton(
-            key: const Key('finish-workout'),
-            onPressed: _finishing ? null : _finish,
-            child: const Text('Finish'),
-          ),
-          PopupMenuButton<_Menu>(
-            key: const Key('workout-menu'),
-            onSelected: _onMenu,
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: _Menu.skip, child: Text('Skip exercise')),
-              PopupMenuItem(value: _Menu.addSet, child: Text('Add set')),
-              PopupMenuItem(
-                value: _Menu.addExercise,
-                child: Text('Add exercise'),
-              ),
-              PopupMenuItem(value: _Menu.goTo, child: Text('Go to exercise')),
-              PopupMenuItem(
-                value: _Menu.discard,
-                child: Text('Discard workout'),
-              ),
-            ],
-          ),
-        ],
-      ),
-      body: unit.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e')),
-        data: (u) => cur == null
-            ? _empty()
-            : _body(context, session, cur, u, rest, workoutId),
+    return ControllerInput(
+      onCompleteSet: _completeFromController,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(cur?.exercise.name ?? 'Workout'),
+          actions: [
+            TextButton(
+              key: const Key('finish-workout'),
+              onPressed: _finishing ? null : _finish,
+              child: const Text('Finish'),
+            ),
+            PopupMenuButton<_Menu>(
+              key: const Key('workout-menu'),
+              onSelected: _onMenu,
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: _Menu.skip, child: Text('Skip exercise')),
+                PopupMenuItem(value: _Menu.addSet, child: Text('Add set')),
+                PopupMenuItem(
+                  value: _Menu.addExercise,
+                  child: Text('Add exercise'),
+                ),
+                PopupMenuItem(value: _Menu.goTo, child: Text('Go to exercise')),
+                PopupMenuItem(
+                  value: _Menu.discard,
+                  child: Text('Discard workout'),
+                ),
+              ],
+            ),
+          ],
+        ),
+        body: unit.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => Center(child: Text('$e')),
+          data: (u) => cur == null
+              ? _empty()
+              : _body(context, session, cur, u, rest, workoutId),
+        ),
       ),
     );
   }
@@ -356,7 +394,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (_, _) => const SizedBox.shrink(),
           data: (sets) => SetEntry(
-            key: ValueKey('${cur.order}-${cur.done.length}-${unit.name}'),
+            key: _entryKeyFor('${cur.order}-${cur.done.length}-${unit.name}'),
             type: cur.exercise.setType,
             unit: unit,
             busy: _busy,
@@ -377,6 +415,15 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
         ],
       ],
     );
+  }
+
+  /// A new key per set so the fields reseed, reachable for the controller.
+  GlobalKey<SetEntryState> _entryKeyFor(String id) {
+    if (_entryId != id || _entryKey == null) {
+      _entryId = id;
+      _entryKey = GlobalKey<SetEntryState>();
+    }
+    return _entryKey!;
   }
 
   Widget _restPanel(ThemeData theme, Duration remaining, RestState rest) {

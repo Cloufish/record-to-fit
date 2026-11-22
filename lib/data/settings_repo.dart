@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show StringExpressionOperators;
 import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 
+import '../domain/controller_actions.dart';
 import '../domain/muscles.dart';
 import '../domain/units.dart';
 import 'db.dart';
@@ -65,6 +66,7 @@ class SettingsRepo {
   static const _unitKey = 'weightUnit';
   static const _colorOsAckKey = 'coloros_ack';
   static const _off = 'off';
+  static const _none = 'none';
   static String _thresholdKey(MuscleGroup g) => 'threshold.${g.name}';
 
   static Map<String, String> _toMap(List<Setting> rows) => {
@@ -182,6 +184,42 @@ class SettingsRepo {
   Future<String?> storedTimezone() async => (await _all())[_remindersTzKey];
 
   Future<void> setStoredTimezone(String name) => _put(_remindersTzKey, name);
+
+  static String _controllerKey(ControllerAction a) => 'controller.${a.name}';
+
+  static ControllerMapping _controllerFrom(Map<String, String> m) {
+    final keys = <ControllerAction, int>{};
+    for (final a in ControllerAction.values) {
+      final raw = m[_controllerKey(a)];
+      if (raw == null) {
+        final d = ControllerMapping.defaults.keys[a];
+        if (d != null) keys[a] = d;
+      } else if (raw != _none) {
+        final id = int.tryParse(raw);
+        if (id != null) keys[a] = id;
+      }
+    }
+    return ControllerMapping(keys);
+  }
+
+  Future<ControllerMapping> controllerMapping() async =>
+      _controllerFrom(await _all());
+
+  /// Writes every action, so a cleared one stays cleared (stored as `none`)
+  /// instead of falling back to its default.
+  Future<void> setControllerMapping(ControllerMapping m) =>
+      _db.transaction(() async {
+        for (final a in ControllerAction.values) {
+          final id = m.keys[a];
+          await _put(_controllerKey(a), id == null ? _none : '$id');
+        }
+      });
+
+  Stream<ControllerMapping> watchControllerMapping() => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => _controllerFrom(_toMap(rows)))
+      .distinct();
 
   Stream<WeightUnit> watchWeightUnit() => _db
       .select(_db.settings)

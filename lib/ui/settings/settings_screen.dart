@@ -7,6 +7,7 @@ import '../../domain/muscles.dart';
 import '../../domain/units.dart';
 import '../workout/permission_checklist_screen.dart';
 import 'backup_actions.dart';
+import 'controller_settings_screen.dart';
 import 'reminder_settings_section.dart';
 
 final _unitProvider = StreamProvider<WeightUnit>(
@@ -64,6 +65,18 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const PermissionChecklistScreen(),
+              ),
+            ),
+          ),
+          const _Header('Controller'),
+          ListTile(
+            leading: const Icon(Icons.sports_esports_outlined),
+            title: const Text('Controller buttons'),
+            subtitle: const Text('Log sets and control rest from a gamepad'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const ControllerSettingsScreen(),
               ),
             ),
           ),
