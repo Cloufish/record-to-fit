@@ -1,0 +1,5 @@
+[
+ {"id":"Barbell_Bench_Press_-_Medium_Grip","name":"Barbell Bench Press - Medium Grip","category":"strength","equipment":"barbell","level":"intermediate","primaryMuscles":["chest"],"secondaryMuscles":["shoulders","triceps"],"instructions":["Lie on the bench.","Press."],"images":["asset:assets/exercises/img/Barbell_Bench_Press_-_Medium_Grip/0.jpg"]},
+ {"id":"Plank","name":"Plank","category":"strength","equipment":"body only","level":"beginner","primaryMuscles":["abdominals"],"secondaryMuscles":[],"instructions":["Hold."],"images":[]},
+ {"id":"Pushups","name":"Pushups","category":"strength","equipment":"body only","level":"beginner","primaryMuscles":["chest"],"secondaryMuscles":["triceps"],"instructions":["Push."],"images":[]}
+]
