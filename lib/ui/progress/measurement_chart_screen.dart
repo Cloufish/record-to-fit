@@ -24,66 +24,17 @@ class MeasurementChartScreen extends ConsumerWidget {
     Measurement m,
     WeightUnit unit,
   ) async {
-    final controller = TextEditingController(
-      text: formatNumber(measurementToDisplay(type, m.value, unit)),
-    );
-    var date = m.takenAt;
-    final saved = await showDialog<bool>(
+    final result = await showDialog<(double, DateTime)>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text('Edit ${type.name}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: controller,
-                autofocus: true,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: InputDecoration(
-                  labelText: measurementUnitLabel(type, unit),
-                ),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Date'),
-                trailing: Text(formatDate(date)),
-                onTap: () async {
-                  final d = await showDatePicker(
-                    context: ctx,
-                    initialDate: date,
-                    firstDate: DateTime(2000),
-                    lastDate: DateTime.now(),
-                  );
-                  if (d != null) setState(() => date = d);
-                },
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => _EditEntryDialog(type: type, entry: m, unit: unit),
     );
-    final v = double.tryParse(controller.text.trim().replaceAll(',', '.'));
-    controller.dispose();
-    if (saved == true && v != null && v > 0) {
+    if (result != null) {
       await ref
           .read(measurementRepoProvider)
           .updateEntry(
             m.id,
-            value: measurementToStored(type, v, unit),
-            at: date,
+            value: measurementToStored(type, result.$1, unit),
+            at: result.$2,
           );
     }
   }
@@ -185,11 +136,16 @@ class _MeasurementLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     double x(DateTime d) => d.millisecondsSinceEpoch / 86400000.0;
-    final minX = x(dates.first), maxX = x(dates.last);
+    var minX = x(dates.first), maxX = x(dates.last);
+    if (maxX - minX < 1) {
+      // Entries on the same day: widen so the domain is never zero-width.
+      minX -= 1;
+      maxX += 1;
+    }
     final minY = values.reduce((a, b) => a < b ? a : b);
     final maxY = values.reduce((a, b) => a > b ? a : b);
     final pad = (maxY - minY) == 0 ? 1.0 : (maxY - minY) * 0.15;
-    final span = (maxX - minX) <= 0 ? 1.0 : (maxX - minX);
+    final span = maxX - minX;
     return LineChart(
       LineChartData(
         minX: minX,
@@ -244,6 +200,85 @@ class _MeasurementLine extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _EditEntryDialog extends StatefulWidget {
+  const _EditEntryDialog({
+    required this.type,
+    required this.entry,
+    required this.unit,
+  });
+
+  final MeasurementType type;
+  final Measurement entry;
+  final WeightUnit unit;
+
+  @override
+  State<_EditEntryDialog> createState() => _EditEntryDialogState();
+}
+
+class _EditEntryDialogState extends State<_EditEntryDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: formatNumber(
+      measurementToDisplay(widget.type, widget.entry.value, widget.unit),
+    ),
+  );
+  late DateTime _date = widget.entry.takenAt;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+    );
+    if (d != null) setState(() => _date = d);
+  }
+
+  void _save() {
+    final v = double.tryParse(_controller.text.trim().replaceAll(',', '.'));
+    if (v == null || v <= 0) return;
+    Navigator.of(context).pop((v, _date));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Edit ${widget.type.name}'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: measurementUnitLabel(widget.type, widget.unit),
+            ),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Date'),
+            trailing: Text(formatDate(_date)),
+            onTap: _pickDate,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('Save')),
+      ],
     );
   }
 }

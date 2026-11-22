@@ -56,6 +56,14 @@ class MeasurementRepo {
         MeasurementsCompanion.insert(typeId: typeId, value: value, takenAt: at),
       );
 
+  /// Records several values (typeId -> stored value) at once, atomically.
+  Future<void> recordMany(Map<int, double> values, DateTime at) =>
+      _db.transaction(() async {
+        for (final e in values.entries) {
+          await record(e.key, e.value, at);
+        }
+      });
+
   Future<void> updateEntry(int id, {double? value, DateTime? at}) =>
       (_db.update(_db.measurements)..where((m) => m.id.equals(id))).write(
         MeasurementsCompanion(

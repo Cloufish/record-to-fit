@@ -68,4 +68,16 @@ void main() {
     await repo.reorderTypes(ids);
     expect((await repo.watchAllTypes().first).map((t) => t.id), ids);
   });
+
+  test('recordMany saves all values at one date', () async {
+    final types = await repo.watchActiveTypes().first;
+    await repo.recordMany({
+      types[0].id: 80,
+      types[1].id: 85,
+    }, DateTime(2026, 4, 1));
+    final latest = await repo.latestPerType();
+    expect(latest[types[0].id]!.value, 80);
+    expect(latest[types[1].id]!.takenAt, DateTime(2026, 4, 1));
+    expect(latest[types[2].id], isNull);
+  });
 }

@@ -104,16 +104,16 @@ class _LogMeasurementsScreenState extends ConsumerState<LogMeasurementsScreen> {
   Future<void> _save(List<MeasurementType> types, WeightUnit unit) async {
     if (!_formKey.currentState!.validate()) return;
     final repo = ref.read(measurementRepoProvider);
-    var saved = 0;
+    final values = <int, double>{};
     for (final t in types) {
       final text = _controllers[t.id]?.text.trim() ?? '';
       if (text.isEmpty) continue;
       final v = double.parse(text.replaceAll(',', '.'));
-      await repo.record(t.id, measurementToStored(t, v, unit), _date);
-      saved++;
+      values[t.id] = measurementToStored(t, v, unit);
     }
+    if (values.isNotEmpty) await repo.recordMany(values, _date);
     if (!mounted) return;
-    if (saved == 0) {
+    if (values.isEmpty) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Enter at least one value')));
@@ -198,30 +198,10 @@ class ManageTypesScreen extends ConsumerWidget {
   const ManageTypesScreen({super.key});
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final controller = TextEditingController();
     final name = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add measurement'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(labelText: 'Name (measured in cm)'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
-            child: const Text('Add'),
-          ),
-        ],
-      ),
+      builder: (_) => const _AddTypeDialog(),
     );
-    controller.dispose();
     if (name != null && name.isNotEmpty) {
       await ref.read(measurementRepoProvider).addType(name);
     }
@@ -259,6 +239,46 @@ class ManageTypesScreen extends ConsumerWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _AddTypeDialog extends StatefulWidget {
+  const _AddTypeDialog();
+
+  @override
+  State<_AddTypeDialog> createState() => _AddTypeDialogState();
+}
+
+class _AddTypeDialogState extends State<_AddTypeDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Add measurement'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(labelText: 'Name (measured in cm)'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+          child: const Text('Add'),
+        ),
+      ],
     );
   }
 }
