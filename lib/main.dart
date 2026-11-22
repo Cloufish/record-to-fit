@@ -12,6 +12,7 @@ import 'data/backup.dart';
 import 'data/db.dart';
 import 'data/providers.dart';
 import 'data/seed.dart';
+import 'platform/reminder_scheduler.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,6 +33,15 @@ Future<void> main() async {
           databaseProvider.overrideWithValue(db),
           appDocsDirProvider.overrideWithValue(docs),
           photoCacheDirProvider.overrideWithValue(cache),
+          // A restored backup brings its own plan, so rebuild the reminders;
+          // a reminders failure must never fail the import.
+          afterImportProvider.overrideWith(
+            (ref) => () async {
+              try {
+                await ref.read(reminderSchedulerProvider).rebuild();
+              } catch (_) {}
+            },
+          ),
         ],
         child: const MyApp(),
       ),

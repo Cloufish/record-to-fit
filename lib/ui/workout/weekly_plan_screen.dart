@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/providers.dart';
 import '../../data/routine_repo.dart';
 import '../../domain/plan.dart';
+import '../../platform/reminder_scheduler.dart';
 import '../routines/routines_screen.dart';
 
 const _dayNames = [
@@ -47,6 +48,7 @@ class _State extends ConsumerState<WeeklyPlanScreen> {
     };
     setState(() => _pattern = next);
     await ref.read(planRepoProvider).setWeeklyPattern(next);
+    if (mounted) requestReminderRebuildFromUi(ref);
   }
 
   @override

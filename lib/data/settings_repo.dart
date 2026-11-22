@@ -1,9 +1,57 @@
 import 'package:drift/drift.dart' show StringExpressionOperators;
-import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 
 import '../domain/muscles.dart';
 import '../domain/units.dart';
 import 'db.dart';
+
+/// Workout reminder preferences: master switch plus the morning, afternoon and
+/// evening times as minutes after local midnight.
+class ReminderSettings {
+  const ReminderSettings({required this.enabled, required this.minutesOfDay});
+
+  final bool enabled;
+  final List<int> minutesOfDay;
+
+  static const defaults = ReminderSettings(
+    enabled: true,
+    minutesOfDay: [660, 900, 1080],
+  );
+
+  /// No reminder may fire from 22:00 until 07:00.
+  static const earliestMinute = 420;
+  static const latestMinuteExclusive = 1320;
+
+  /// Null when [minutes] is a valid set of times, else the reason it is not.
+  static String? validate(List<int> minutes) {
+    if (minutes.length != 3) return 'Exactly three reminder times are needed';
+    if (minutes.any((m) => m < earliestMinute || m >= latestMinuteExclusive)) {
+      return "Reminders can't be set between 22:00 and 07:00";
+    }
+    for (var i = 1; i < minutes.length; i++) {
+      if (minutes[i] <= minutes[i - 1]) return 'Times must be in order';
+    }
+    return null;
+  }
+
+  ReminderSettings copyWith({bool? enabled, List<int>? minutesOfDay}) =>
+      ReminderSettings(
+        enabled: enabled ?? this.enabled,
+        minutesOfDay: minutesOfDay ?? this.minutesOfDay,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ReminderSettings &&
+      other.enabled == enabled &&
+      listEquals(other.minutesOfDay, minutesOfDay);
+
+  @override
+  int get hashCode => Object.hash(enabled, Object.hashAll(minutesOfDay));
+
+  @override
+  String toString() => 'ReminderSettings($enabled, $minutesOfDay)';
+}
 
 /// Key/value app settings backed by the `Settings` table.
 ///
@@ -76,6 +124,64 @@ class SettingsRepo {
 
   Future<void> setColorOsAck(bool done) =>
       _put(_colorOsAckKey, done ? 'true' : 'false');
+
+  static const _remindersEnabledKey = 'reminders.enabled';
+  static const _remindersTimesKey = 'reminders.times';
+  static const _remindersRecentKey = 'reminders.recent';
+  static const _remindersTzKey = 'reminders.tz';
+  static const _recentLimit = 10;
+
+  static ReminderSettings _remindersFrom(Map<String, String> m) {
+    final enabled = m[_remindersEnabledKey] != 'false';
+    final raw = m[_remindersTimesKey];
+    var times = ReminderSettings.defaults.minutesOfDay;
+    if (raw != null) {
+      final parsed = [for (final p in raw.split(',')) int.tryParse(p)];
+      if (!parsed.contains(null) &&
+          ReminderSettings.validate(parsed.cast<int>()) == null) {
+        times = parsed.cast<int>();
+      }
+    }
+    return ReminderSettings(enabled: enabled, minutesOfDay: times);
+  }
+
+  Future<ReminderSettings> reminderSettings() async =>
+      _remindersFrom(await _all());
+
+  /// Throws [ArgumentError] unless there are three strictly ascending times
+  /// between 07:00 (inclusive) and 22:00 (exclusive).
+  Future<void> setReminderSettings(ReminderSettings s) async {
+    final problem = ReminderSettings.validate(s.minutesOfDay);
+    if (problem != null) throw ArgumentError(problem);
+    await _db.transaction(() async {
+      await _put(_remindersEnabledKey, '${s.enabled}');
+      await _put(_remindersTimesKey, s.minutesOfDay.join(','));
+    });
+  }
+
+  Stream<ReminderSettings> watchReminderSettings() => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => _remindersFrom(_toMap(rows)))
+      .distinct();
+
+  Future<List<String>> recentTemplateIds() async {
+    final raw = (await _all())[_remindersRecentKey];
+    if (raw == null || raw.isEmpty) return [];
+    return raw.split(',');
+  }
+
+  /// Remembers only the last 10 ids.
+  Future<void> setRecentTemplateIds(List<String> ids) {
+    final kept = ids.length > _recentLimit
+        ? ids.sublist(ids.length - _recentLimit)
+        : ids;
+    return _put(_remindersRecentKey, kept.join(','));
+  }
+
+  Future<String?> storedTimezone() async => (await _all())[_remindersTzKey];
+
+  Future<void> setStoredTimezone(String name) => _put(_remindersTzKey, name);
 
   Stream<WeightUnit> watchWeightUnit() => _db
       .select(_db.settings)

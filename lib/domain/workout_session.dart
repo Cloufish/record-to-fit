@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/db.dart';
 import '../data/providers.dart';
+import '../platform/reminder_scheduler.dart';
 import 'prefill.dart';
 
 const _defaultPlannedSets = 3;
@@ -81,6 +82,7 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
   Future<void> startFromRoutine(int id) async {
     final routine = await ref.read(routineRepoProvider).get(id);
     final workoutId = await ref.read(workoutRepoProvider).start(routineId: id);
+    requestReminderRebuild(ref);
     state = WorkoutSessionState(
       workoutId: workoutId,
       exercises: [
@@ -92,6 +94,7 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
 
   Future<void> startEmpty() async {
     final workoutId = await ref.read(workoutRepoProvider).start();
+    requestReminderRebuild(ref);
     state = WorkoutSessionState(workoutId: workoutId);
   }
 
@@ -247,6 +250,7 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     final id = state.workoutId;
     if (id == null) return;
     await ref.read(workoutRepoProvider).finish(id);
+    requestReminderRebuild(ref);
     state = const WorkoutSessionState();
   }
 
@@ -255,6 +259,7 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     final id = state.workoutId;
     if (id == null) return;
     await ref.read(workoutRepoProvider).discard(id);
+    requestReminderRebuild(ref);
     state = const WorkoutSessionState();
   }
 

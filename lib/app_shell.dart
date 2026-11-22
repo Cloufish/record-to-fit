@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/providers.dart';
+import 'platform/notifications.dart';
+import 'platform/reminder_scheduler.dart';
 import 'ui/common/labels.dart';
 import 'ui/library/library_screen.dart';
 import 'ui/progress/progress_tab.dart';
@@ -18,13 +22,39 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
-  int _index = 0;
+  static const _workoutTab = 0;
+
+  int _index = _workoutTab;
+  late final AppLifecycleListener _lifecycle;
+  StreamSubscription<String>? _taps;
 
   @override
   void initState() {
     super.initState();
     // This State lives for the whole launch, so the offer is made once.
     WidgetsBinding.instance.addPostFrameCallback((_) => _offerResume());
+    // Reminders are rebuilt on launch and on every return to the app, which
+    // also picks up a changed device timezone.
+    requestReminderRebuildFromUi(ref);
+    _lifecycle = AppLifecycleListener(
+      onResume: () => requestReminderRebuildFromUi(ref),
+    );
+    _taps = notificationTaps.listen(_onNotificationPayload);
+    launchNotificationPayload().then(_onNotificationPayload, onError: (_) {});
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _taps?.cancel();
+    super.dispose();
+  }
+
+  /// A tapped reminder (while running, or the one that launched the app).
+  void _onNotificationPayload(String? payload) {
+    if (payload == openWorkoutPayload && mounted) {
+      setState(() => _index = _workoutTab);
+    }
   }
 
   Future<void> _offerResume() async {

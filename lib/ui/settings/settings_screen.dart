@@ -7,6 +7,7 @@ import '../../domain/muscles.dart';
 import '../../domain/units.dart';
 import '../workout/permission_checklist_screen.dart';
 import 'backup_actions.dart';
+import 'reminder_settings_section.dart';
 
 final _unitProvider = StreamProvider<WeightUnit>(
   (ref) => ref.watch(settingsRepoProvider).watchWeightUnit(),
@@ -66,7 +67,8 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
           ),
-          // Reminders section goes here (Task 18).
+          const _Header('Reminders'),
+          const ReminderSettingsSection(),
           const _Header('Backup'),
           ListTile(
             leading: const Icon(Icons.upload_file),

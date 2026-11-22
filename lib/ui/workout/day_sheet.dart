@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/db.dart';
 import '../../data/providers.dart';
 import '../../domain/plan.dart';
+import '../../platform/reminder_scheduler.dart';
 import '../common/labels.dart';
 import '../routines/routines_screen.dart';
 import 'start_workout.dart';
@@ -136,6 +137,7 @@ class DaySheet extends ConsumerWidget {
           onTap: () async {
             final nav = Navigator.of(context);
             await ref.read(planRepoProvider).clearOverride(day.date);
+            requestReminderRebuildFromUi(ref);
             nav.pop();
           },
         ),
@@ -181,6 +183,7 @@ class DaySheet extends ConsumerWidget {
     if (picked == null) return;
     try {
       await repo.moveDay(day.date, picked);
+      requestReminderRebuildFromUi(ref);
       nav.pop();
     } on ArgumentError catch (e) {
       messenger.showSnackBar(
@@ -218,6 +221,7 @@ class DaySheet extends ConsumerWidget {
     );
     if (ok != true) return;
     await repo.skip(day.date);
+    requestReminderRebuildFromUi(ref);
     nav.pop();
   }
 
@@ -246,6 +250,7 @@ class DaySheet extends ConsumerWidget {
     );
     if (id == null) return;
     await repo.planOn(day.date, id);
+    requestReminderRebuildFromUi(ref);
     nav.pop();
   }
 }

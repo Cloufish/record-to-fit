@@ -63,4 +63,39 @@ void main() {
     await repo.setColorOsAck(true);
     expect(await repo.colorOsAck(), isTrue);
   });
+
+  test('settings reject quiet hours and unordered times', () async {
+    for (final times in [
+      [400, 900, 1080],
+      [660, 1320, 1080],
+      [660, 660, 1080],
+      [660, 900],
+    ]) {
+      expect(
+        () => repo.setReminderSettings(
+          ReminderSettings(enabled: true, minutesOfDay: times),
+        ),
+        throwsArgumentError,
+        reason: '$times',
+      );
+    }
+    expect(await repo.reminderSettings(), ReminderSettings.defaults);
+  });
+
+  test('reminder settings persist, edges allowed', () async {
+    const s = ReminderSettings(enabled: false, minutesOfDay: [420, 900, 1319]);
+    await repo.setReminderSettings(s);
+    expect(await repo.reminderSettings(), s);
+  });
+
+  test('recent template ids keep the last 10; timezone persists', () async {
+    expect(await repo.recentTemplateIds(), isEmpty);
+    await repo.setRecentTemplateIds([for (var i = 0; i < 14; i++) 't$i']);
+    expect(await repo.recentTemplateIds(), [
+      for (var i = 4; i < 14; i++) 't$i',
+    ]);
+    expect(await repo.storedTimezone(), isNull);
+    await repo.setStoredTimezone('Europe/Warsaw');
+    expect(await repo.storedTimezone(), 'Europe/Warsaw');
+  });
 }

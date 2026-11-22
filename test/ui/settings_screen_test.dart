@@ -61,7 +61,12 @@ void main() {
     );
     await t.tap(find.text('Neck'));
     await t.pumpAndSettle();
-    await t.tap(find.byType(Switch));
+    await t.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(Switch),
+      ),
+    );
     await t.pump();
     await t.tap(find.text('Save'));
     await settle(t);
@@ -101,8 +106,6 @@ void main() {
       100,
       scrollable: find.byType(Scrollable).first,
     );
-    await t.drag(find.byType(Scrollable).first, const Offset(0, -100));
-    await t.pump();
     await t.tap(find.text('Reset to defaults'));
     await settle(t);
     expect(await t.runAsync(repo.thresholds), defaultThresholds);

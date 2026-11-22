@@ -7,6 +7,7 @@ import '../../data/providers.dart';
 import '../../domain/prefill.dart';
 import '../../domain/set_type.dart';
 import '../../domain/units.dart';
+import '../../platform/reminder_scheduler.dart';
 import '../common/labels.dart';
 import 'set_entry.dart';
 
@@ -106,6 +107,7 @@ class _State extends ConsumerState<WorkoutDetailScreen> {
     );
     if (picked == null) return;
     await ref.read(workoutRepoProvider).moveWorkout(w.id, picked);
+    if (mounted) requestReminderRebuildFromUi(ref);
     await _load();
   }
 
@@ -129,6 +131,7 @@ class _State extends ConsumerState<WorkoutDetailScreen> {
     );
     if (ok != true) return;
     await ref.read(workoutRepoProvider).discard(widget.workoutId);
+    if (mounted) requestReminderRebuildFromUi(ref);
     if (mounted) Navigator.of(context).pop();
   }
 

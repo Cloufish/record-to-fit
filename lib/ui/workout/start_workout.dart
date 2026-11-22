@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
 import '../../domain/workout_session.dart';
+import '../../platform/reminder_scheduler.dart';
 import '../../platform/permissions.dart';
 import '../../platform/workout_service.dart';
 import 'active_workout_screen.dart';
@@ -91,6 +92,7 @@ Future<void> discardUnfinished(WidgetRef ref, int workoutId) async {
   } else {
     await ref.read(workoutRepoProvider).discard(workoutId);
     ref.invalidate(unfinishedWorkoutProvider);
+    requestReminderRebuildFromUi(ref);
   }
   await ref.read(restControllerProvider.notifier).cancel();
   await ref.read(workoutServiceProvider).stop();
