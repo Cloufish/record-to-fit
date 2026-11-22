@@ -3945,6 +3945,915 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
   }
 }
 
+class $PlanVersionsTable extends PlanVersions
+    with TableInfo<$PlanVersionsTable, PlanVersion> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PlanVersionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _effectiveFromMeta = const VerificationMeta(
+    'effectiveFrom',
+  );
+  @override
+  late final GeneratedColumn<DateTime> effectiveFrom =
+      GeneratedColumn<DateTime>(
+        'effective_from',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      );
+  @override
+  List<GeneratedColumn> get $columns => [id, effectiveFrom];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'plan_versions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PlanVersion> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('effective_from')) {
+      context.handle(
+        _effectiveFromMeta,
+        effectiveFrom.isAcceptableOrUnknown(
+          data['effective_from']!,
+          _effectiveFromMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_effectiveFromMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PlanVersion map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PlanVersion(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      effectiveFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}effective_from'],
+      )!,
+    );
+  }
+
+  @override
+  $PlanVersionsTable createAlias(String alias) {
+    return $PlanVersionsTable(attachedDatabase, alias);
+  }
+}
+
+class PlanVersion extends DataClass implements Insertable<PlanVersion> {
+  final int id;
+  final DateTime effectiveFrom;
+  const PlanVersion({required this.id, required this.effectiveFrom});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['effective_from'] = Variable<DateTime>(effectiveFrom);
+    return map;
+  }
+
+  PlanVersionsCompanion toCompanion(bool nullToAbsent) {
+    return PlanVersionsCompanion(
+      id: Value(id),
+      effectiveFrom: Value(effectiveFrom),
+    );
+  }
+
+  factory PlanVersion.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PlanVersion(
+      id: serializer.fromJson<int>(json['id']),
+      effectiveFrom: serializer.fromJson<DateTime>(json['effectiveFrom']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'effectiveFrom': serializer.toJson<DateTime>(effectiveFrom),
+    };
+  }
+
+  PlanVersion copyWith({int? id, DateTime? effectiveFrom}) => PlanVersion(
+    id: id ?? this.id,
+    effectiveFrom: effectiveFrom ?? this.effectiveFrom,
+  );
+  PlanVersion copyWithCompanion(PlanVersionsCompanion data) {
+    return PlanVersion(
+      id: data.id.present ? data.id.value : this.id,
+      effectiveFrom: data.effectiveFrom.present
+          ? data.effectiveFrom.value
+          : this.effectiveFrom,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlanVersion(')
+          ..write('id: $id, ')
+          ..write('effectiveFrom: $effectiveFrom')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, effectiveFrom);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PlanVersion &&
+          other.id == this.id &&
+          other.effectiveFrom == this.effectiveFrom);
+}
+
+class PlanVersionsCompanion extends UpdateCompanion<PlanVersion> {
+  final Value<int> id;
+  final Value<DateTime> effectiveFrom;
+  const PlanVersionsCompanion({
+    this.id = const Value.absent(),
+    this.effectiveFrom = const Value.absent(),
+  });
+  PlanVersionsCompanion.insert({
+    this.id = const Value.absent(),
+    required DateTime effectiveFrom,
+  }) : effectiveFrom = Value(effectiveFrom);
+  static Insertable<PlanVersion> custom({
+    Expression<int>? id,
+    Expression<DateTime>? effectiveFrom,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (effectiveFrom != null) 'effective_from': effectiveFrom,
+    });
+  }
+
+  PlanVersionsCompanion copyWith({
+    Value<int>? id,
+    Value<DateTime>? effectiveFrom,
+  }) {
+    return PlanVersionsCompanion(
+      id: id ?? this.id,
+      effectiveFrom: effectiveFrom ?? this.effectiveFrom,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (effectiveFrom.present) {
+      map['effective_from'] = Variable<DateTime>(effectiveFrom.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlanVersionsCompanion(')
+          ..write('id: $id, ')
+          ..write('effectiveFrom: $effectiveFrom')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PlanVersionDaysTable extends PlanVersionDays
+    with TableInfo<$PlanVersionDaysTable, PlanVersionDay> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PlanVersionDaysTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _versionIdMeta = const VerificationMeta(
+    'versionId',
+  );
+  @override
+  late final GeneratedColumn<int> versionId = GeneratedColumn<int>(
+    'version_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES plan_versions (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _weekdayMeta = const VerificationMeta(
+    'weekday',
+  );
+  @override
+  late final GeneratedColumn<int> weekday = GeneratedColumn<int>(
+    'weekday',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _plannedMeta = const VerificationMeta(
+    'planned',
+  );
+  @override
+  late final GeneratedColumn<bool> planned = GeneratedColumn<bool>(
+    'planned',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("planned" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _routineIdMeta = const VerificationMeta(
+    'routineId',
+  );
+  @override
+  late final GeneratedColumn<int> routineId = GeneratedColumn<int>(
+    'routine_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES routines (id) ON DELETE SET NULL',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    versionId,
+    weekday,
+    planned,
+    routineId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'plan_version_days';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PlanVersionDay> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('version_id')) {
+      context.handle(
+        _versionIdMeta,
+        versionId.isAcceptableOrUnknown(data['version_id']!, _versionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_versionIdMeta);
+    }
+    if (data.containsKey('weekday')) {
+      context.handle(
+        _weekdayMeta,
+        weekday.isAcceptableOrUnknown(data['weekday']!, _weekdayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_weekdayMeta);
+    }
+    if (data.containsKey('planned')) {
+      context.handle(
+        _plannedMeta,
+        planned.isAcceptableOrUnknown(data['planned']!, _plannedMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_plannedMeta);
+    }
+    if (data.containsKey('routine_id')) {
+      context.handle(
+        _routineIdMeta,
+        routineId.isAcceptableOrUnknown(data['routine_id']!, _routineIdMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {versionId, weekday};
+  @override
+  PlanVersionDay map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PlanVersionDay(
+      versionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version_id'],
+      )!,
+      weekday: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}weekday'],
+      )!,
+      planned: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}planned'],
+      )!,
+      routineId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}routine_id'],
+      ),
+    );
+  }
+
+  @override
+  $PlanVersionDaysTable createAlias(String alias) {
+    return $PlanVersionDaysTable(attachedDatabase, alias);
+  }
+}
+
+class PlanVersionDay extends DataClass implements Insertable<PlanVersionDay> {
+  final int versionId;
+
+  /// DateTime.monday (1) .. DateTime.sunday (7).
+  final int weekday;
+  final bool planned;
+  final int? routineId;
+  const PlanVersionDay({
+    required this.versionId,
+    required this.weekday,
+    required this.planned,
+    this.routineId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['version_id'] = Variable<int>(versionId);
+    map['weekday'] = Variable<int>(weekday);
+    map['planned'] = Variable<bool>(planned);
+    if (!nullToAbsent || routineId != null) {
+      map['routine_id'] = Variable<int>(routineId);
+    }
+    return map;
+  }
+
+  PlanVersionDaysCompanion toCompanion(bool nullToAbsent) {
+    return PlanVersionDaysCompanion(
+      versionId: Value(versionId),
+      weekday: Value(weekday),
+      planned: Value(planned),
+      routineId: routineId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(routineId),
+    );
+  }
+
+  factory PlanVersionDay.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PlanVersionDay(
+      versionId: serializer.fromJson<int>(json['versionId']),
+      weekday: serializer.fromJson<int>(json['weekday']),
+      planned: serializer.fromJson<bool>(json['planned']),
+      routineId: serializer.fromJson<int?>(json['routineId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'versionId': serializer.toJson<int>(versionId),
+      'weekday': serializer.toJson<int>(weekday),
+      'planned': serializer.toJson<bool>(planned),
+      'routineId': serializer.toJson<int?>(routineId),
+    };
+  }
+
+  PlanVersionDay copyWith({
+    int? versionId,
+    int? weekday,
+    bool? planned,
+    Value<int?> routineId = const Value.absent(),
+  }) => PlanVersionDay(
+    versionId: versionId ?? this.versionId,
+    weekday: weekday ?? this.weekday,
+    planned: planned ?? this.planned,
+    routineId: routineId.present ? routineId.value : this.routineId,
+  );
+  PlanVersionDay copyWithCompanion(PlanVersionDaysCompanion data) {
+    return PlanVersionDay(
+      versionId: data.versionId.present ? data.versionId.value : this.versionId,
+      weekday: data.weekday.present ? data.weekday.value : this.weekday,
+      planned: data.planned.present ? data.planned.value : this.planned,
+      routineId: data.routineId.present ? data.routineId.value : this.routineId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlanVersionDay(')
+          ..write('versionId: $versionId, ')
+          ..write('weekday: $weekday, ')
+          ..write('planned: $planned, ')
+          ..write('routineId: $routineId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(versionId, weekday, planned, routineId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PlanVersionDay &&
+          other.versionId == this.versionId &&
+          other.weekday == this.weekday &&
+          other.planned == this.planned &&
+          other.routineId == this.routineId);
+}
+
+class PlanVersionDaysCompanion extends UpdateCompanion<PlanVersionDay> {
+  final Value<int> versionId;
+  final Value<int> weekday;
+  final Value<bool> planned;
+  final Value<int?> routineId;
+  final Value<int> rowid;
+  const PlanVersionDaysCompanion({
+    this.versionId = const Value.absent(),
+    this.weekday = const Value.absent(),
+    this.planned = const Value.absent(),
+    this.routineId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PlanVersionDaysCompanion.insert({
+    required int versionId,
+    required int weekday,
+    required bool planned,
+    this.routineId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : versionId = Value(versionId),
+       weekday = Value(weekday),
+       planned = Value(planned);
+  static Insertable<PlanVersionDay> custom({
+    Expression<int>? versionId,
+    Expression<int>? weekday,
+    Expression<bool>? planned,
+    Expression<int>? routineId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (versionId != null) 'version_id': versionId,
+      if (weekday != null) 'weekday': weekday,
+      if (planned != null) 'planned': planned,
+      if (routineId != null) 'routine_id': routineId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PlanVersionDaysCompanion copyWith({
+    Value<int>? versionId,
+    Value<int>? weekday,
+    Value<bool>? planned,
+    Value<int?>? routineId,
+    Value<int>? rowid,
+  }) {
+    return PlanVersionDaysCompanion(
+      versionId: versionId ?? this.versionId,
+      weekday: weekday ?? this.weekday,
+      planned: planned ?? this.planned,
+      routineId: routineId ?? this.routineId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (versionId.present) {
+      map['version_id'] = Variable<int>(versionId.value);
+    }
+    if (weekday.present) {
+      map['weekday'] = Variable<int>(weekday.value);
+    }
+    if (planned.present) {
+      map['planned'] = Variable<bool>(planned.value);
+    }
+    if (routineId.present) {
+      map['routine_id'] = Variable<int>(routineId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlanVersionDaysCompanion(')
+          ..write('versionId: $versionId, ')
+          ..write('weekday: $weekday, ')
+          ..write('planned: $planned, ')
+          ..write('routineId: $routineId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DayOverridesTable extends DayOverrides
+    with TableInfo<$DayOverridesTable, DayOverrideRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DayOverridesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _routineIdMeta = const VerificationMeta(
+    'routineId',
+  );
+  @override
+  late final GeneratedColumn<int> routineId = GeneratedColumn<int>(
+    'routine_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES routines (id) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _freeSkipMeta = const VerificationMeta(
+    'freeSkip',
+  );
+  @override
+  late final GeneratedColumn<bool> freeSkip = GeneratedColumn<bool>(
+    'free_skip',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("free_skip" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _movedMeta = const VerificationMeta('moved');
+  @override
+  late final GeneratedColumn<bool> moved = GeneratedColumn<bool>(
+    'moved',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("moved" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    date,
+    kind,
+    routineId,
+    freeSkip,
+    moved,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'day_overrides';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DayOverrideRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('routine_id')) {
+      context.handle(
+        _routineIdMeta,
+        routineId.isAcceptableOrUnknown(data['routine_id']!, _routineIdMeta),
+      );
+    }
+    if (data.containsKey('free_skip')) {
+      context.handle(
+        _freeSkipMeta,
+        freeSkip.isAcceptableOrUnknown(data['free_skip']!, _freeSkipMeta),
+      );
+    }
+    if (data.containsKey('moved')) {
+      context.handle(
+        _movedMeta,
+        moved.isAcceptableOrUnknown(data['moved']!, _movedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {date};
+  @override
+  DayOverrideRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DayOverrideRow(
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}date'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      routineId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}routine_id'],
+      ),
+      freeSkip: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}free_skip'],
+      )!,
+      moved: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}moved'],
+      )!,
+    );
+  }
+
+  @override
+  $DayOverridesTable createAlias(String alias) {
+    return $DayOverridesTable(attachedDatabase, alias);
+  }
+}
+
+class DayOverrideRow extends DataClass implements Insertable<DayOverrideRow> {
+  final DateTime date;
+
+  /// 'skip' or 'planned'.
+  final String kind;
+  final int? routineId;
+  final bool freeSkip;
+  final bool moved;
+  const DayOverrideRow({
+    required this.date,
+    required this.kind,
+    this.routineId,
+    required this.freeSkip,
+    required this.moved,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['date'] = Variable<DateTime>(date);
+    map['kind'] = Variable<String>(kind);
+    if (!nullToAbsent || routineId != null) {
+      map['routine_id'] = Variable<int>(routineId);
+    }
+    map['free_skip'] = Variable<bool>(freeSkip);
+    map['moved'] = Variable<bool>(moved);
+    return map;
+  }
+
+  DayOverridesCompanion toCompanion(bool nullToAbsent) {
+    return DayOverridesCompanion(
+      date: Value(date),
+      kind: Value(kind),
+      routineId: routineId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(routineId),
+      freeSkip: Value(freeSkip),
+      moved: Value(moved),
+    );
+  }
+
+  factory DayOverrideRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DayOverrideRow(
+      date: serializer.fromJson<DateTime>(json['date']),
+      kind: serializer.fromJson<String>(json['kind']),
+      routineId: serializer.fromJson<int?>(json['routineId']),
+      freeSkip: serializer.fromJson<bool>(json['freeSkip']),
+      moved: serializer.fromJson<bool>(json['moved']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'date': serializer.toJson<DateTime>(date),
+      'kind': serializer.toJson<String>(kind),
+      'routineId': serializer.toJson<int?>(routineId),
+      'freeSkip': serializer.toJson<bool>(freeSkip),
+      'moved': serializer.toJson<bool>(moved),
+    };
+  }
+
+  DayOverrideRow copyWith({
+    DateTime? date,
+    String? kind,
+    Value<int?> routineId = const Value.absent(),
+    bool? freeSkip,
+    bool? moved,
+  }) => DayOverrideRow(
+    date: date ?? this.date,
+    kind: kind ?? this.kind,
+    routineId: routineId.present ? routineId.value : this.routineId,
+    freeSkip: freeSkip ?? this.freeSkip,
+    moved: moved ?? this.moved,
+  );
+  DayOverrideRow copyWithCompanion(DayOverridesCompanion data) {
+    return DayOverrideRow(
+      date: data.date.present ? data.date.value : this.date,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      routineId: data.routineId.present ? data.routineId.value : this.routineId,
+      freeSkip: data.freeSkip.present ? data.freeSkip.value : this.freeSkip,
+      moved: data.moved.present ? data.moved.value : this.moved,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DayOverrideRow(')
+          ..write('date: $date, ')
+          ..write('kind: $kind, ')
+          ..write('routineId: $routineId, ')
+          ..write('freeSkip: $freeSkip, ')
+          ..write('moved: $moved')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(date, kind, routineId, freeSkip, moved);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DayOverrideRow &&
+          other.date == this.date &&
+          other.kind == this.kind &&
+          other.routineId == this.routineId &&
+          other.freeSkip == this.freeSkip &&
+          other.moved == this.moved);
+}
+
+class DayOverridesCompanion extends UpdateCompanion<DayOverrideRow> {
+  final Value<DateTime> date;
+  final Value<String> kind;
+  final Value<int?> routineId;
+  final Value<bool> freeSkip;
+  final Value<bool> moved;
+  final Value<int> rowid;
+  const DayOverridesCompanion({
+    this.date = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.routineId = const Value.absent(),
+    this.freeSkip = const Value.absent(),
+    this.moved = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DayOverridesCompanion.insert({
+    required DateTime date,
+    required String kind,
+    this.routineId = const Value.absent(),
+    this.freeSkip = const Value.absent(),
+    this.moved = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : date = Value(date),
+       kind = Value(kind);
+  static Insertable<DayOverrideRow> custom({
+    Expression<DateTime>? date,
+    Expression<String>? kind,
+    Expression<int>? routineId,
+    Expression<bool>? freeSkip,
+    Expression<bool>? moved,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (date != null) 'date': date,
+      if (kind != null) 'kind': kind,
+      if (routineId != null) 'routine_id': routineId,
+      if (freeSkip != null) 'free_skip': freeSkip,
+      if (moved != null) 'moved': moved,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DayOverridesCompanion copyWith({
+    Value<DateTime>? date,
+    Value<String>? kind,
+    Value<int?>? routineId,
+    Value<bool>? freeSkip,
+    Value<bool>? moved,
+    Value<int>? rowid,
+  }) {
+    return DayOverridesCompanion(
+      date: date ?? this.date,
+      kind: kind ?? this.kind,
+      routineId: routineId ?? this.routineId,
+      freeSkip: freeSkip ?? this.freeSkip,
+      moved: moved ?? this.moved,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (routineId.present) {
+      map['routine_id'] = Variable<int>(routineId.value);
+    }
+    if (freeSkip.present) {
+      map['free_skip'] = Variable<bool>(freeSkip.value);
+    }
+    if (moved.present) {
+      map['moved'] = Variable<bool>(moved.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DayOverridesCompanion(')
+          ..write('date: $date, ')
+          ..write('kind: $kind, ')
+          ..write('routineId: $routineId, ')
+          ..write('freeSkip: $freeSkip, ')
+          ..write('moved: $moved, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -3961,6 +4870,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $MeasurementsTable measurements = $MeasurementsTable(this);
   late final $ProgressPhotosTable progressPhotos = $ProgressPhotosTable(this);
   late final $SettingsTable settings = $SettingsTable(this);
+  late final $PlanVersionsTable planVersions = $PlanVersionsTable(this);
+  late final $PlanVersionDaysTable planVersionDays = $PlanVersionDaysTable(
+    this,
+  );
+  late final $DayOverridesTable dayOverrides = $DayOverridesTable(this);
   late final Index workoutSetsWorkout = Index(
     'workout_sets_workout',
     'CREATE INDEX workout_sets_workout ON workout_sets (workout_id)',
@@ -3983,6 +4897,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     measurements,
     progressPhotos,
     settings,
+    planVersions,
+    planVersionDays,
+    dayOverrides,
     workoutSetsWorkout,
     workoutSetsExercise,
   ];
@@ -4015,6 +4932,27 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('measurements', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'plan_versions',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('plan_version_days', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'routines',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('plan_version_days', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'routines',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('day_overrides', kind: UpdateKind.update)],
     ),
   ]);
 }
@@ -4618,6 +5556,44 @@ final class $$RoutinesTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$PlanVersionDaysTable, List<PlanVersionDay>>
+  _planVersionDaysRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.planVersionDays,
+    aliasName: 'routines__id__plan_version_days__routine_id',
+  );
+
+  $$PlanVersionDaysTableProcessedTableManager get planVersionDaysRefs {
+    final manager = $$PlanVersionDaysTableTableManager(
+      $_db,
+      $_db.planVersionDays,
+    ).filter((f) => f.routineId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _planVersionDaysRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$DayOverridesTable, List<DayOverrideRow>>
+  _dayOverridesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.dayOverrides,
+    aliasName: 'routines__id__day_overrides__routine_id',
+  );
+
+  $$DayOverridesTableProcessedTableManager get dayOverridesRefs {
+    final manager = $$DayOverridesTableTableManager(
+      $_db,
+      $_db.dayOverrides,
+    ).filter((f) => f.routineId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_dayOverridesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$RoutinesTableFilterComposer
@@ -4690,6 +5666,56 @@ class $$RoutinesTableFilterComposer
           }) => $$WorkoutsTableFilterComposer(
             $db: $db,
             $table: $db.workouts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> planVersionDaysRefs(
+    Expression<bool> Function($$PlanVersionDaysTableFilterComposer f) f,
+  ) {
+    final $$PlanVersionDaysTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.planVersionDays,
+      getReferencedColumn: (t) => t.routineId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlanVersionDaysTableFilterComposer(
+            $db: $db,
+            $table: $db.planVersionDays,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> dayOverridesRefs(
+    Expression<bool> Function($$DayOverridesTableFilterComposer f) f,
+  ) {
+    final $$DayOverridesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.dayOverrides,
+      getReferencedColumn: (t) => t.routineId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DayOverridesTableFilterComposer(
+            $db: $db,
+            $table: $db.dayOverrides,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -4802,6 +5828,56 @@ class $$RoutinesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> planVersionDaysRefs<T extends Object>(
+    Expression<T> Function($$PlanVersionDaysTableAnnotationComposer a) f,
+  ) {
+    final $$PlanVersionDaysTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.planVersionDays,
+      getReferencedColumn: (t) => t.routineId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlanVersionDaysTableAnnotationComposer(
+            $db: $db,
+            $table: $db.planVersionDays,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> dayOverridesRefs<T extends Object>(
+    Expression<T> Function($$DayOverridesTableAnnotationComposer a) f,
+  ) {
+    final $$DayOverridesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.dayOverrides,
+      getReferencedColumn: (t) => t.routineId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DayOverridesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.dayOverrides,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$RoutinesTableTableManager
@@ -4817,7 +5893,12 @@ class $$RoutinesTableTableManager
           $$RoutinesTableUpdateCompanionBuilder,
           (Routine, $$RoutinesTableReferences),
           Routine,
-          PrefetchHooks Function({bool routineExercisesRefs, bool workoutsRefs})
+          PrefetchHooks Function({
+            bool routineExercisesRefs,
+            bool workoutsRefs,
+            bool planVersionDaysRefs,
+            bool dayOverridesRefs,
+          })
         > {
   $$RoutinesTableTableManager(_$AppDatabase db, $RoutinesTable table)
     : super(
@@ -4863,12 +5944,19 @@ class $$RoutinesTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({routineExercisesRefs = false, workoutsRefs = false}) {
+              ({
+                routineExercisesRefs = false,
+                workoutsRefs = false,
+                planVersionDaysRefs = false,
+                dayOverridesRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (routineExercisesRefs) db.routineExercises,
                     if (workoutsRefs) db.workouts,
+                    if (planVersionDaysRefs) db.planVersionDays,
+                    if (dayOverridesRefs) db.dayOverrides,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -4913,6 +6001,46 @@ class $$RoutinesTableTableManager
                           referencedColumn: 'routine_id',
                           typedResults: items,
                         ),
+                      if (planVersionDaysRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Routine,
+                          $RoutinesTable,
+                          PlanVersionDay,
+                          $PlanVersionDaysTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$RoutinesTableReferences
+                              ._planVersionDaysRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$RoutinesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).planVersionDaysRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'routine_id',
+                          typedResults: items,
+                        ),
+                      if (dayOverridesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Routine,
+                          $RoutinesTable,
+                          DayOverrideRow,
+                          $DayOverridesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$RoutinesTableReferences
+                              ._dayOverridesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$RoutinesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).dayOverridesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'routine_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -4933,7 +6061,12 @@ typedef $$RoutinesTableProcessedTableManager =
       $$RoutinesTableUpdateCompanionBuilder,
       (Routine, $$RoutinesTableReferences),
       Routine,
-      PrefetchHooks Function({bool routineExercisesRefs, bool workoutsRefs})
+      PrefetchHooks Function({
+        bool routineExercisesRefs,
+        bool workoutsRefs,
+        bool planVersionDaysRefs,
+        bool dayOverridesRefs,
+      })
     >;
 typedef $$RoutineExercisesTableCreateCompanionBuilder =
     RoutineExercisesCompanion Function({
@@ -7311,6 +8444,949 @@ typedef $$SettingsTableProcessedTableManager =
       Setting,
       PrefetchHooks Function()
     >;
+typedef $$PlanVersionsTableCreateCompanionBuilder =
+    PlanVersionsCompanion Function({
+      Value<int> id,
+      required DateTime effectiveFrom,
+    });
+typedef $$PlanVersionsTableUpdateCompanionBuilder =
+    PlanVersionsCompanion Function({
+      Value<int> id,
+      Value<DateTime> effectiveFrom,
+    });
+
+final class $$PlanVersionsTableReferences
+    extends BaseReferences<_$AppDatabase, $PlanVersionsTable, PlanVersion> {
+  $$PlanVersionsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$PlanVersionDaysTable, List<PlanVersionDay>>
+  _planVersionDaysRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.planVersionDays,
+    aliasName: 'plan_versions__id__plan_version_days__version_id',
+  );
+
+  $$PlanVersionDaysTableProcessedTableManager get planVersionDaysRefs {
+    final manager = $$PlanVersionDaysTableTableManager(
+      $_db,
+      $_db.planVersionDays,
+    ).filter((f) => f.versionId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _planVersionDaysRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$PlanVersionsTableFilterComposer
+    extends Composer<_$AppDatabase, $PlanVersionsTable> {
+  $$PlanVersionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get effectiveFrom => $composableBuilder(
+    column: $table.effectiveFrom,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> planVersionDaysRefs(
+    Expression<bool> Function($$PlanVersionDaysTableFilterComposer f) f,
+  ) {
+    final $$PlanVersionDaysTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.planVersionDays,
+      getReferencedColumn: (t) => t.versionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlanVersionDaysTableFilterComposer(
+            $db: $db,
+            $table: $db.planVersionDays,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$PlanVersionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PlanVersionsTable> {
+  $$PlanVersionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get effectiveFrom => $composableBuilder(
+    column: $table.effectiveFrom,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PlanVersionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PlanVersionsTable> {
+  $$PlanVersionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get effectiveFrom => $composableBuilder(
+    column: $table.effectiveFrom,
+    builder: (column) => column,
+  );
+
+  Expression<T> planVersionDaysRefs<T extends Object>(
+    Expression<T> Function($$PlanVersionDaysTableAnnotationComposer a) f,
+  ) {
+    final $$PlanVersionDaysTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.planVersionDays,
+      getReferencedColumn: (t) => t.versionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlanVersionDaysTableAnnotationComposer(
+            $db: $db,
+            $table: $db.planVersionDays,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$PlanVersionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PlanVersionsTable,
+          PlanVersion,
+          $$PlanVersionsTableFilterComposer,
+          $$PlanVersionsTableOrderingComposer,
+          $$PlanVersionsTableAnnotationComposer,
+          $$PlanVersionsTableCreateCompanionBuilder,
+          $$PlanVersionsTableUpdateCompanionBuilder,
+          (PlanVersion, $$PlanVersionsTableReferences),
+          PlanVersion,
+          PrefetchHooks Function({bool planVersionDaysRefs})
+        > {
+  $$PlanVersionsTableTableManager(_$AppDatabase db, $PlanVersionsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PlanVersionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PlanVersionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PlanVersionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<DateTime> effectiveFrom = const Value.absent(),
+          }) => PlanVersionsCompanion(id: id, effectiveFrom: effectiveFrom),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required DateTime effectiveFrom,
+              }) => PlanVersionsCompanion.insert(
+                id: id,
+                effectiveFrom: effectiveFrom,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PlanVersionsTable, PlanVersion>(table),
+                  $$PlanVersionsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({planVersionDaysRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (planVersionDaysRefs) db.planVersionDays,
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (planVersionDaysRefs)
+                    await $_getPrefetchedDataByColumns<
+                      PlanVersion,
+                      $PlanVersionsTable,
+                      PlanVersionDay,
+                      $PlanVersionDaysTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$PlanVersionsTableReferences
+                          ._planVersionDaysRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$PlanVersionsTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).planVersionDaysRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'version_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$PlanVersionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PlanVersionsTable,
+      PlanVersion,
+      $$PlanVersionsTableFilterComposer,
+      $$PlanVersionsTableOrderingComposer,
+      $$PlanVersionsTableAnnotationComposer,
+      $$PlanVersionsTableCreateCompanionBuilder,
+      $$PlanVersionsTableUpdateCompanionBuilder,
+      (PlanVersion, $$PlanVersionsTableReferences),
+      PlanVersion,
+      PrefetchHooks Function({bool planVersionDaysRefs})
+    >;
+typedef $$PlanVersionDaysTableCreateCompanionBuilder =
+    PlanVersionDaysCompanion Function({
+      required int versionId,
+      required int weekday,
+      required bool planned,
+      Value<int?> routineId,
+      Value<int> rowid,
+    });
+typedef $$PlanVersionDaysTableUpdateCompanionBuilder =
+    PlanVersionDaysCompanion Function({
+      Value<int> versionId,
+      Value<int> weekday,
+      Value<bool> planned,
+      Value<int?> routineId,
+      Value<int> rowid,
+    });
+
+final class $$PlanVersionDaysTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $PlanVersionDaysTable, PlanVersionDay> {
+  $$PlanVersionDaysTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $PlanVersionsTable _versionIdTable(_$AppDatabase db) => db.planVersions
+      .createAlias('plan_version_days__version_id__plan_versions__id');
+
+  $$PlanVersionsTableProcessedTableManager get versionId {
+    final $_column = $_itemColumn<int>('version_id')!;
+
+    final manager = $$PlanVersionsTableTableManager(
+      $_db,
+      $_db.planVersions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_versionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $RoutinesTable _routineIdTable(_$AppDatabase db) =>
+      db.routines.createAlias('plan_version_days__routine_id__routines__id');
+
+  $$RoutinesTableProcessedTableManager? get routineId {
+    final $_column = $_itemColumn<int>('routine_id');
+    if ($_column == null) return null;
+    final manager = $$RoutinesTableTableManager(
+      $_db,
+      $_db.routines,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_routineIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$PlanVersionDaysTableFilterComposer
+    extends Composer<_$AppDatabase, $PlanVersionDaysTable> {
+  $$PlanVersionDaysTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get weekday => $composableBuilder(
+    column: $table.weekday,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get planned => $composableBuilder(
+    column: $table.planned,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$PlanVersionsTableFilterComposer get versionId {
+    final $$PlanVersionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.versionId,
+      referencedTable: $db.planVersions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlanVersionsTableFilterComposer(
+            $db: $db,
+            $table: $db.planVersions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$RoutinesTableFilterComposer get routineId {
+    final $$RoutinesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.routineId,
+      referencedTable: $db.routines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutinesTableFilterComposer(
+            $db: $db,
+            $table: $db.routines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PlanVersionDaysTableOrderingComposer
+    extends Composer<_$AppDatabase, $PlanVersionDaysTable> {
+  $$PlanVersionDaysTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get weekday => $composableBuilder(
+    column: $table.weekday,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get planned => $composableBuilder(
+    column: $table.planned,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$PlanVersionsTableOrderingComposer get versionId {
+    final $$PlanVersionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.versionId,
+      referencedTable: $db.planVersions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlanVersionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.planVersions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$RoutinesTableOrderingComposer get routineId {
+    final $$RoutinesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.routineId,
+      referencedTable: $db.routines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutinesTableOrderingComposer(
+            $db: $db,
+            $table: $db.routines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PlanVersionDaysTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PlanVersionDaysTable> {
+  $$PlanVersionDaysTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get weekday =>
+      $composableBuilder(column: $table.weekday, builder: (column) => column);
+
+  GeneratedColumn<bool> get planned =>
+      $composableBuilder(column: $table.planned, builder: (column) => column);
+
+  $$PlanVersionsTableAnnotationComposer get versionId {
+    final $$PlanVersionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.versionId,
+      referencedTable: $db.planVersions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlanVersionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.planVersions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$RoutinesTableAnnotationComposer get routineId {
+    final $$RoutinesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.routineId,
+      referencedTable: $db.routines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutinesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.routines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PlanVersionDaysTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PlanVersionDaysTable,
+          PlanVersionDay,
+          $$PlanVersionDaysTableFilterComposer,
+          $$PlanVersionDaysTableOrderingComposer,
+          $$PlanVersionDaysTableAnnotationComposer,
+          $$PlanVersionDaysTableCreateCompanionBuilder,
+          $$PlanVersionDaysTableUpdateCompanionBuilder,
+          (PlanVersionDay, $$PlanVersionDaysTableReferences),
+          PlanVersionDay,
+          PrefetchHooks Function({bool versionId, bool routineId})
+        > {
+  $$PlanVersionDaysTableTableManager(
+    _$AppDatabase db,
+    $PlanVersionDaysTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PlanVersionDaysTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PlanVersionDaysTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PlanVersionDaysTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> versionId = const Value.absent(),
+                Value<int> weekday = const Value.absent(),
+                Value<bool> planned = const Value.absent(),
+                Value<int?> routineId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PlanVersionDaysCompanion(
+                versionId: versionId,
+                weekday: weekday,
+                planned: planned,
+                routineId: routineId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int versionId,
+                required int weekday,
+                required bool planned,
+                Value<int?> routineId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PlanVersionDaysCompanion.insert(
+                versionId: versionId,
+                weekday: weekday,
+                planned: planned,
+                routineId: routineId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PlanVersionDaysTable, PlanVersionDay>(table),
+                  $$PlanVersionDaysTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({versionId = false, routineId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (versionId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.versionId,
+                        referencedTable: $$PlanVersionDaysTableReferences
+                            ._versionIdTable(db),
+                        referencedColumn: $$PlanVersionDaysTableReferences
+                            ._versionIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (routineId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.routineId,
+                        referencedTable: $$PlanVersionDaysTableReferences
+                            ._routineIdTable(db),
+                        referencedColumn: $$PlanVersionDaysTableReferences
+                            ._routineIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$PlanVersionDaysTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PlanVersionDaysTable,
+      PlanVersionDay,
+      $$PlanVersionDaysTableFilterComposer,
+      $$PlanVersionDaysTableOrderingComposer,
+      $$PlanVersionDaysTableAnnotationComposer,
+      $$PlanVersionDaysTableCreateCompanionBuilder,
+      $$PlanVersionDaysTableUpdateCompanionBuilder,
+      (PlanVersionDay, $$PlanVersionDaysTableReferences),
+      PlanVersionDay,
+      PrefetchHooks Function({bool versionId, bool routineId})
+    >;
+typedef $$DayOverridesTableCreateCompanionBuilder =
+    DayOverridesCompanion Function({
+      required DateTime date,
+      required String kind,
+      Value<int?> routineId,
+      Value<bool> freeSkip,
+      Value<bool> moved,
+      Value<int> rowid,
+    });
+typedef $$DayOverridesTableUpdateCompanionBuilder =
+    DayOverridesCompanion Function({
+      Value<DateTime> date,
+      Value<String> kind,
+      Value<int?> routineId,
+      Value<bool> freeSkip,
+      Value<bool> moved,
+      Value<int> rowid,
+    });
+
+final class $$DayOverridesTableReferences
+    extends BaseReferences<_$AppDatabase, $DayOverridesTable, DayOverrideRow> {
+  $$DayOverridesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $RoutinesTable _routineIdTable(_$AppDatabase db) =>
+      db.routines.createAlias('day_overrides__routine_id__routines__id');
+
+  $$RoutinesTableProcessedTableManager? get routineId {
+    final $_column = $_itemColumn<int>('routine_id');
+    if ($_column == null) return null;
+    final manager = $$RoutinesTableTableManager(
+      $_db,
+      $_db.routines,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_routineIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$DayOverridesTableFilterComposer
+    extends Composer<_$AppDatabase, $DayOverridesTable> {
+  $$DayOverridesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get freeSkip => $composableBuilder(
+    column: $table.freeSkip,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get moved => $composableBuilder(
+    column: $table.moved,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$RoutinesTableFilterComposer get routineId {
+    final $$RoutinesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.routineId,
+      referencedTable: $db.routines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutinesTableFilterComposer(
+            $db: $db,
+            $table: $db.routines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DayOverridesTableOrderingComposer
+    extends Composer<_$AppDatabase, $DayOverridesTable> {
+  $$DayOverridesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get freeSkip => $composableBuilder(
+    column: $table.freeSkip,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get moved => $composableBuilder(
+    column: $table.moved,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$RoutinesTableOrderingComposer get routineId {
+    final $$RoutinesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.routineId,
+      referencedTable: $db.routines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutinesTableOrderingComposer(
+            $db: $db,
+            $table: $db.routines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DayOverridesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DayOverridesTable> {
+  $$DayOverridesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<bool> get freeSkip =>
+      $composableBuilder(column: $table.freeSkip, builder: (column) => column);
+
+  GeneratedColumn<bool> get moved =>
+      $composableBuilder(column: $table.moved, builder: (column) => column);
+
+  $$RoutinesTableAnnotationComposer get routineId {
+    final $$RoutinesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.routineId,
+      referencedTable: $db.routines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutinesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.routines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DayOverridesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DayOverridesTable,
+          DayOverrideRow,
+          $$DayOverridesTableFilterComposer,
+          $$DayOverridesTableOrderingComposer,
+          $$DayOverridesTableAnnotationComposer,
+          $$DayOverridesTableCreateCompanionBuilder,
+          $$DayOverridesTableUpdateCompanionBuilder,
+          (DayOverrideRow, $$DayOverridesTableReferences),
+          DayOverrideRow,
+          PrefetchHooks Function({bool routineId})
+        > {
+  $$DayOverridesTableTableManager(_$AppDatabase db, $DayOverridesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DayOverridesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DayOverridesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DayOverridesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<DateTime> date = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<int?> routineId = const Value.absent(),
+                Value<bool> freeSkip = const Value.absent(),
+                Value<bool> moved = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DayOverridesCompanion(
+                date: date,
+                kind: kind,
+                routineId: routineId,
+                freeSkip: freeSkip,
+                moved: moved,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required DateTime date,
+                required String kind,
+                Value<int?> routineId = const Value.absent(),
+                Value<bool> freeSkip = const Value.absent(),
+                Value<bool> moved = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DayOverridesCompanion.insert(
+                date: date,
+                kind: kind,
+                routineId: routineId,
+                freeSkip: freeSkip,
+                moved: moved,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DayOverridesTable, DayOverrideRow>(table),
+                  $$DayOverridesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({routineId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (routineId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.routineId,
+                        referencedTable: $$DayOverridesTableReferences
+                            ._routineIdTable(db),
+                        referencedColumn: $$DayOverridesTableReferences
+                            ._routineIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$DayOverridesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DayOverridesTable,
+      DayOverrideRow,
+      $$DayOverridesTableFilterComposer,
+      $$DayOverridesTableOrderingComposer,
+      $$DayOverridesTableAnnotationComposer,
+      $$DayOverridesTableCreateCompanionBuilder,
+      $$DayOverridesTableUpdateCompanionBuilder,
+      (DayOverrideRow, $$DayOverridesTableReferences),
+      DayOverrideRow,
+      PrefetchHooks Function({bool routineId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -7333,4 +9409,10 @@ class $AppDatabaseManager {
       $$ProgressPhotosTableTableManager(_db, _db.progressPhotos);
   $$SettingsTableTableManager get settings =>
       $$SettingsTableTableManager(_db, _db.settings);
+  $$PlanVersionsTableTableManager get planVersions =>
+      $$PlanVersionsTableTableManager(_db, _db.planVersions);
+  $$PlanVersionDaysTableTableManager get planVersionDays =>
+      $$PlanVersionDaysTableTableManager(_db, _db.planVersionDays);
+  $$DayOverridesTableTableManager get dayOverrides =>
+      $$DayOverridesTableTableManager(_db, _db.dayOverrides);
 }

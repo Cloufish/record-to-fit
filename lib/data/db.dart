@@ -127,6 +127,44 @@ class Settings extends Table {
   Set<Column> get primaryKey => {key};
 }
 
+/// A weekly pattern, effective from a local-midnight date.
+class PlanVersions extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  DateTimeColumn get effectiveFrom => dateTime()();
+}
+
+class PlanVersionDays extends Table {
+  IntColumn get versionId =>
+      integer().references(PlanVersions, #id, onDelete: KeyAction.cascade)();
+
+  /// DateTime.monday (1) .. DateTime.sunday (7).
+  IntColumn get weekday => integer()();
+  BoolColumn get planned => boolean()();
+  IntColumn get routineId => integer()
+      .nullable()
+      .references(Routines, #id, onDelete: KeyAction.setNull)();
+
+  @override
+  Set<Column> get primaryKey => {versionId, weekday};
+}
+
+/// Per-date change to the weekly pattern (local-midnight key).
+@DataClassName('DayOverrideRow')
+class DayOverrides extends Table {
+  DateTimeColumn get date => dateTime()();
+
+  /// 'skip' or 'planned'.
+  TextColumn get kind => text()();
+  IntColumn get routineId => integer()
+      .nullable()
+      .references(Routines, #id, onDelete: KeyAction.setNull)();
+  BoolColumn get freeSkip => boolean().withDefault(const Constant(false))();
+  BoolColumn get moved => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {date};
+}
+
 @DriftDatabase(tables: [
   Exercises,
   Routines,
@@ -137,6 +175,9 @@ class Settings extends Table {
   Measurements,
   ProgressPhotos,
   Settings,
+  PlanVersions,
+  PlanVersionDays,
+  DayOverrides,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);

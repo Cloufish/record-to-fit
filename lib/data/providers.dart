@@ -2,10 +2,14 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:drift/drift.dart' show TableUpdateQuery;
+
+import '../domain/streak.dart';
 import 'db.dart';
 import 'exercise_repo.dart';
 import 'measurement_repo.dart';
 import 'photo_repo.dart';
+import 'plan_repo.dart';
 import 'routine_repo.dart';
 import 'settings_repo.dart';
 import 'workout_repo.dart';
@@ -69,3 +73,47 @@ final photoRepoProvider = Provider<PhotoRepo>(
 final afterImportProvider = Provider<Future<void> Function()>(
   (ref) => () async {},
 );
+
+final planRepoProvider = Provider<PlanRepo>(
+  (ref) =>
+      PlanRepo(ref.watch(databaseProvider), ref.watch(workoutClockProvider)),
+);
+
+/// Emits once, then again whenever the plan or any workout data changes.
+Stream<void> _planOrWorkoutChanges(AppDatabase db) async* {
+  yield null;
+  await for (final _ in db.tableUpdates(
+    TableUpdateQuery.onAllTables([
+      db.planVersions,
+      db.planVersionDays,
+      db.dayOverrides,
+      db.workouts,
+      db.workoutSets,
+    ]),
+  )) {
+    yield null;
+  }
+}
+
+/// The streak as of today; refreshes after workouts and plan edits.
+final streakProvider = StreamProvider.autoDispose<StreakResult>((ref) async* {
+  final db = ref.watch(databaseProvider);
+  final plan = ref.watch(planRepoProvider);
+  final workouts = ref.watch(workoutRepoProvider);
+  final now = ref.watch(workoutClockProvider);
+  await for (final _ in _planOrWorkoutChanges(db)) {
+    yield await loadStreak(plan, workouts, now());
+  }
+});
+
+/// Plan and marks for the month whose first day is the family key.
+final calendarMonthProvider = StreamProvider.autoDispose
+    .family<MonthData, DateTime>((ref, month) async* {
+      final db = ref.watch(databaseProvider);
+      final plan = ref.watch(planRepoProvider);
+      final workouts = ref.watch(workoutRepoProvider);
+      final now = ref.watch(workoutClockProvider);
+      await for (final _ in _planOrWorkoutChanges(db)) {
+        yield await loadMonth(plan, workouts, month, now());
+      }
+    });

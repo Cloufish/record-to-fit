@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../domain/plan.dart';
 import 'db.dart';
 
 class WorkoutRepo {
@@ -147,6 +148,59 @@ class WorkoutRepo {
           .add(row.readTable(_db.workoutSets));
     }
     return byWorkout.values.toList();
+  }
+
+  /// Workouts that started on local date [day], oldest first.
+  Future<List<Workout>> workoutsOn(DateTime day) {
+    final from = dayOf(day);
+    return (_db.select(_db.workouts)
+          ..where(
+            (w) =>
+                w.startedAt.isBiggerOrEqualValue(from) &
+                w.startedAt.isSmallerThanValue(addDays(from, 1)),
+          )
+          ..orderBy([(w) => OrderingTerm.asc(w.startedAt)]))
+        .get();
+  }
+
+  /// Number of "trained" workouts (>= 1 non-warm-up set) per local start date
+  /// in [from]..[to] inclusive. Keys are local midnights. In-progress workouts
+  /// count. [excludeWorkoutId] leaves one workout out.
+  Future<Map<DateTime, int>> trainedDayCounts(
+    DateTime from,
+    DateTime to, {
+    int? excludeWorkoutId,
+  }) async {
+    final start = dayOf(from);
+    final end = addDays(dayOf(to), 1);
+    final workouts = await (_db.select(_db.workouts)
+          ..where(
+            (w) =>
+                w.startedAt.isBiggerOrEqualValue(start) &
+                w.startedAt.isSmallerThanValue(end),
+          ))
+        .get();
+    final ids = [
+      for (final w in workouts)
+        if (w.id != excludeWorkoutId) w.id,
+    ];
+    if (ids.isEmpty) return {};
+    final q = _db.selectOnly(_db.workoutSets, distinct: true)
+      ..addColumns([_db.workoutSets.workoutId])
+      ..where(
+        _db.workoutSets.workoutId.isIn(ids) &
+            _db.workoutSets.isWarmup.equals(false),
+      );
+    final trained = {
+      for (final row in await q.get()) row.read(_db.workoutSets.workoutId)!,
+    };
+    final out = <DateTime, int>{};
+    for (final w in workouts) {
+      if (!trained.contains(w.id)) continue;
+      final k = dayOf(w.startedAt);
+      out[k] = (out[k] ?? 0) + 1;
+    }
+    return out;
   }
 
   /// Sets completed in [from, to), with their exercises.

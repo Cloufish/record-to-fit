@@ -83,6 +83,10 @@ void main() {
   });
 
   Future<void> pumpTab(WidgetTester t) async {
+    // The calendar sits above the routines; keep them inside the viewport.
+    t.view.physicalSize = const Size(800, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
     await t.pumpWidget(
       ProviderScope(
         overrides: [

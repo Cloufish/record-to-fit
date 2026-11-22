@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../routines/routines_screen.dart';
 import '../common/labels.dart';
+import 'calendar_section.dart';
 import 'history_screen.dart';
 import 'start_workout.dart';
 import 'workout_providers.dart';
@@ -19,7 +20,7 @@ class WorkoutTab extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
-          // Calendar section is inserted here (Task 17).
+          const CalendarSection(),
           if (unfinished != null)
             Card(
               margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

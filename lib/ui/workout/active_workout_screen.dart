@@ -4,6 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/db.dart';
+import '../../data/plan_repo.dart';
+import '../../data/providers.dart';
+import '../../domain/streak.dart';
+import 'milestone_dialog.dart';
 import '../../domain/prefill.dart';
 import '../../domain/units.dart';
 import '../../domain/workout_session.dart';
@@ -93,8 +97,30 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
 
   Future<void> _finish() async {
     await ref.read(restControllerProvider.notifier).cancel();
+    final workoutId = ref.read(workoutSessionProvider).workoutId;
+    final plan = ref.read(planRepoProvider);
+    final workouts = ref.read(workoutRepoProvider);
+    final now = ref.read(workoutClockProvider)();
     await ref.read(workoutSessionProvider.notifier).finish();
     await ref.read(workoutServiceProvider).stop();
+    // Celebrate when this workout is what pushed the streak onto a milestone.
+    int? milestone;
+    try {
+      final before = await loadStreak(
+        plan,
+        workouts,
+        now,
+        excludeWorkoutId: workoutId,
+      );
+      final after = await loadStreak(plan, workouts, now);
+      if (after.streak > before.streak && isMilestone(after.streak)) {
+        milestone = after.streak;
+      }
+    } catch (_) {
+      // The celebration is optional; never block finishing.
+    }
+    if (!mounted) return;
+    if (milestone != null) await showMilestoneDialog(context, milestone);
     if (mounted) Navigator.of(context).pop();
   }
 
