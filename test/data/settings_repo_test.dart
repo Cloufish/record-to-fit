@@ -32,12 +32,30 @@ void main() {
   test('watchers emit updates', () async {
     final units = repo.watchWeightUnit();
     final expectation = expectLater(
-        units, emitsInOrder([WeightUnit.kg, WeightUnit.lb]));
+      units,
+      emitsInOrder([WeightUnit.kg, WeightUnit.lb]),
+    );
     await Future<void>.delayed(const Duration(milliseconds: 50));
     await repo.setWeightUnit(WeightUnit.lb);
     await expectation;
     final th = await repo.watchThresholds().first;
     expect(th[MuscleGroup.neck], isNull);
+  });
+
+  test('setThreshold rejects values below 1', () async {
+    expect(() => repo.setThreshold(MuscleGroup.chest, 0), throwsArgumentError);
+    expect(() => repo.setThreshold(MuscleGroup.chest, -3), throwsArgumentError);
+    expect((await repo.thresholds())[MuscleGroup.chest], 10);
+  });
+
+  test('resetThresholds restores defaults but keeps the unit', () async {
+    await repo.setWeightUnit(WeightUnit.lb);
+    await repo.setThreshold(MuscleGroup.chest, 3);
+    await repo.setThreshold(MuscleGroup.neck, 5);
+    await repo.setThreshold(MuscleGroup.back, null);
+    await repo.resetThresholds();
+    expect(await repo.thresholds(), defaultThresholds);
+    expect(await repo.weightUnit(), WeightUnit.lb);
   });
 
   test('coloros_ack defaults false and persists', () async {

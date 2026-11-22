@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show StringExpressionOperators;
 import 'package:flutter/foundation.dart' show mapEquals;
 
 import '../domain/muscles.dart';
@@ -18,8 +19,9 @@ class SettingsRepo {
   static const _off = 'off';
   static String _thresholdKey(MuscleGroup g) => 'threshold.${g.name}';
 
-  static Map<String, String> _toMap(List<Setting> rows) =>
-      {for (final r in rows) r.key: r.value};
+  static Map<String, String> _toMap(List<Setting> rows) => {
+    for (final r in rows) r.key: r.value,
+  };
 
   Future<Map<String, String>> _all() async =>
       _toMap(await _db.select(_db.settings).get());
@@ -58,8 +60,17 @@ class SettingsRepo {
   Future<Map<MuscleGroup, int?>> thresholds() async =>
       _thresholdsFrom(await _all());
 
-  Future<void> setThreshold(MuscleGroup g, int? sets) =>
-      _put(_thresholdKey(g), sets == null ? _off : '$sets');
+  /// [sets] null turns warnings off for the group; otherwise it must be >= 1.
+  Future<void> setThreshold(MuscleGroup g, int? sets) {
+    if (sets != null && sets < 1) {
+      throw ArgumentError.value(sets, 'sets', 'must be at least 1');
+    }
+    return _put(_thresholdKey(g), sets == null ? _off : '$sets');
+  }
+
+  /// Drops every stored threshold so the defaults apply again.
+  Future<void> resetThresholds() =>
+      (_db.delete(_db.settings)..where((s) => s.key.like('threshold.%'))).go();
 
   Future<bool> colorOsAck() async => (await _all())[_colorOsAckKey] == 'true';
 

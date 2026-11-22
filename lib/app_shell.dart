@@ -6,6 +6,7 @@ import 'ui/common/labels.dart';
 import 'ui/library/library_screen.dart';
 import 'ui/progress/progress_tab.dart';
 import 'ui/routines/routines_screen.dart';
+import 'ui/settings/settings_screen.dart';
 import 'ui/workout/start_workout.dart';
 import 'ui/workout/workout_tab.dart';
 
@@ -79,7 +80,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             else if (label == 'Progress')
               const ProgressTab()
             else
-              _PlaceholderTab(title: label),
+              const SettingsScreen(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -90,20 +91,6 @@ class _AppShellState extends ConsumerState<AppShell> {
             NavigationDestination(icon: Icon(icon), label: label),
         ],
       ),
-    );
-  }
-}
-
-class _PlaceholderTab extends StatelessWidget {
-  const _PlaceholderTab({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(child: Text('$title coming soon')),
     );
   }
 }

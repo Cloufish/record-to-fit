@@ -1,0 +1,193 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/providers.dart';
+import '../../data/settings_repo.dart';
+import '../../domain/muscles.dart';
+import '../../domain/units.dart';
+import '../workout/permission_checklist_screen.dart';
+
+final _unitProvider = StreamProvider<WeightUnit>(
+  (ref) => ref.watch(settingsRepoProvider).watchWeightUnit(),
+);
+
+final _thresholdsProvider = StreamProvider<Map<MuscleGroup, int?>>(
+  (ref) => ref.watch(settingsRepoProvider).watchThresholds(),
+);
+
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final repo = ref.watch(settingsRepoProvider);
+    final unit = ref.watch(_unitProvider).value ?? WeightUnit.kg;
+    final thresholds = ref.watch(_thresholdsProvider).value;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Settings')),
+      body: ListView(
+        children: [
+          const _Header('Weight unit'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SegmentedButton<WeightUnit>(
+              segments: const [
+                ButtonSegment(value: WeightUnit.kg, label: Text('kg')),
+                ButtonSegment(value: WeightUnit.lb, label: Text('lb')),
+              ],
+              selected: {unit},
+              onSelectionChanged: (s) => repo.setWeightUnit(s.first),
+            ),
+          ),
+          const _Header('Muscle targets (sets per week)'),
+          if (thresholds != null)
+            for (final g in MuscleGroup.values)
+              ListTile(
+                title: Text(g.label),
+                trailing: Text(
+                  thresholds[g] == null ? 'Off' : '${thresholds[g]} sets',
+                ),
+                onTap: () => _editTarget(context, repo, g, thresholds[g]),
+              ),
+          ListTile(
+            leading: const Icon(Icons.restart_alt),
+            title: const Text('Reset to defaults'),
+            onTap: repo.resetThresholds,
+          ),
+          const _Header('Rest timer'),
+          ListTile(
+            leading: const Icon(Icons.notifications_active_outlined),
+            title: const Text('Rest timer permissions'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const PermissionChecklistScreen(),
+              ),
+            ),
+          ),
+          // Reminders section goes here (Task 18).
+          const _Header('Backup'),
+          const ListTile(
+            enabled: false,
+            leading: Icon(Icons.upload_file),
+            title: Text('Export backup'),
+            subtitle: Text('Coming soon'),
+          ),
+          const ListTile(
+            enabled: false,
+            leading: Icon(Icons.download),
+            title: Text('Import backup'),
+            subtitle: Text('Coming soon'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _editTarget(
+    BuildContext context,
+    SettingsRepo repo,
+    MuscleGroup g,
+    int? current,
+  ) async {
+    final result = await showDialog<_TargetResult>(
+      context: context,
+      builder: (_) => _TargetDialog(group: g, current: current),
+    );
+    if (result != null) await repo.setThreshold(g, result.sets);
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.titleSmall
+          ?.copyWith(color: Theme.of(context).colorScheme.primary),
+    ),
+  );
+}
+
+class _TargetResult {
+  const _TargetResult(this.sets);
+
+  /// Null means warnings off.
+  final int? sets;
+}
+
+class _TargetDialog extends StatefulWidget {
+  const _TargetDialog({required this.group, required this.current});
+
+  final MuscleGroup group;
+  final int? current;
+
+  @override
+  State<_TargetDialog> createState() => _TargetDialogState();
+}
+
+class _TargetDialogState extends State<_TargetDialog> {
+  late final TextEditingController _ctrl = TextEditingController(
+    text: '${widget.current ?? defaultThresholds[widget.group] ?? 10}',
+  );
+  late bool _off = widget.current == null;
+  String? _error;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (_off) {
+      Navigator.of(context).pop(const _TargetResult(null));
+      return;
+    }
+    final n = int.tryParse(_ctrl.text.trim());
+    if (n == null || n < 1 || n > 50) {
+      setState(() => _error = 'Enter 1-50');
+      return;
+    }
+    Navigator.of(context).pop(_TargetResult(n));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.group.label),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Off'),
+            value: _off,
+            onChanged: (v) => setState(() => _off = v),
+          ),
+          TextField(
+            controller: _ctrl,
+            enabled: !_off,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: 'Sets per week',
+              errorText: _error,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('Save')),
+      ],
+    );
+  }
+}
