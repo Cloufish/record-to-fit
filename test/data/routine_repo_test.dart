@@ -108,4 +108,14 @@ void main() {
     expect(workout.routineName, 'Push');
     expect(await db.select(db.routineExercises).get(), isEmpty);
   });
+
+  test('containsExercise true after addExercise, false otherwise', () async {
+    final r = await repo.create('Push');
+    expect(await repo.containsExercise(r, 'a'), isFalse);
+    await repo.addExercise(r, 'a');
+    expect(await repo.containsExercise(r, 'a'), isTrue);
+    expect(await repo.containsExercise(r, 'b'), isFalse);
+    final other = await repo.create('Legs');
+    expect(await repo.containsExercise(other, 'a'), isFalse);
+  });
 }

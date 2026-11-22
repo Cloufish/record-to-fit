@@ -6,6 +6,7 @@ import '../../data/providers.dart';
 import '../../domain/set_type.dart';
 import '../common/exercise_image.dart';
 import '../common/labels.dart';
+import 'add_to_routine_sheet.dart';
 import 'exercise_progress_chart.dart';
 
 final exerciseProvider = FutureProvider.autoDispose.family<Exercise, String>(
@@ -24,6 +25,12 @@ class ExerciseDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(async.value?.name ?? 'Exercise'),
         actions: [
+          if (async.value case final e? when !e.archived)
+            IconButton(
+              tooltip: 'Add to routine',
+              icon: const Icon(Icons.playlist_add),
+              onPressed: () => showAddToRoutineSheet(context, ref, e),
+            ),
           if (async.value?.isCustom ?? false)
             IconButton(
               tooltip: 'Delete exercise',
@@ -96,6 +103,17 @@ class _Body extends ConsumerWidget {
             ),
           ),
         const SizedBox(height: 16),
+        if (!exercise.archived) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.playlist_add),
+              label: const Text('Add to routine'),
+              onPressed: () => showAddToRoutineSheet(context, ref, exercise),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
         _kv(theme, 'Primary', exercise.primaryMuscles.map(capitalize).join(', ')),
         if (exercise.secondaryMuscles.isNotEmpty)
           _kv(theme, 'Secondary',

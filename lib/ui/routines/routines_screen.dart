@@ -5,6 +5,7 @@ import '../../data/providers.dart';
 import '../../data/routine_repo.dart';
 import '../workout/start_workout.dart';
 import 'routine_editor_screen.dart';
+import 'routine_name_dialog.dart';
 
 final routinesProvider = StreamProvider<List<RoutineWithItems>>(
   (ref) => ref.watch(routineRepoProvider).watchAll(),
@@ -14,10 +15,7 @@ class RoutinesScreen extends ConsumerWidget {
   const RoutinesScreen({super.key});
 
   Future<void> _create(BuildContext context, WidgetRef ref) async {
-    final name = await showDialog<String>(
-      context: context,
-      builder: (_) => const _NameDialog(),
-    );
+    final name = await showRoutineNameDialog(context);
     if (name == null || !context.mounted) return;
     final id = await ref.read(routineRepoProvider).create(name);
     if (!context.mounted) return;
@@ -83,49 +81,6 @@ class _RoutineCard extends ConsumerWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _NameDialog extends StatefulWidget {
-  const _NameDialog();
-
-  @override
-  State<_NameDialog> createState() => _NameDialogState();
-}
-
-class _NameDialogState extends State<_NameDialog> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final name = _controller.text.trim();
-    if (name.isNotEmpty) Navigator.of(context).pop(name);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('New routine'),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(labelText: 'Name'),
-        onSubmitted: (_) => _submit(),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(onPressed: _submit, child: const Text('Create')),
-      ],
     );
   }
 }

@@ -72,6 +72,17 @@ class RoutineRepo {
         RoutinesCompanion(timesPerWeek: Value(n)),
       );
 
+  Future<bool> containsExercise(int routineId, String exerciseId) async {
+    final row =
+        await (_db.select(_db.routineExercises)
+              ..where(
+                (i) => i.routineId.equals(routineId) & i.exerciseId.equals(exerciseId),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null;
+  }
+
   Future<int> addExercise(int routineId, String exerciseId) async {
     final ex = await (_db.select(
       _db.exercises,
