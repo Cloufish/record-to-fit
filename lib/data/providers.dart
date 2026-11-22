@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'db.dart';
 import 'exercise_repo.dart';
 import 'measurement_repo.dart';
+import 'photo_repo.dart';
 import 'routine_repo.dart';
 import 'settings_repo.dart';
 import 'workout_repo.dart';
@@ -46,4 +47,18 @@ final workoutRepoProvider = Provider<WorkoutRepo>(
 
 final measurementRepoProvider = Provider<MeasurementRepo>(
   (ref) => MeasurementRepo(ref.watch(databaseProvider)),
+);
+
+/// App cache directory (`getTemporaryDirectory()`); overridden in `main()`.
+/// Camera captures land here and are deleted after being copied.
+final photoCacheDirProvider = Provider<Directory>(
+  (ref) => Directory.systemTemp,
+);
+
+final photoRepoProvider = Provider<PhotoRepo>(
+  (ref) => PhotoRepo(
+    ref.watch(databaseProvider),
+    ref.watch(appDocsDirProvider),
+    cacheDir: ref.watch(photoCacheDirProvider),
+  ),
 );

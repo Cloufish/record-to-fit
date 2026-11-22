@@ -14,6 +14,7 @@ import 'data/seed.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final docs = await getApplicationDocumentsDirectory();
+  final cache = await getTemporaryDirectory();
   final db = AppDatabase(
     NativeDatabase.createInBackground(File('${docs.path}/record_to_fit.db')),
   );
@@ -26,6 +27,7 @@ Future<void> main() async {
       overrides: [
         databaseProvider.overrideWithValue(db),
         appDocsDirProvider.overrideWithValue(docs),
+        photoCacheDirProvider.overrideWithValue(cache),
       ],
       child: const MyApp(),
     ),
