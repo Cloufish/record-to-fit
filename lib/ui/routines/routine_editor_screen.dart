@@ -1,0 +1,340 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/db.dart';
+import '../../data/providers.dart';
+import '../../domain/set_type.dart';
+import '../../domain/units.dart';
+import 'exercise_picker.dart';
+import 'routines_screen.dart';
+
+/// "2:00" style rest display.
+String formatRest(int seconds) =>
+    '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+
+/// "4 sets x 8 · rest 2:00", "3 x 30 s · rest 1:30" or "4 sets · rest 2:00".
+String routineItemSummary(RoutineExercise item, Exercise exercise) {
+  final rest = 'rest ${formatRest(item.restSeconds)}';
+  final String work;
+  if (exercise.setType == SetType.timed) {
+    work = '${item.targetSets} × ${item.targetSeconds ?? 30} s';
+  } else if (item.targetReps != null) {
+    work = '${item.targetSets} sets × ${item.targetReps}';
+  } else {
+    work = '${item.targetSets} sets';
+  }
+  return '$work · $rest';
+}
+
+final _weightUnitProvider = StreamProvider<WeightUnit>(
+  (ref) => ref.watch(settingsRepoProvider).watchWeightUnit(),
+);
+
+class RoutineEditorScreen extends ConsumerStatefulWidget {
+  const RoutineEditorScreen({super.key, required this.routineId});
+
+  final int routineId;
+
+  @override
+  ConsumerState<RoutineEditorScreen> createState() =>
+      _RoutineEditorScreenState();
+}
+
+class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
+  TextEditingController? _name;
+
+  @override
+  void dispose() {
+    _name?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _addExercise() async {
+    ref.invalidate(pickerFilterProvider);
+    final id = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(builder: (_) => const ExercisePicker()),
+    );
+    if (id == null) return;
+    await ref.read(routineRepoProvider).addExercise(widget.routineId, id);
+  }
+
+  Future<void> _delete() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete routine?'),
+        content: const Text('Past workouts are kept.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final nav = Navigator.of(context);
+    await ref.read(routineRepoProvider).delete(widget.routineId);
+    nav.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = ref.read(routineRepoProvider);
+    final all = ref.watch(routinesProvider);
+    final data = all.value
+        ?.where((r) => r.routine.id == widget.routineId)
+        .firstOrNull;
+    if (data == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: all.isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : const Center(child: Text('Routine not found')),
+      );
+    }
+    final routine = data.routine;
+    _name ??= TextEditingController(text: routine.name);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Edit routine'),
+        actions: [
+          IconButton(
+            tooltip: 'Delete routine',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: _delete,
+          ),
+        ],
+      ),
+      body: ReorderableListView.builder(
+        padding: const EdgeInsets.only(bottom: 24),
+        buildDefaultDragHandles: false,
+        header: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Column(
+            children: [
+              TextField(
+                controller: _name,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Name',
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (v) {
+                  final name = v.trim();
+                  if (name.isNotEmpty) repo.rename(routine.id, name);
+                },
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Expanded(child: Text('Times per week')),
+                  IconButton(
+                    tooltip: 'Fewer times per week',
+                    icon: const Icon(Icons.remove),
+                    onPressed: routine.timesPerWeek > 1
+                        ? () => repo.setTimesPerWeek(
+                            routine.id,
+                            routine.timesPerWeek - 1,
+                          )
+                        : null,
+                  ),
+                  Text('${routine.timesPerWeek}'),
+                  IconButton(
+                    tooltip: 'More times per week',
+                    icon: const Icon(Icons.add),
+                    onPressed: routine.timesPerWeek < 7
+                        ? () => repo.setTimesPerWeek(
+                            routine.id,
+                            routine.timesPerWeek + 1,
+                          )
+                        : null,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        footer: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: TextButton.icon(
+                onPressed: _addExercise,
+                icon: const Icon(Icons.add),
+                label: const Text('Add exercise'),
+              ),
+            ),
+            // TODO(Task 7): weekly volume panel goes here.
+            const SizedBox(key: Key('volumePanelSlot')),
+          ],
+        ),
+        itemCount: data.items.length,
+        onReorderItem: (oldIndex, newIndex) {
+          final ids = [for (final (item, _) in data.items) item.id];
+          ids.insert(newIndex, ids.removeAt(oldIndex));
+          repo.reorder(routine.id, ids);
+        },
+        itemBuilder: (context, i) {
+          final (item, exercise) = data.items[i];
+          return ListTile(
+            key: ValueKey(item.id),
+            title: Text(exercise.name),
+            subtitle: Text(routineItemSummary(item, exercise)),
+            onTap: () => showModalBottomSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              builder: (_) => _ItemEditSheet(item: item, exercise: exercise),
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Remove ${exercise.name}',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => repo.removeItem(item.id),
+                ),
+                ReorderableDragStartListener(
+                  index: i,
+                  child: const Icon(Icons.drag_handle),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ItemEditSheet extends ConsumerStatefulWidget {
+  const _ItemEditSheet({required this.item, required this.exercise});
+
+  final RoutineExercise item;
+  final Exercise exercise;
+
+  @override
+  ConsumerState<_ItemEditSheet> createState() => _ItemEditSheetState();
+}
+
+class _ItemEditSheetState extends ConsumerState<_ItemEditSheet> {
+  late final _sets = TextEditingController(text: '${widget.item.targetSets}');
+  late final _reps = TextEditingController(
+    text: '${widget.item.targetReps ?? ''}',
+  );
+  late final _seconds = TextEditingController(
+    text: '${widget.item.targetSeconds ?? ''}',
+  );
+  late final _rest = TextEditingController(text: '${widget.item.restSeconds}');
+  TextEditingController? _weight;
+
+  SetType get _type => widget.exercise.setType;
+  bool get _hasWeight =>
+      _type == SetType.weightReps || _type == SetType.assisted;
+
+  @override
+  void dispose() {
+    for (final c in [_sets, _reps, _seconds, _rest, ?_weight]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save(WeightUnit unit) async {
+    final sets = int.tryParse(_sets.text.trim());
+    final rest = int.tryParse(_rest.text.trim());
+    final reps = int.tryParse(_reps.text.trim());
+    final seconds = int.tryParse(_seconds.text.trim());
+    final weight = double.tryParse(
+      _weight?.text.trim().replaceAll(',', '.') ?? '',
+    );
+    final timed = _type == SetType.timed;
+    await ref
+        .read(routineRepoProvider)
+        .updateItem(
+          RoutineExercisesCompanion(
+            id: Value(widget.item.id),
+            targetSets: Value(
+              sets != null && sets > 0 ? sets : widget.item.targetSets,
+            ),
+            restSeconds: Value(
+              rest != null && rest >= 0 ? rest : widget.item.restSeconds,
+            ),
+            targetReps: Value(timed ? null : reps),
+            targetSeconds: Value(timed ? (seconds ?? 30) : null),
+            targetWeightKg: Value(
+              _hasWeight && weight != null ? toKg(weight, unit) : null,
+            ),
+          ),
+        );
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Widget _field(TextEditingController c, String label, {bool decimal = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: c,
+        keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = ref.watch(_weightUnitProvider).value ?? WeightUnit.kg;
+    if (_hasWeight && _weight == null) {
+      final kg = widget.item.targetWeightKg;
+      _weight = TextEditingController(
+        text: kg == null ? '' : formatWeight(kg, unit).split(' ').first,
+      );
+    }
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                widget.exercise.name,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              _field(_sets, 'Sets'),
+              if (_type == SetType.timed)
+                _field(_seconds, 'Seconds per set')
+              else
+                _field(_reps, 'Target reps (optional)'),
+              if (_hasWeight)
+                _field(
+                  _weight!,
+                  'Target weight (${unit.name}, optional)',
+                  decimal: true,
+                ),
+              _field(_rest, 'Rest (seconds)'),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton(
+                  onPressed: () => _save(unit),
+                  child: const Text('Save'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

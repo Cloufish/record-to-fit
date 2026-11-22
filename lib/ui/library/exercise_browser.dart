@@ -1,0 +1,230 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/db.dart';
+import '../../data/providers.dart';
+import '../../domain/exercise_filter.dart';
+import '../../domain/muscles.dart';
+import '../common/exercise_image.dart';
+import '../common/labels.dart';
+
+/// Non-archived exercises, shared by the library and the routine picker.
+final exerciseListProvider = StreamProvider<List<Exercise>>(
+  (ref) => ref.watch(exerciseRepoProvider).watchAll(),
+);
+
+class ExerciseFilterNotifier extends Notifier<ExerciseFilter> {
+  @override
+  ExerciseFilter build() => ExerciseFilter();
+
+  void set(ExerciseFilter f) => state = f;
+}
+
+typedef ExerciseFilterProvider =
+    NotifierProvider<ExerciseFilterNotifier, ExerciseFilter>;
+
+/// Filter state for the Library tab.
+final exerciseFilterProvider = ExerciseFilterProvider(
+  ExerciseFilterNotifier.new,
+);
+
+/// Search box, muscle-group chips, "more filters" sheet and the filtered
+/// exercise list. Each host passes its own [filterProvider] so filter state
+/// is independent, and decides what tapping an exercise does via [onSelect].
+class ExerciseBrowser extends ConsumerWidget {
+  const ExerciseBrowser({
+    super.key,
+    required this.filterProvider,
+    required this.onSelect,
+  });
+
+  final ExerciseFilterProvider filterProvider;
+  final void Function(Exercise) onSelect;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final filter = ref.watch(filterProvider);
+    final notifier = ref.read(filterProvider.notifier);
+    final all = ref.watch(exerciseListProvider);
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  decoration: const InputDecoration(
+                    hintText: 'Search exercises',
+                    prefixIcon: Icon(Icons.search),
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  onChanged: (q) => notifier.set(filter.copyWith(query: q)),
+                ),
+              ),
+              IconButton(
+                tooltip: 'More filters',
+                icon: Badge(
+                  isLabelVisible:
+                      filter.equipment.isNotEmpty ||
+                      filter.categories != ExerciseFilter.strengthCategories,
+                  child: const Icon(Icons.tune),
+                ),
+                onPressed: () => showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  builder: (_) => _MoreFiltersSheet(filterProvider),
+                ),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: 48,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            children: [
+              for (final g in MuscleGroup.values)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: FilterChip(
+                    label: Text(g.label),
+                    selected: filter.groups.contains(g),
+                    onSelected: (on) {
+                      final next = {...filter.groups};
+                      on ? next.add(g) : next.remove(g);
+                      notifier.set(filter.copyWith(groups: next));
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: all.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (e, _) => Center(child: Text('$e')),
+            data: (list) {
+              final shown = list.where(filter.matches).toList();
+              if (shown.isEmpty) {
+                return const Center(child: Text('No exercises match'));
+              }
+              return ListView.builder(
+                itemCount: shown.length,
+                itemBuilder: (context, i) =>
+                    _ExerciseTile(shown[i], onTap: () => onSelect(shown[i])),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MoreFiltersSheet extends ConsumerWidget {
+  const _MoreFiltersSheet(this.filterProvider);
+
+  final ExerciseFilterProvider filterProvider;
+
+  static const _allCategories = [
+    'strength',
+    'powerlifting',
+    'olympic weightlifting',
+    'strongman',
+    'plyometrics',
+    'cardio',
+    'stretching',
+  ];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final filter = ref.watch(filterProvider);
+    final notifier = ref.read(filterProvider.notifier);
+    final title = Theme.of(context).textTheme.titleMedium;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Equipment', style: title),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final eq in equipmentOptions)
+                  FilterChip(
+                    label: Text(capitalize(eq)),
+                    selected: filter.equipment.contains(eq),
+                    onSelected: (on) {
+                      final next = {...filter.equipment};
+                      on ? next.add(eq) : next.remove(eq);
+                      notifier.set(filter.copyWith(equipment: next));
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text('Category', style: title),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final c in _allCategories)
+                  FilterChip(
+                    label: Text(capitalize(c)),
+                    selected: filter.categories.contains(c),
+                    onSelected: (on) {
+                      final next = {...filter.categories};
+                      on ? next.add(c) : next.remove(c);
+                      notifier.set(filter.copyWith(categories: next));
+                    },
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ExerciseTile extends StatelessWidget {
+  const _ExerciseTile(this.exercise, {required this.onTap});
+
+  final Exercise exercise;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final muscles = exercise.primaryMuscles.map(capitalize).join(', ');
+    return ListTile(
+      leading: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          width: 56,
+          height: 56,
+          child: exercise.images.isEmpty
+              ? const Icon(Icons.fitness_center)
+              : ExerciseImage(
+                  exercise.images.first,
+                  width: 56,
+                  height: 56,
+                  cacheWidth: 168,
+                ),
+        ),
+      ),
+      title: Text(exercise.name),
+      subtitle: Text(
+        [
+          muscles,
+          capitalize(exercise.equipment ?? 'other'),
+        ].where((s) => s.isNotEmpty).join(' · '),
+      ),
+      trailing: exercise.isCustom ? const Icon(Icons.person, size: 16) : null,
+      onTap: onTap,
+    );
+  }
+}

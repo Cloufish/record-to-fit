@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'ui/library/library_screen.dart';
+import 'ui/routines/routines_screen.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -27,7 +28,9 @@ class _AppShellState extends State<AppShell> {
         index: _index,
         children: [
           for (final (label, _) in _tabs)
-            if (label == 'Library')
+            if (label == 'Routines')
+              const RoutinesScreen()
+            else if (label == 'Library')
               const LibraryScreen()
             else
               _PlaceholderTab(title: label),
