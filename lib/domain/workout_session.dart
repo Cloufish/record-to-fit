@@ -1,0 +1,263 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/db.dart';
+import '../data/providers.dart';
+import 'prefill.dart';
+
+const _defaultPlannedSets = 3;
+const _defaultRestSeconds = 90;
+
+class SessionExercise {
+  const SessionExercise({
+    required this.exercise,
+    required this.order,
+    required this.plannedSets,
+    required this.restSeconds,
+    this.target,
+    this.done = const [],
+  });
+
+  final Exercise exercise;
+  final int order;
+  final int plannedSets;
+  final int restSeconds;
+
+  /// Routine target for this exercise, used for prefill (null if ad hoc).
+  final RoutineExercise? target;
+
+  /// Every set logged so far, warm-ups included, in completion order.
+  final List<WorkoutSet> done;
+
+  int get workingSetsDone => done.where((s) => !s.isWarmup).length;
+  bool get isFinished => workingSetsDone >= plannedSets;
+
+  SessionExercise copyWith({int? plannedSets, List<WorkoutSet>? done}) =>
+      SessionExercise(
+        exercise: exercise,
+        order: order,
+        plannedSets: plannedSets ?? this.plannedSets,
+        restSeconds: restSeconds,
+        target: target,
+        done: done ?? this.done,
+      );
+}
+
+class WorkoutSessionState {
+  const WorkoutSessionState({
+    this.workoutId,
+    this.exercises = const [],
+    this.currentOrder = 0,
+  });
+
+  /// Null until a workout has been started or resumed.
+  final int? workoutId;
+  final List<SessionExercise> exercises;
+  final int currentOrder;
+
+  SessionExercise? get current =>
+      currentOrder < exercises.length ? exercises[currentOrder] : null;
+
+  /// Number of working sets already done on the current exercise.
+  int get currentSetIndex => current?.workingSetsDone ?? 0;
+
+  WorkoutSessionState copyWith({
+    List<SessionExercise>? exercises,
+    int? currentOrder,
+  }) => WorkoutSessionState(
+    workoutId: workoutId,
+    exercises: exercises ?? this.exercises,
+    currentOrder: currentOrder ?? this.currentOrder,
+  );
+}
+
+final workoutSessionProvider =
+    NotifierProvider<WorkoutSession, WorkoutSessionState>(WorkoutSession.new);
+
+class WorkoutSession extends Notifier<WorkoutSessionState> {
+  @override
+  WorkoutSessionState build() => const WorkoutSessionState();
+
+  Future<void> startFromRoutine(int id) async {
+    final routine = await ref.read(routineRepoProvider).get(id);
+    final workoutId = await ref.read(workoutRepoProvider).start(routineId: id);
+    state = WorkoutSessionState(
+      workoutId: workoutId,
+      exercises: [
+        for (var i = 0; i < routine.items.length; i++)
+          _fromItem(routine.items[i].$1, routine.items[i].$2, i),
+      ],
+    );
+  }
+
+  Future<void> startEmpty() async {
+    final workoutId = await ref.read(workoutRepoProvider).start();
+    state = WorkoutSessionState(workoutId: workoutId);
+  }
+
+  /// Rebuilds the session from the database after an app restart.
+  Future<void> resume(int workoutId) async {
+    final db = ref.read(databaseProvider);
+    final workout = await (db.select(
+      db.workouts,
+    )..where((w) => w.id.equals(workoutId))).getSingle();
+    final sets = await ref.read(workoutRepoProvider).setsFor(workoutId);
+
+    final exercises = <SessionExercise>[];
+    final used = <int>{};
+    final routineId = workout.routineId;
+    if (routineId != null) {
+      final routine = await ref.read(routineRepoProvider).get(routineId);
+      for (var i = 0; i < routine.items.length; i++) {
+        final (item, ex) = routine.items[i];
+        final done = [
+          for (final s in sets)
+            if (s.exerciseOrder == i && s.exerciseId == ex.id) s,
+        ];
+        used.addAll(done.map((s) => s.id));
+        exercises.add(_fromItem(item, ex, i).copyWith(done: done));
+      }
+    }
+    // Exercises added ad hoc during the workout, in their logged order.
+    final extras = <(int, String), List<WorkoutSet>>{};
+    for (final s in sets.where((s) => !used.contains(s.id))) {
+      extras.putIfAbsent((s.exerciseOrder, s.exerciseId), () => []).add(s);
+    }
+    for (final entry in extras.entries) {
+      final done = entry.value;
+      final working = done.where((s) => !s.isWarmup).length;
+      exercises.add(
+        SessionExercise(
+          exercise: await _exercise(entry.key.$2),
+          order: exercises.length,
+          plannedSets: working > _defaultPlannedSets
+              ? working
+              : _defaultPlannedSets,
+          restSeconds: _defaultRestSeconds,
+          done: done,
+        ),
+      );
+    }
+
+    final first = exercises.indexWhere((e) => !e.isFinished);
+    state = WorkoutSessionState(
+      workoutId: workoutId,
+      exercises: exercises,
+      currentOrder: first < 0 ? 0 : first,
+    );
+  }
+
+  /// Persists the set immediately and returns the rest to run afterwards.
+  Future<Duration> completeSet(SetValues v, {bool warmup = false}) async {
+    final workoutId = state.workoutId;
+    final cur = state.current;
+    if (workoutId == null || cur == null) {
+      throw StateError('No active exercise to log a set for');
+    }
+    final repo = ref.read(workoutRepoProvider);
+    final completedAt = ref.read(workoutClockProvider)();
+    final setIndex = cur.done.length;
+    final id = await repo.logSet(
+      WorkoutSetsCompanion.insert(
+        workoutId: workoutId,
+        exerciseId: cur.exercise.id,
+        exerciseOrder: cur.order,
+        setIndex: setIndex,
+        setType: cur.exercise.setType,
+        weightKg: Value(v.weightKg),
+        reps: Value(v.reps),
+        seconds: Value(v.seconds),
+        isWarmup: Value(warmup),
+        completedAt: completedAt,
+      ),
+    );
+    final row = WorkoutSet(
+      id: id,
+      workoutId: workoutId,
+      exerciseId: cur.exercise.id,
+      exerciseOrder: cur.order,
+      setIndex: setIndex,
+      setType: cur.exercise.setType,
+      weightKg: v.weightKg,
+      reps: v.reps,
+      seconds: v.seconds,
+      isWarmup: warmup,
+      completedAt: completedAt,
+    );
+    final updated = cur.copyWith(done: [...cur.done, row]);
+    final list = [...state.exercises]..[cur.order] = updated;
+    state = state.copyWith(
+      exercises: list,
+      currentOrder: !warmup && updated.isFinished
+          ? _nextUnfinished(list, cur.order)
+          : cur.order,
+    );
+    return Duration(seconds: cur.restSeconds);
+  }
+
+  /// Adds one more planned set to the current exercise.
+  void addSet() {
+    final cur = state.current;
+    if (cur == null) return;
+    final list = [...state.exercises]
+      ..[cur.order] = cur.copyWith(plannedSets: cur.plannedSets + 1);
+    state = state.copyWith(exercises: list);
+  }
+
+  void skipExercise() {
+    state = state.copyWith(
+      currentOrder: _nextUnfinished(state.exercises, state.currentOrder),
+    );
+  }
+
+  Future<void> addExercise(String exerciseId) async {
+    final ex = await _exercise(exerciseId);
+    state = state.copyWith(
+      exercises: [
+        ...state.exercises,
+        SessionExercise(
+          exercise: ex,
+          order: state.exercises.length,
+          plannedSets: _defaultPlannedSets,
+          restSeconds: _defaultRestSeconds,
+        ),
+      ],
+    );
+  }
+
+  void goToExercise(int order) {
+    if (order < 0 || order >= state.exercises.length) return;
+    state = state.copyWith(currentOrder: order);
+  }
+
+  Future<void> finish() async {
+    final id = state.workoutId;
+    if (id == null) return;
+    await ref.read(workoutRepoProvider).finish(id);
+    state = const WorkoutSessionState();
+  }
+
+  /// Next unfinished exercise after [from], wrapping around; stays put if
+  /// every other exercise is finished.
+  int _nextUnfinished(List<SessionExercise> list, int from) {
+    for (var step = 1; step < list.length; step++) {
+      final i = (from + step) % list.length;
+      if (!list[i].isFinished) return i;
+    }
+    return from;
+  }
+
+  Future<Exercise> _exercise(String id) {
+    final db = ref.read(databaseProvider);
+    return (db.select(db.exercises)..where((e) => e.id.equals(id))).getSingle();
+  }
+
+  SessionExercise _fromItem(RoutineExercise item, Exercise ex, int order) =>
+      SessionExercise(
+        exercise: ex,
+        order: order,
+        plannedSets: item.targetSets,
+        restSeconds: item.restSeconds,
+        target: item,
+      );
+}

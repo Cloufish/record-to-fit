@@ -1,0 +1,150 @@
+import 'package:drift/drift.dart';
+
+import 'db.dart';
+
+class WorkoutRepo {
+  WorkoutRepo(this._db, {DateTime Function()? now}) : _now = now ?? DateTime.now;
+
+  final AppDatabase _db;
+  final DateTime Function() _now;
+
+  /// Starts a workout, snapshotting the routine name.
+  Future<int> start({int? routineId}) async {
+    String? name;
+    if (routineId != null) {
+      final r = await (_db.select(
+        _db.routines,
+      )..where((r) => r.id.equals(routineId))).getSingleOrNull();
+      name = r?.name;
+    }
+    return _db.into(_db.workouts).insert(
+      WorkoutsCompanion.insert(
+        startedAt: _now(),
+        routineId: Value(routineId),
+        routineName: Value(name),
+      ),
+    );
+  }
+
+  Future<Workout?> unfinished() =>
+      (_db.select(_db.workouts)
+            ..where((w) => w.finishedAt.isNull())
+            ..orderBy([(w) => OrderingTerm.desc(w.startedAt)])
+            ..limit(1))
+          .getSingleOrNull();
+
+  Future<int> logSet(WorkoutSetsCompanion c) =>
+      _db.into(_db.workoutSets).insert(c);
+
+  Future<void> updateSet(WorkoutSetsCompanion c) => (_db.update(
+    _db.workoutSets,
+  )..where((s) => s.id.equals(c.id.value))).write(c);
+
+  Future<void> deleteSet(int id) =>
+      (_db.delete(_db.workoutSets)..where((s) => s.id.equals(id))).go();
+
+  Future<void> finish(int workoutId) =>
+      (_db.update(_db.workouts)..where((w) => w.id.equals(workoutId))).write(
+        WorkoutsCompanion(finishedAt: Value(_now())),
+      );
+
+  /// Deletes the workout; its sets cascade.
+  Future<void> discard(int workoutId) =>
+      (_db.delete(_db.workouts)..where((w) => w.id.equals(workoutId))).go();
+
+  Stream<List<Workout>> watchHistory() =>
+      (_db.select(_db.workouts)
+            ..where((w) => w.finishedAt.isNotNull())
+            ..orderBy([(w) => OrderingTerm.desc(w.startedAt)]))
+          .watch();
+
+  Future<List<WorkoutSet>> setsFor(int workoutId) =>
+      (_db.select(_db.workoutSets)
+            ..where((s) => s.workoutId.equals(workoutId))
+            ..orderBy([
+              (s) => OrderingTerm.asc(s.exerciseOrder),
+              (s) => OrderingTerm.asc(s.setIndex),
+            ]))
+          .get();
+
+  /// Sets of [exerciseId] from the most recent finished workout containing it.
+  Future<List<WorkoutSet>> lastSessionSets(
+    String exerciseId, {
+    int? excludeWorkoutId,
+  }) async {
+    final q = _db.select(_db.workouts).join([
+      innerJoin(
+        _db.workoutSets,
+        _db.workoutSets.workoutId.equalsExp(_db.workouts.id),
+      ),
+    ])
+      ..where(
+        _db.workouts.finishedAt.isNotNull() &
+            _db.workoutSets.exerciseId.equals(exerciseId),
+      )
+      ..orderBy([OrderingTerm.desc(_db.workouts.startedAt)])
+      ..limit(1);
+    if (excludeWorkoutId != null) {
+      q.where(_db.workouts.id.equals(excludeWorkoutId).not());
+    }
+    final row = await q.getSingleOrNull();
+    if (row == null) return [];
+    final wid = row.readTable(_db.workouts).id;
+    return (_db.select(_db.workoutSets)
+          ..where((s) => s.workoutId.equals(wid) & s.exerciseId.equals(exerciseId))
+          ..orderBy([(s) => OrderingTerm.asc(s.setIndex)]))
+        .get();
+  }
+
+  /// Finished sessions that include [exerciseId], ascending by start time.
+  Future<List<(DateTime, List<WorkoutSet>)>> sessionsForExercise(
+    String exerciseId,
+  ) async {
+    final q = _db.select(_db.workoutSets).join([
+      innerJoin(
+        _db.workouts,
+        _db.workouts.id.equalsExp(_db.workoutSets.workoutId),
+      ),
+    ])
+      ..where(
+        _db.workouts.finishedAt.isNotNull() &
+            _db.workoutSets.exerciseId.equals(exerciseId),
+      )
+      ..orderBy([
+        OrderingTerm.asc(_db.workouts.startedAt),
+        OrderingTerm.asc(_db.workouts.id),
+        OrderingTerm.asc(_db.workoutSets.setIndex),
+      ]);
+    final byWorkout = <int, (DateTime, List<WorkoutSet>)>{};
+    for (final row in await q.get()) {
+      final w = row.readTable(_db.workouts);
+      byWorkout
+          .putIfAbsent(w.id, () => (w.startedAt, <WorkoutSet>[]))
+          .$2
+          .add(row.readTable(_db.workoutSets));
+    }
+    return byWorkout.values.toList();
+  }
+
+  /// Sets completed in [from, to), with their exercises.
+  Future<List<(WorkoutSet, Exercise)>> setsBetween(
+    DateTime from,
+    DateTime to,
+  ) async {
+    final q = _db.select(_db.workoutSets).join([
+      innerJoin(
+        _db.exercises,
+        _db.exercises.id.equalsExp(_db.workoutSets.exerciseId),
+      ),
+    ])
+      ..where(
+        _db.workoutSets.completedAt.isBiggerOrEqualValue(from) &
+            _db.workoutSets.completedAt.isSmallerThanValue(to),
+      )
+      ..orderBy([OrderingTerm.asc(_db.workoutSets.completedAt)]);
+    return [
+      for (final row in await q.get())
+        (row.readTable(_db.workoutSets), row.readTable(_db.exercises)),
+    ];
+  }
+}

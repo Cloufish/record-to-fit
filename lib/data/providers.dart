@@ -6,6 +6,7 @@ import 'db.dart';
 import 'exercise_repo.dart';
 import 'routine_repo.dart';
 import 'settings_repo.dart';
+import 'workout_repo.dart';
 
 /// Must be overridden in `main()` (and in tests).
 final databaseProvider = Provider<AppDatabase>(
@@ -28,4 +29,16 @@ final routineRepoProvider = Provider<RoutineRepo>(
 
 final settingsRepoProvider = Provider<SettingsRepo>(
   (ref) => SettingsRepo(ref.watch(databaseProvider)),
+);
+
+/// Clock used by workout logging; overridden in tests for determinism.
+final workoutClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
+);
+
+final workoutRepoProvider = Provider<WorkoutRepo>(
+  (ref) => WorkoutRepo(
+    ref.watch(databaseProvider),
+    now: ref.watch(workoutClockProvider),
+  ),
 );

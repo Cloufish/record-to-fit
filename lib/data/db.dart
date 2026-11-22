@@ -72,6 +72,8 @@ class Workouts extends Table {
   TextColumn get note => text().nullable()();
 }
 
+@TableIndex(name: 'workout_sets_workout', columns: {#workoutId})
+@TableIndex(name: 'workout_sets_exercise', columns: {#exerciseId})
 class WorkoutSets extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get workoutId =>

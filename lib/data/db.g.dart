@@ -3961,6 +3961,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $MeasurementsTable measurements = $MeasurementsTable(this);
   late final $ProgressPhotosTable progressPhotos = $ProgressPhotosTable(this);
   late final $SettingsTable settings = $SettingsTable(this);
+  late final Index workoutSetsWorkout = Index(
+    'workout_sets_workout',
+    'CREATE INDEX workout_sets_workout ON workout_sets (workout_id)',
+  );
+  late final Index workoutSetsExercise = Index(
+    'workout_sets_exercise',
+    'CREATE INDEX workout_sets_exercise ON workout_sets (exercise_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3975,6 +3983,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     measurements,
     progressPhotos,
     settings,
+    workoutSetsWorkout,
+    workoutSetsExercise,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
