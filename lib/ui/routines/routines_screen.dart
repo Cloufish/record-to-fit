@@ -34,6 +34,7 @@ class RoutinesScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Routines')),
       floatingActionButton: FloatingActionButton(
+        heroTag: null, // both tabs live in the shell's IndexedStack
         tooltip: 'New routine',
         onPressed: () => _create(context, ref),
         child: const Icon(Icons.add),

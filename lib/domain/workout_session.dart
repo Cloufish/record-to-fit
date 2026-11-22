@@ -62,6 +62,9 @@ class WorkoutSessionState {
   /// Number of working sets already done on the current exercise.
   int get currentSetIndex => current?.workingSetsDone ?? 0;
 
+  /// Whether at least one non-warm-up set has been logged.
+  bool get hasWorkingSets => exercises.any((e) => e.workingSetsDone > 0);
+
   WorkoutSessionState copyWith({
     List<SessionExercise>? exercises,
     int? currentOrder,
@@ -249,6 +252,12 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
   Future<void> finish() async {
     final id = state.workoutId;
     if (id == null) return;
+    if (!state.hasWorkingSets) {
+      // An empty or warm-up-only workout does not count as trained and would
+      // only silence reminders; drop it instead of keeping the row.
+      await discard();
+      return;
+    }
     await ref.read(workoutRepoProvider).finish(id);
     requestReminderRebuild(ref);
     state = const WorkoutSessionState();

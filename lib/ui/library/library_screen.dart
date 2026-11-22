@@ -12,6 +12,7 @@ class LibraryScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Library')),
       floatingActionButton: FloatingActionButton(
+        heroTag: null, // both tabs live in the shell's IndexedStack
         tooltip: 'New custom exercise',
         onPressed: () => Navigator.of(context).push(
           MaterialPageRoute<void>(builder: (_) => const CustomExerciseForm()),

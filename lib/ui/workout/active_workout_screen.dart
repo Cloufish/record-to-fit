@@ -57,6 +57,7 @@ class ActiveWorkoutScreen extends ConsumerStatefulWidget {
 class _State extends ConsumerState<ActiveWorkoutScreen> {
   Timer? _ticker;
   bool _busy = false;
+  bool _finishing = false;
 
   @override
   void initState() {
@@ -77,25 +78,70 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
     setState(() => _busy = true);
     try {
       final session = ref.read(workoutSessionProvider.notifier);
-      final rest = await session.completeSet(v, warmup: warmup);
-      final name =
-          ref.read(workoutSessionProvider).current?.exercise.name ?? '';
-      await ref
-          .read(restControllerProvider.notifier)
-          .start(rest, exerciseName: name);
-      await ref.read(workoutServiceProvider).update(name);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Couldn't save the set: $e")),
-        );
+      final Duration rest;
+      try {
+        rest = await session.completeSet(v, warmup: warmup);
+      } catch (e) {
+        _say("Couldn't save the set: $e");
+        return;
+      }
+      // The set is saved; a failing alarm or service must not read as a
+      // failed save (the in-app timer keeps running regardless).
+      try {
+        final name =
+            ref.read(workoutSessionProvider).current?.exercise.name ?? '';
+        await ref
+            .read(restControllerProvider.notifier)
+            .start(rest, exerciseName: name);
+        await ref.read(workoutServiceProvider).update(name);
+      } catch (e) {
+        _say("Rest alarm couldn't be set: $e");
       }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
+  void _say(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _finish() async {
+    if (_finishing) return;
+    setState(() => _finishing = true);
+    try {
+      await _finishWorkout();
+    } finally {
+      if (mounted) setState(() => _finishing = false);
+    }
+  }
+
+  Future<void> _finishWorkout() async {
+    if (!ref.read(workoutSessionProvider).hasWorkingSets) {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Nothing logged — discard this workout?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Keep logging'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Discard'),
+            ),
+          ],
+        ),
+      );
+      if (discard != true || !mounted) return;
+      final id = ref.read(workoutSessionProvider).workoutId;
+      if (id != null) await discardUnfinished(ref, id);
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
     await ref.read(restControllerProvider.notifier).cancel();
     final workoutId = ref.read(workoutSessionProvider).workoutId;
     final plan = ref.read(planRepoProvider);
@@ -214,7 +260,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
         actions: [
           TextButton(
             key: const Key('finish-workout'),
-            onPressed: _finish,
+            onPressed: _finishing ? null : _finish,
             child: const Text('Finish'),
           ),
           PopupMenuButton<_Menu>(
@@ -325,7 +371,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
         if (allDone) ...[
           const SizedBox(height: 24),
           OutlinedButton(
-            onPressed: _finish,
+            onPressed: _finishing ? null : _finish,
             child: const Text('All sets done — finish workout'),
           ),
         ],

@@ -132,4 +132,33 @@ void main() {
     await t.tap(find.byKey(const Key('set-done')), warnIfMissed: false);
     expect(calls, 0);
   });
+
+  testWidgets('decimal comma is read as a decimal point', (t) async {
+    SetValues? got;
+    await t.pumpWidget(wrap(SetEntry(
+      type: SetType.weightReps,
+      initial: const SetValues(weightKg: 80, reps: 8),
+      unit: WeightUnit.kg,
+      onDone: (v, {warmup = false}) => got = v,
+    )));
+    await t.enterText(find.byKey(const Key('weight-field')), '82,5');
+    await t.pump();
+    await t.tap(find.byKey(const Key('set-done')));
+    expect(got!.weightKg, 82.5);
+  });
+
+  testWidgets('malformed weight disables Done', (t) async {
+    SetValues? got;
+    await t.pumpWidget(wrap(SetEntry(
+      type: SetType.weightReps,
+      initial: const SetValues(weightKg: 80, reps: 8),
+      unit: WeightUnit.kg,
+      onDone: (v, {warmup = false}) => got = v,
+    )));
+    await t.enterText(find.byKey(const Key('weight-field')), '8.2.5');
+    await t.pump();
+    expect(find.text('Not a number'), findsOneWidget);
+    await t.tap(find.byKey(const Key('set-done')), warnIfMissed: false);
+    expect(got, isNull);
+  });
 }

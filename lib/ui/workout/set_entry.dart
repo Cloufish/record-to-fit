@@ -48,6 +48,15 @@ class _SetEntryState extends State<SetEntry> {
   late final String _seededWeight;
   bool _warmup = false;
 
+  /// Parses a typed weight, accepting a decimal comma. Null when malformed.
+  static double? _parse(String text) =>
+      double.tryParse(text.trim().replaceAll(',', '.'));
+
+  bool get _weightInvalid {
+    final text = _weight.text.trim();
+    return text.isNotEmpty && _parse(text) == null;
+  }
+
   bool get _hasWeight => widget.type != SetType.timed;
   bool get _hasReps => widget.type != SetType.timed;
 
@@ -56,7 +65,8 @@ class _SetEntryState extends State<SetEntry> {
     super.initState();
     final kg = widget.initial.weightKg;
     _seededWeight = kg == null ? '' : _fmt(toDisplay(kg, widget.unit));
-    _weight = TextEditingController(text: _seededWeight);
+    _weight = TextEditingController(text: _seededWeight)
+      ..addListener(() => setState(() {}));
     _reps = TextEditingController(text: widget.initial.reps?.toString() ?? '');
     _seconds = TextEditingController(
       text: widget.initial.seconds?.toString() ?? '',
@@ -82,7 +92,7 @@ class _SetEntryState extends State<SetEntry> {
 
   void _step(int direction) {
     final step = widget.unit == WeightUnit.kg ? 2.5 : 5.0;
-    final current = double.tryParse(_weight.text.trim()) ?? 0;
+    final current = _parse(_weight.text) ?? 0;
     final next = (current + direction * step).clamp(0, 9999).toDouble();
     setState(() => _weight.text = _fmt(next));
   }
@@ -94,7 +104,7 @@ class _SetEntryState extends State<SetEntry> {
     if (text == _seededWeight && widget.initial.weightKg != null) {
       return widget.initial.weightKg;
     }
-    final v = double.tryParse(text);
+    final v = _parse(text);
     return v == null ? null : toKg(v, widget.unit);
   }
 
@@ -133,9 +143,12 @@ class _SetEntryState extends State<SetEntry> {
                     decimal: true,
                   ),
                   inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                   ],
-                  decoration: InputDecoration(labelText: _weightLabel),
+                  decoration: InputDecoration(
+                    labelText: _weightLabel,
+                    errorText: _weightInvalid ? 'Not a number' : null,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -180,7 +193,7 @@ class _SetEntryState extends State<SetEntry> {
             const Spacer(),
             FilledButton(
               key: const Key('set-done'),
-              onPressed: widget.busy ? null : _done,
+              onPressed: widget.busy || _weightInvalid ? null : _done,
               child: Text(widget.doneLabel),
             ),
           ],

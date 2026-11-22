@@ -143,6 +143,20 @@ void main() {
     expect(port.scheduled.first.at, DateTime(2026, 11, 5, 11));
   });
 
+  test(
+    'a stale finished workout with no sets does not silence reminders',
+    () async {
+      final base = FakePort();
+      await make(base).rebuild();
+      final id = await workouts.start();
+      await workouts.finish(id);
+      final port = FakePort();
+      await make(port).rebuild();
+      expect(port.scheduled.length, base.scheduled.length);
+      expect(port.scheduled.first.at, base.scheduled.first.at);
+    },
+  );
+
   test('disabled reminders cancel and schedule nothing', () async {
     await settings.setReminderSettings(
       const ReminderSettings(enabled: false, minutesOfDay: [660, 900, 1080]),

@@ -92,7 +92,7 @@ class ReminderScheduler {
         days: days,
         settings: settings,
         lastTrainedDate: facts.lastTrainedDate,
-        workoutStartedToday: (await _workouts.workoutsOn(today)).isNotEmpty,
+        workoutStartedToday: await _workoutToday(today),
       );
       exact = await _port.canScheduleExact();
       final factsByDate = <DateTime, ReminderFacts>{};
@@ -113,6 +113,15 @@ class ReminderScheduler {
       await _scheduleOne(id, at, message, exact);
     }
     if (settings.enabled) await _settings.setRecentTemplateIds(recent);
+  }
+
+  /// Whether a workout that should silence today's reminders exists: one in
+  /// progress, or one with at least one working set. A stale finished row
+  /// with nothing logged neither counts as trained nor silences reminders.
+  Future<bool> _workoutToday(DateTime today) async {
+    final todays = await _workouts.workoutsOn(today);
+    if (todays.any((w) => w.finishedAt == null)) return true;
+    return (await _workouts.trainedDayCounts(today, today)).isNotEmpty;
   }
 
   /// Schedules one reminder; if an exact alarm is refused (e.g. permission
