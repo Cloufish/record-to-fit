@@ -93,6 +93,24 @@ class _State extends ConsumerState<WorkoutDetailScreen> {
   }
 
   Future<void> _delete(WorkoutSet s) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete set?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('confirm-delete-set'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
     await ref.read(workoutRepoProvider).deleteSet(s.id);
     await _load();
   }
@@ -103,7 +121,7 @@ class _State extends ConsumerState<WorkoutDetailScreen> {
       context: context,
       initialDate: w.startedAt,
       firstDate: DateTime(2000),
-      lastDate: DateTime.now().add(const Duration(days: 1)),
+      lastDate: DateTime.now(),
     );
     if (picked == null) return;
     await ref.read(workoutRepoProvider).moveWorkout(w.id, picked);

@@ -38,32 +38,42 @@ class _CustomExerciseFormState extends ConsumerState<CustomExerciseForm> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
-    await ref.read(exerciseRepoProvider).createCustom(
-          name: _name.text.trim(),
-          primary: _primary.toList(),
-          secondary: _secondary.toList(),
-          equipment: _equipment,
-          setType: _setType,
-          photoPath: _photoPath,
-        );
+    try {
+      await ref
+          .read(exerciseRepoProvider)
+          .createCustom(
+            name: _name.text.trim(),
+            primary: _primary.toList(),
+            secondary: _secondary.toList(),
+            equipment: _equipment,
+            setType: _setType,
+            photoPath: _photoPath,
+          );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Couldn't save the exercise: $e")));
+      return;
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
   Widget _muscleChips(Set<Muscle> selected, Set<Muscle> exclude) => Wrap(
-        spacing: 8,
-        children: [
-          for (final m in Muscle.values)
-            FilterChip(
-              label: Text(muscleLabel(m)),
-              selected: selected.contains(m),
-              onSelected: exclude.contains(m)
-                  ? null
-                  : (on) => setState(
-                        () => on ? selected.add(m) : selected.remove(m),
-                      ),
-            ),
-        ],
-      );
+    spacing: 8,
+    children: [
+      for (final m in Muscle.values)
+        FilterChip(
+          label: Text(muscleLabel(m)),
+          selected: selected.contains(m),
+          onSelected: exclude.contains(m)
+              ? null
+              : (on) =>
+                    setState(() => on ? selected.add(m) : selected.remove(m)),
+        ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {

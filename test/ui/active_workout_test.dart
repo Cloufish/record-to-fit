@@ -263,6 +263,13 @@ void main() {
     await settle(t);
     await t.tap(find.byTooltip('Delete set').first);
     await settle(t);
+    await t.tap(find.text('Cancel'));
+    await settle(t);
+    expect(find.byTooltip('Delete set'), findsNWidgets(2));
+    await t.tap(find.byTooltip('Delete set').first);
+    await settle(t);
+    await t.tap(find.byKey(const Key('confirm-delete-set')));
+    await settle(t);
     await t.pageBack();
     await settle(t);
     expect(find.textContaining('1 set'), findsOneWidget);

@@ -10,6 +10,7 @@ import '../../app_restart.dart';
 import '../../data/backup.dart';
 import '../../data/providers.dart';
 import '../../data/seed.dart';
+import '../../domain/workout_session.dart';
 
 /// Builds a backup zip in the cache dir and opens the share sheet
 /// ("Save to Files" / Drive / etc. from there).
@@ -29,8 +30,18 @@ Future<void> exportBackupFlow(BuildContext context, WidgetRef ref) async {
   }
 }
 
+/// Restoring replaces the database under a running workout, so it is refused.
+const importBlockedByWorkoutMessage =
+    'Finish or discard your workout before restoring a backup';
+
 Future<void> importBackupFlow(BuildContext context, WidgetRef ref) async {
   final messenger = ScaffoldMessenger.of(context);
+  if (ref.read(workoutSessionProvider).workoutId != null) {
+    messenger.showSnackBar(
+      const SnackBar(content: Text(importBlockedByWorkoutMessage)),
+    );
+    return;
+  }
   final db = ref.read(databaseProvider);
   final docs = ref.read(appDocsDirProvider);
   final afterImport = ref.read(afterImportProvider);
