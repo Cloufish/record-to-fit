@@ -62,3 +62,10 @@ final photoRepoProvider = Provider<PhotoRepo>(
     cacheDir: ref.watch(photoCacheDirProvider),
   ),
 );
+
+/// Runs after a successful backup import (the library has been re-seeded and
+/// the DB replaced). Later features (e.g. the reminders scheduler) override
+/// this to rebuild their state.
+final afterImportProvider = Provider<Future<void> Function()>(
+  (ref) => () async {},
+);

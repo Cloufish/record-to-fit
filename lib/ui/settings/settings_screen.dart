@@ -6,6 +6,7 @@ import '../../data/settings_repo.dart';
 import '../../domain/muscles.dart';
 import '../../domain/units.dart';
 import '../workout/permission_checklist_screen.dart';
+import 'backup_actions.dart';
 
 final _unitProvider = StreamProvider<WeightUnit>(
   (ref) => ref.watch(settingsRepoProvider).watchWeightUnit(),
@@ -67,17 +68,17 @@ class SettingsScreen extends ConsumerWidget {
           ),
           // Reminders section goes here (Task 18).
           const _Header('Backup'),
-          const ListTile(
-            enabled: false,
-            leading: Icon(Icons.upload_file),
-            title: Text('Export backup'),
-            subtitle: Text('Coming soon'),
+          ListTile(
+            leading: const Icon(Icons.upload_file),
+            title: const Text('Export backup'),
+            subtitle: const Text('Share a zip of all data and photos'),
+            onTap: () => exportBackupFlow(context, ref),
           ),
-          const ListTile(
-            enabled: false,
-            leading: Icon(Icons.download),
-            title: Text('Import backup'),
-            subtitle: Text('Coming soon'),
+          ListTile(
+            leading: const Icon(Icons.download),
+            title: const Text('Import backup'),
+            subtitle: const Text('Replaces all current data'),
+            onTap: () => importBackupFlow(context, ref),
           ),
         ],
       ),

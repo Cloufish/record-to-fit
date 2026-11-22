@@ -1,0 +1,296 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:archive/archive.dart';
+import 'package:drift/drift.dart';
+
+import 'db.dart';
+
+const backupFormatVersion = 1;
+const _formatName = 'record-to-fit';
+const _fileDirs = ['photos', 'custom_exercises'];
+
+class BackupException implements Exception {
+  BackupException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'BackupException: $message';
+}
+
+class BackupInfo {
+  const BackupInfo({
+    required this.workouts,
+    required this.sets,
+    required this.photos,
+    required this.measurements,
+    required this.exportedAt,
+  });
+
+  final int workouts;
+  final int sets;
+  final int photos;
+  final int measurements;
+  final DateTime? exportedAt;
+}
+
+String _norm(String p) => p.replaceAll(r'\', '/');
+
+bool _isAbsolute(String p) =>
+    p.startsWith('/') || RegExp(r'^[A-Za-z]:/').hasMatch(p);
+
+/// Rewrites `file:` image refs inside an Exercises.images JSON string.
+String _mapImages(String json, String Function(String path) f) {
+  final list = (jsonDecode(json) as List).cast<String>();
+  return jsonEncode([
+    for (final s in list)
+      s.startsWith('file:') ? 'file:${f(s.substring(5))}' : s,
+  ]);
+}
+
+/// Path as stored in a backup: relative to appDocs (`custom_exercises/x.jpg`).
+/// An absolute path outside [appDocs] is reduced to its file name.
+String _toRelative(String path, Directory appDocs) {
+  final root = _norm(appDocs.path);
+  final p = _norm(path);
+  if (p.startsWith('$root/')) return p.substring(root.length + 1);
+  if (_isAbsolute(p)) {
+    return 'custom_exercises/${p.substring(p.lastIndexOf('/') + 1)}';
+  }
+  return p;
+}
+
+String _toAbsolute(String path, Directory appDocs) =>
+    '${_norm(appDocs.path)}/${_toRelative(path, appDocs)}';
+
+Future<File> exportBackup(
+  AppDatabase db,
+  Directory appDocs,
+  Directory outDir, {
+  DateTime? now,
+}) async {
+  final stamp = now ?? DateTime.now();
+  final tables = <String, Object>{};
+  for (final t in db.allTables) {
+    final name = t.actualTableName;
+    final rows = await db.customSelect('SELECT * FROM "$name"').get();
+    tables[name] = [
+      for (final r in rows)
+        {
+          ...r.data,
+          if (name == 'exercises')
+            'images': _mapImages(
+              r.data['images'] as String,
+              (p) => _toRelative(p, appDocs),
+            ),
+        },
+    ];
+  }
+  final archive = Archive();
+  final jsonBytes = utf8.encode(
+    jsonEncode({
+      'format': _formatName,
+      'version': backupFormatVersion,
+      'schemaVersion': db.schemaVersion,
+      'exportedAt': stamp.toUtc().toIso8601String(),
+      'tables': tables,
+    }),
+  );
+  archive.add(ArchiveFile('backup.json', jsonBytes.length, jsonBytes));
+  for (final dirName in _fileDirs) {
+    final dir = Directory('${appDocs.path}/$dirName');
+    if (!dir.existsSync()) continue;
+    for (final f in dir.listSync(recursive: true).whereType<File>()) {
+      final rel = _toRelative(f.path, appDocs);
+      final bytes = await f.readAsBytes();
+      archive.add(ArchiveFile(rel, bytes.length, bytes));
+    }
+  }
+  final zip = ZipEncoder().encodeBytes(archive);
+  outDir.createSync(recursive: true);
+  String two(int n) => n.toString().padLeft(2, '0');
+  final file = File(
+    '${outDir.path}/record-to-fit-backup-'
+    '${stamp.year}-${two(stamp.month)}-${two(stamp.day)}.zip',
+  );
+  await file.writeAsBytes(zip, flush: true);
+  return file;
+}
+
+class _Opened {
+  _Opened(this.archive, this.tables, this.info);
+
+  final Archive archive;
+  final Map<String, List<Map<String, Object?>>> tables;
+  final BackupInfo info;
+}
+
+Future<_Opened> _open(File zip) async {
+  final Archive archive;
+  try {
+    archive = ZipDecoder().decodeBytes(await zip.readAsBytes());
+  } catch (_) {
+    throw BackupException('This file is not a valid backup (not a zip).');
+  }
+  final entry = archive.findFile('backup.json');
+  if (entry == null) {
+    throw BackupException('This zip is not a backup (backup.json missing).');
+  }
+  final Map<String, dynamic> root;
+  final Map<String, List<Map<String, Object?>>> tables;
+  try {
+    root = jsonDecode(utf8.decode(entry.readBytes()!)) as Map<String, dynamic>;
+    if (root['format'] != _formatName) {
+      throw BackupException('This is not a record-to-fit backup.');
+    }
+    final version = root['version'];
+    if (version is! int) throw const FormatException('version');
+    if (version > backupFormatVersion) {
+      throw BackupException(
+        'This backup was made by a newer app version ($version). '
+        'Update the app first.',
+      );
+    }
+    tables = {
+      for (final e in (root['tables'] as Map<String, dynamic>).entries)
+        e.key: [
+          for (final r in e.value as List) Map<String, Object?>.from(r as Map),
+        ],
+    };
+  } on BackupException {
+    rethrow;
+  } catch (_) {
+    throw BackupException('The backup data is damaged.');
+  }
+
+  final present = {
+    for (final f in archive.files)
+      if (f.isFile) _norm(f.name),
+  };
+  void need(String rel) {
+    if (!present.contains(rel)) {
+      throw BackupException('The backup is missing a file: $rel');
+    }
+  }
+
+  try {
+    for (final r in tables['progress_photos'] ?? const []) {
+      need(_norm(r['relative_path'] as String));
+    }
+    for (final r in tables['exercises'] ?? const []) {
+      for (final s in (jsonDecode(r['images'] as String) as List)) {
+        if ((s as String).startsWith('file:')) {
+          need(_toRelative(s.substring(5), Directory('/none')));
+        }
+      }
+    }
+  } on BackupException {
+    rethrow;
+  } catch (_) {
+    throw BackupException('The backup data is damaged.');
+  }
+
+  final exportedAt = DateTime.tryParse('${root['exportedAt']}');
+  return _Opened(
+    archive,
+    tables,
+    BackupInfo(
+      workouts: tables['workouts']?.length ?? 0,
+      sets: tables['workout_sets']?.length ?? 0,
+      photos: tables['progress_photos']?.length ?? 0,
+      measurements: tables['measurements']?.length ?? 0,
+      exportedAt: exportedAt?.toLocal(),
+    ),
+  );
+}
+
+Future<BackupInfo> inspectBackup(File zip) async => (await _open(zip)).info;
+
+/// Parents before children, from the live schema's foreign keys.
+Future<List<String>> _insertOrder(AppDatabase db) async {
+  final names = [for (final t in db.allTables) t.actualTableName];
+  final deps = <String, Set<String>>{};
+  for (final n in names) {
+    final fks = await db.customSelect('PRAGMA foreign_key_list("$n")').get();
+    deps[n] = {
+      for (final r in fks)
+        if (r.data['table'] != n) r.data['table'] as String,
+    };
+  }
+  final order = <String>[];
+  final done = <String>{};
+  while (order.length < names.length) {
+    final next = names
+        .where((n) => !done.contains(n) && deps[n]!.every(done.contains))
+        .toList();
+    if (next.isEmpty) throw StateError('Foreign key cycle');
+    order.addAll(next);
+    done.addAll(next);
+  }
+  return order;
+}
+
+/// Replaces all data and files with the backup's. On any failure the DB
+/// transaction rolls back and existing files are untouched. [onImported] runs
+/// after a successful import (hook for e.g. re-seeding or rescheduling).
+Future<void> importBackup(
+  AppDatabase db,
+  Directory appDocs,
+  File zip, {
+  Future<void> Function()? onImported,
+}) async {
+  final opened = await _open(zip);
+  final stamp = DateTime.now().microsecondsSinceEpoch;
+  final staging = Directory('${appDocs.path}/.backup_staging_$stamp')
+    ..createSync(recursive: true);
+  try {
+    final root = _norm(staging.absolute.path);
+    for (final f in opened.archive.files) {
+      if (!f.isFile || f.name == 'backup.json') continue;
+      final name = _norm(f.name);
+      final parts = name.split('/');
+      if (!_fileDirs.contains(parts.first) || parts.contains('..')) continue;
+      final out = File('$root/$name')..parent.createSync(recursive: true);
+      await out.writeAsBytes(f.readBytes() ?? Uint8List(0));
+    }
+    for (final d in _fileDirs) {
+      Directory('$root/$d').createSync(recursive: true);
+    }
+
+    final order = await _insertOrder(db);
+    await db.transaction(() async {
+      for (final n in order.reversed) {
+        await db.customStatement('DELETE FROM "$n"');
+      }
+      for (final n in order) {
+        for (final row in opened.tables[n] ?? const []) {
+          final data = Map<String, Object?>.from(row);
+          if (n == 'exercises') {
+            data['images'] = _mapImages(
+              data['images'] as String,
+              (p) => _toAbsolute(p, appDocs),
+            );
+          }
+          final cols = data.keys.toList();
+          await db.customInsert(
+            'INSERT INTO "$n" (${cols.map((c) => '"$c"').join(',')}) '
+            'VALUES (${List.filled(cols.length, '?').join(',')})',
+            variables: [for (final c in cols) Variable<Object>(data[c])],
+          );
+        }
+      }
+    });
+
+    for (final d in _fileDirs) {
+      final live = Directory('${appDocs.path}/$d');
+      final old = Directory('${appDocs.path}/.backup_old_${stamp}_$d');
+      if (live.existsSync()) live.renameSync(old.path);
+      Directory('$root/$d').renameSync(live.path);
+      if (old.existsSync()) old.deleteSync(recursive: true);
+    }
+  } finally {
+    if (staging.existsSync()) staging.deleteSync(recursive: true);
+  }
+  await onImported?.call();
+}

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'app_restart.dart';
 import 'app_shell.dart';
 import 'data/db.dart';
 import 'data/providers.dart';
@@ -23,14 +24,14 @@ Future<void> main() async {
     await rootBundle.loadString('assets/exercises/exercises.json'),
   );
   runApp(
-    ProviderScope(
+    AppRestart(child: ProviderScope(
       overrides: [
         databaseProvider.overrideWithValue(db),
         appDocsDirProvider.overrideWithValue(docs),
         photoCacheDirProvider.overrideWithValue(cache),
       ],
       child: const MyApp(),
-    ),
+    )),
   );
 }
 
