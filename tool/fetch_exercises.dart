@@ -118,5 +118,9 @@ Future<void> main() async {
     'failed: $failed, files: $files, '
     'size: ${(bytes / 1048576).toStringAsFixed(1)} MB',
   );
+  stdout.writeln(
+    'REMINDER: every directory under $_outDir/img must be listed under '
+    'flutter: assets: in pubspec.yaml (test/assets_manifest_test.dart checks this).',
+  );
   client.close();
 }

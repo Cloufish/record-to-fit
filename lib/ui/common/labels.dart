@@ -1,0 +1,30 @@
+import '../../domain/muscles.dart';
+import '../../domain/set_type.dart';
+
+String setTypeLabel(SetType t) => switch (t) {
+      SetType.weightReps => 'Weight x reps',
+      SetType.bodyweightReps => 'Bodyweight reps',
+      SetType.assisted => 'Assisted (weight x reps)',
+      SetType.timed => 'Timed',
+    };
+
+String capitalize(String s) =>
+    s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+String muscleLabel(Muscle m) => capitalize(m.dbName);
+
+/// Equipment values used by free-exercise-db, plus `other` for missing.
+const equipmentOptions = [
+  'barbell',
+  'dumbbell',
+  'body only',
+  'machine',
+  'cable',
+  'kettlebells',
+  'bands',
+  'e-z curl bar',
+  'exercise ball',
+  'medicine ball',
+  'foam roll',
+  'other',
+];

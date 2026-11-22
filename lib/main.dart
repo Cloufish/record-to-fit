@@ -1,6 +1,36 @@
-import 'package:flutter/material.dart';
+import 'dart:io';
 
-void main() => runApp(const MyApp());
+import 'package:drift/native.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'app_shell.dart';
+import 'data/db.dart';
+import 'data/providers.dart';
+import 'data/seed.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final docs = await getApplicationDocumentsDirectory();
+  final db = AppDatabase(
+    NativeDatabase.createInBackground(File('${docs.path}/record_to_fit.db')),
+  );
+  await seedLibrary(
+    db,
+    await rootBundle.loadString('assets/exercises/exercises.json'),
+  );
+  runApp(
+    ProviderScope(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        appDocsDirProvider.overrideWithValue(docs),
+      ],
+      child: const MyApp(),
+    ),
+  );
+}
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -12,7 +42,7 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(colorSchemeSeed: Colors.teal, brightness: Brightness.light),
       darkTheme: ThemeData(colorSchemeSeed: Colors.teal, brightness: Brightness.dark),
       themeMode: ThemeMode.system,
-      home: const Scaffold(body: Center(child: Text('record-to-fit'))),
+      home: const AppShell(),
     );
   }
 }
