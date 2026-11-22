@@ -1,0 +1,42 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:record_to_fit/data/db.dart';
+import 'package:record_to_fit/data/settings_repo.dart';
+import 'package:record_to_fit/domain/muscles.dart';
+import 'package:record_to_fit/domain/units.dart';
+
+void main() {
+  late AppDatabase db;
+  late SettingsRepo repo;
+  setUp(() {
+    db = AppDatabase.forTesting();
+    repo = SettingsRepo(db);
+  });
+  tearDown(() => db.close());
+
+  test('settings fall back to defaults then persist', () async {
+    expect(await repo.weightUnit(), WeightUnit.kg);
+    expect((await repo.thresholds())[MuscleGroup.back], 10);
+    await repo.setWeightUnit(WeightUnit.lb);
+    await repo.setThreshold(MuscleGroup.neck, 4);
+    expect(await repo.weightUnit(), WeightUnit.lb);
+    expect((await repo.thresholds())[MuscleGroup.neck], 4);
+  });
+
+  test('a group with a default can be turned off and stays off', () async {
+    await repo.setThreshold(MuscleGroup.back, null);
+    final t = await repo.thresholds();
+    expect(t[MuscleGroup.back], isNull);
+    expect(t[MuscleGroup.chest], 10);
+  });
+
+  test('watchers emit updates', () async {
+    final units = repo.watchWeightUnit();
+    final expectation = expectLater(
+        units, emitsInOrder([WeightUnit.kg, WeightUnit.lb]));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await repo.setWeightUnit(WeightUnit.lb);
+    await expectation;
+    final th = await repo.watchThresholds().first;
+    expect(th[MuscleGroup.neck], isNull);
+  });
+}

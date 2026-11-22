@@ -1,0 +1,173 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+
+import '../domain/set_type.dart';
+
+part 'db.g.dart';
+
+/// Stores a `List<String>` as JSON text.
+class StringListConverter extends TypeConverter<List<String>, String> {
+  const StringListConverter();
+
+  @override
+  List<String> fromSql(String fromDb) =>
+      (jsonDecode(fromDb) as List).cast<String>();
+
+  @override
+  String toSql(List<String> value) => jsonEncode(value);
+}
+
+class Exercises extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get category => text()();
+  TextColumn get equipment => text().nullable()();
+  TextColumn get level => text().nullable()();
+  TextColumn get primaryMuscles => text().map(const StringListConverter())();
+  TextColumn get secondaryMuscles => text().map(const StringListConverter())();
+  TextColumn get instructions => text().map(const StringListConverter())();
+
+  /// Each entry is prefixed with `asset:` or `file:`.
+  TextColumn get images => text().map(const StringListConverter())();
+  TextColumn get setType => textEnum<SetType>()();
+  BoolColumn get isCustom => boolean()();
+  BoolColumn get archived => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+class Routines extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  IntColumn get timesPerWeek => integer().withDefault(const Constant(1))();
+  IntColumn get sortOrder => integer()();
+}
+
+class RoutineExercises extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get routineId =>
+      integer().references(Routines, #id, onDelete: KeyAction.cascade)();
+  TextColumn get exerciseId => text().references(Exercises, #id)();
+  IntColumn get position => integer()();
+  IntColumn get targetSets => integer()();
+  IntColumn get targetReps => integer().nullable()();
+  RealColumn get targetWeightKg => real().nullable()();
+  IntColumn get targetSeconds => integer().nullable()();
+  IntColumn get restSeconds => integer()();
+}
+
+class Workouts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get routineId => integer()
+      .nullable()
+      .references(Routines, #id, onDelete: KeyAction.setNull)();
+
+  /// Snapshot of the routine name at the time of the workout.
+  TextColumn get routineName => text().nullable()();
+  DateTimeColumn get startedAt => dateTime()();
+  DateTimeColumn get finishedAt => dateTime().nullable()();
+  TextColumn get note => text().nullable()();
+}
+
+class WorkoutSets extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get workoutId =>
+      integer().references(Workouts, #id, onDelete: KeyAction.cascade)();
+  TextColumn get exerciseId => text().references(Exercises, #id)();
+  IntColumn get exerciseOrder => integer()();
+  IntColumn get setIndex => integer()();
+  TextColumn get setType => textEnum<SetType>()();
+  RealColumn get weightKg => real().nullable()();
+  IntColumn get reps => integer().nullable()();
+  IntColumn get seconds => integer().nullable()();
+  BoolColumn get isWarmup => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get completedAt => dateTime()();
+}
+
+class MeasurementTypes extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+
+  /// 'kg' or 'cm'.
+  TextColumn get unit => text()();
+  BoolColumn get isBodyWeight =>
+      boolean().withDefault(const Constant(false))();
+  IntColumn get sortOrder => integer()();
+  BoolColumn get active => boolean().withDefault(const Constant(true))();
+}
+
+class Measurements extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get typeId =>
+      integer().references(MeasurementTypes, #id, onDelete: KeyAction.cascade)();
+  RealColumn get value => real()();
+  DateTimeColumn get takenAt => dateTime()();
+}
+
+class ProgressPhotos extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  DateTimeColumn get takenAt => dateTime()();
+
+  /// 'front', 'side' or 'back'.
+  TextColumn get pose => text()();
+  TextColumn get relativePath => text()();
+  TextColumn get note => text().nullable()();
+}
+
+class Settings extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
+@DriftDatabase(tables: [
+  Exercises,
+  Routines,
+  RoutineExercises,
+  Workouts,
+  WorkoutSets,
+  MeasurementTypes,
+  Measurements,
+  ProgressPhotos,
+  Settings,
+])
+class AppDatabase extends _$AppDatabase {
+  AppDatabase(super.e);
+
+  AppDatabase.forTesting() : super(NativeDatabase.memory());
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async {
+          await m.createAll();
+          const defaults = [
+            ('Body weight', 'kg', true),
+            ('Waist', 'cm', false),
+            ('Chest', 'cm', false),
+            ('Hips', 'cm', false),
+            ('Arms', 'cm', false),
+            ('Thighs', 'cm', false),
+          ];
+          for (var i = 0; i < defaults.length; i++) {
+            final (name, unit, isBodyWeight) = defaults[i];
+            await into(measurementTypes).insert(MeasurementTypesCompanion.insert(
+              name: name,
+              unit: unit,
+              isBodyWeight: Value(isBodyWeight),
+              sortOrder: i,
+            ));
+          }
+        },
+        beforeOpen: (details) async {
+          await customStatement('PRAGMA foreign_keys = ON');
+        },
+      );
+}
