@@ -8,6 +8,7 @@ import '../common/exercise_image.dart';
 import '../common/labels.dart';
 import 'add_to_routine_sheet.dart';
 import 'exercise_progress_chart.dart';
+import 'youtube_link.dart';
 
 final exerciseProvider = FutureProvider.autoDispose.family<Exercise, String>(
   (ref, id) => ref.watch(exerciseRepoProvider).get(id),
@@ -114,6 +115,15 @@ class _Body extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
         ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.smart_display_outlined),
+            label: const Text('Search on YouTube'),
+            onPressed: () => _searchYoutube(context, ref),
+          ),
+        ),
+        const SizedBox(height: 8),
         _kv(theme, 'Primary', exercise.primaryMuscles.map(capitalize).join(', ')),
         if (exercise.secondaryMuscles.isNotEmpty)
           _kv(theme, 'Secondary',
@@ -154,6 +164,18 @@ class _Body extends ConsumerWidget {
         ],
       ],
     );
+  }
+
+  Future<void> _searchYoutube(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await ref
+        .read(linkOpenerProvider)
+        .open(youtubeSearchUri(exercise.name));
+    if (!ok) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text("Couldn't open YouTube")),
+      );
+    }
   }
 
   Widget _kv(ThemeData theme, String k, String v) => Padding(

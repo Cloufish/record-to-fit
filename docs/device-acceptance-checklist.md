@@ -46,5 +46,8 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 - [ ] Switch the controller to keyboard mode; in Settings > Controller buttons re-learn Complete set by tapping it and pressing the button; it works on the workout screen.
 - [ ] Map Undo last set; one press only prompts, a second press within 3 s removes the last set and resets the rest timer.
 
+## Exercise library
+- [ ] On an exercise detail screen tap Search on YouTube; the YouTube app opens with results for that exercise name.
+
 ## Finish
 - [ ] Everything above passes; tag the release `v1.0.0`.
