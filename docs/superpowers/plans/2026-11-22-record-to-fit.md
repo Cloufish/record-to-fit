@@ -935,3 +935,19 @@ test('needs respected and recent ids avoided', () {
   - settings widget `learn a button`: tap "Complete set" → press `keyX` → mapping shows keyX for Complete set.
 - [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS; full suite; `flutter build apk --debug`.
 - [ ] **Step 5:** Add to `docs/device-acceptance-checklist.md`: pair 8BitDo Micro (Android/D-input mode), press A on the workout screen → set logged + rest starts; screen stays on during the workout; try keyboard mode and re-learn the button. Commit `feat: controller buttons and keep-awake during workouts`.
+
+---
+
+# Addendum 4 — "Search on YouTube" (owner request, small; no separate spec)
+
+**Intent:** from an exercise's detail screen, jump to YouTube search results for that exercise to watch technique videos. Only user-initiated network use in the app (opens an external app/browser; the app itself still makes no network calls).
+
+### Task 21: "Search on YouTube" button on exercise detail
+
+**Files:** Modify `lib/ui/library/exercise_detail_screen.dart`, `pubspec.yaml` (`url_launcher`), `android/app/src/main/AndroidManifest.xml` (`<queries>` for `https` VIEW intents, required on Android 11+); Create `lib/ui/library/youtube_link.dart`; Test `test/ui/youtube_link_test.dart`.
+
+**Interfaces:** `Uri youtubeSearchUri(String exerciseName)` → `https://www.youtube.com/results?search_query=<urlencoded name>`; button label exactly **"Search on YouTube"** (with a play/video icon) below the images/instructions, shown for all exercises incl. custom; opens with `launchUrl(uri, mode: LaunchMode.externalApplication)` behind a small `LinkOpener` interface + provider (fake in tests); if it can't open, snackbar "Couldn't open YouTube".
+
+- [ ] **Step 1: Failing tests:** `youtubeSearchUri('Barbell Bench Press')` == `https://www.youtube.com/results?search_query=Barbell+Bench+Press` (or `%20`-encoded — assert via `Uri.queryParameters['search_query'] == 'Barbell Bench Press'` and host `www.youtube.com`, path `/results`); names with `&`/`/` encoded safely; widget: detail screen shows "Search on YouTube", tapping calls the fake opener with that URI; failure → snackbar.
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS; full suite; `flutter build apk --debug`.
+- [ ] **Step 5:** Add a checklist line in `docs/device-acceptance-checklist.md` (tap Search on YouTube → YouTube app opens with results). Commit `feat: search exercise on YouTube`.
