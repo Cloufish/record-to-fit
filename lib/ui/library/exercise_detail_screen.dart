@@ -6,6 +6,7 @@ import '../../data/providers.dart';
 import '../../domain/set_type.dart';
 import '../common/exercise_image.dart';
 import '../common/labels.dart';
+import 'exercise_progress_chart.dart';
 
 final exerciseProvider = FutureProvider.autoDispose.family<Exercise, String>(
   (ref, id) => ref.watch(exerciseRepoProvider).get(id),
@@ -119,17 +120,9 @@ class _Body extends ConsumerWidget {
           },
         ),
         const SizedBox(height: 16),
-        // TODO(Task 11): replace this placeholder with the progress chart.
-        Card(
-          child: SizedBox(
-            height: 120,
-            child: Center(
-              child: Text(
-                'Progress chart (coming in a later update)',
-                style: theme.textTheme.bodyMedium,
-              ),
-            ),
-          ),
+        ExerciseProgressChart(
+          exerciseId: exercise.id,
+          setType: exercise.setType,
         ),
         if (exercise.instructions.isNotEmpty) ...[
           const SizedBox(height: 16),
