@@ -52,9 +52,12 @@ allow background activity / auto-launch, otherwise reminders may not arrive.
 dart run tool/fetch_exercises.dart
 ```
 
-This re-downloads the exercise data and images into the assets folder. If the
-output adds new asset folders, make sure they are listed under `flutter: assets:`
-in `pubspec.yaml`, then rebuild the APK.
+This re-downloads the exercise data and rewrites `exercises.json`. Images that
+are already in `assets/exercises/img` are kept, not re-downloaded; delete
+`assets/exercises/img` first if you want fresh images. Check the printed
+`failed:` count at the end: anything above 0 means some images did not download
+and you should re-run. If the output adds new asset folders, make sure they are
+listed under `flutter: assets:` in `pubspec.yaml`, then rebuild the APK.
 
 ## Acceptance testing
 

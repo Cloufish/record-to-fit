@@ -30,7 +30,8 @@ DateTime _at(DateTime day, int minutes) =>
 
 /// Reminders after [now], sorted by time. [days] covers today onwards;
 /// planned days get three slots, other days may get a gap nudge at the first
-/// slot time when [lastTrainedDate] is 4, 7, 14, 21 or 28 days back. Nothing
+/// slot time when [lastTrainedDate] is 4 days back, 7 days back, or a
+/// further multiple of 7 (see [isGapNudgeDay]). Nothing
 /// is scheduled for today once [workoutStartedToday].
 List<PlannedReminder> buildSchedule({
   required DateTime now,
