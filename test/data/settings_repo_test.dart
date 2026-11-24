@@ -115,4 +115,37 @@ void main() {
     expect(back.actionFor(x), ControllerAction.skipRest);
     expect(await repo.watchControllerMapping().first, m);
   });
+
+  test(
+    'progression defaults to on with 2.5 kg, or 5 lb for lb users',
+    () async {
+      expect(await repo.progressionSettings(), ProgressionSettings.defaults);
+      await repo.setWeightUnit(WeightUnit.lb);
+      final s = await repo.progressionSettings();
+      expect(s.enabled, isTrue);
+      expect(s.weightStepKg, closeTo(2.26796, 1e-5));
+    },
+  );
+
+  test('progression persists and validates the step', () async {
+    await repo.setProgressionSettings(
+      const ProgressionSettings(enabled: false, weightStepKg: 5),
+    );
+    final s = await repo.progressionSettings();
+    expect(s.enabled, isFalse);
+    expect(s.weightStepKg, 5);
+    expect(await repo.watchProgressionSettings().first, s);
+    for (final bad in [0.0, -1.0, 20.5]) {
+      expect(
+        () => repo.setProgressionSettings(
+          ProgressionSettings(enabled: true, weightStepKg: bad),
+        ),
+        throwsArgumentError,
+      );
+    }
+    await repo.setProgressionSettings(
+      const ProgressionSettings(enabled: true, weightStepKg: 20),
+    );
+    expect((await repo.progressionSettings()).weightStepKg, 20);
+  });
 }

@@ -4,8 +4,11 @@ import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import '../domain/controller_actions.dart';
 import '../domain/muscles.dart';
 import '../domain/popularity.dart';
+import '../domain/prefill.dart' show ProgressionSettings;
 import '../domain/units.dart';
 import 'db.dart';
+
+export '../domain/prefill.dart' show ProgressionSettings;
 
 /// Workout reminder preferences: master switch plus the morning, afternoon and
 /// evening times as minutes after local midnight.
@@ -269,6 +272,43 @@ class SettingsRepo {
 
   Future<void> recordAutoBackupError(String message) =>
       _put(_abLastErrorKey, message);
+
+  static const _progEnabledKey = 'progression.enabled';
+  static const _progStepKey = 'progression.stepKg';
+
+  static ProgressionSettings _progressionFrom(Map<String, String> m) {
+    final step = double.tryParse(m[_progStepKey] ?? '');
+    final valid =
+        step != null && ProgressionSettings.validateStepKg(step) == null;
+    return ProgressionSettings(
+      enabled: m[_progEnabledKey] != 'false',
+      weightStepKg: valid
+          ? step
+          : _unitFrom(m) == WeightUnit.lb
+          ? ProgressionSettings.defaultLbStepKg
+          : ProgressionSettings.defaults.weightStepKg,
+    );
+  }
+
+  /// Until a step is chosen, lb users get 5 lb and kg users 2.5 kg.
+  Future<ProgressionSettings> progressionSettings() async =>
+      _progressionFrom(await _all());
+
+  /// Throws [ArgumentError] unless the step is above 0 and at most 20 kg.
+  Future<void> setProgressionSettings(ProgressionSettings s) {
+    final problem = ProgressionSettings.validateStepKg(s.weightStepKg);
+    if (problem != null) throw ArgumentError(problem);
+    return _putAll({
+      _progEnabledKey: '${s.enabled}',
+      _progStepKey: '${s.weightStepKg}',
+    });
+  }
+
+  Stream<ProgressionSettings> watchProgressionSettings() => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => _progressionFrom(_toMap(rows)))
+      .distinct();
 
   static const _librarySortKey = 'library.sort';
 

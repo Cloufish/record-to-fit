@@ -111,4 +111,37 @@ void main() {
     expect(await t.runAsync(repo.thresholds), defaultThresholds);
     await tearDownScreen(t);
   });
+
+  testWidgets('progression: switch persists and the step is edited in the '
+      'chosen unit', (t) async {
+    await pumpScreen(t);
+    final repo = ProviderScope.containerOf(
+      t.element(find.byType(SettingsScreen)),
+    ).read(settingsRepoProvider);
+    await t.scrollUntilVisible(
+      find.byKey(const Key('progression-enabled')),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.tap(find.byKey(const Key('progression-enabled')));
+    await settle(t);
+    expect((await t.runAsync(repo.progressionSettings))!.enabled, isFalse);
+
+    await t.tap(find.byKey(const Key('progression-step')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('progression-step-field')), '0');
+    await t.tap(find.text('Save'));
+    await t.pump();
+    expect(find.text('The step must be above 0'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('progression-step-field')), '25');
+    await t.tap(find.text('Save'));
+    await t.pump();
+    expect(find.text('The step can be at most 20 kg'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('progression-step-field')), '1,25');
+    await t.tap(find.text('Save'));
+    await settle(t);
+    expect((await t.runAsync(repo.progressionSettings))!.weightStepKg, 1.25);
+    expect(find.text('1.3 kg'), findsOneWidget);
+    await tearDownScreen(t);
+  });
 }

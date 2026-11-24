@@ -357,6 +357,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
   ) {
     final theme = Theme.of(context);
     final last = ref.watch(lastSessionProvider((cur.exercise.id, workoutId)));
+    final progression = ref.watch(progressionSettingsProvider).value;
     final setIndex = session.currentSetIndex;
     final allDone = session.exercises.every((e) => e.isFinished);
     final remaining = ref.read(restControllerProvider.notifier).remaining;
@@ -390,22 +391,49 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
         const SizedBox(height: 16),
         // Fields are seeded only once the unit and last-session data have
         // both resolved, so prefill never flashes defaults.
-        last.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, _) => const SizedBox.shrink(),
-          data: (sets) => SetEntry(
-            key: _entryKeyFor('${cur.order}-${cur.done.length}-${unit.name}'),
-            type: cur.exercise.setType,
-            unit: unit,
-            busy: _busy,
-            initial: prefillFor(
-              setIndex: setIndex,
-              lastSession: sets,
-              target: cur.target,
-            ),
-            onDone: _complete,
+        if (progression == null)
+          const Center(child: CircularProgressIndicator())
+        else
+          last.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, _) => const SizedBox.shrink(),
+            data: (sets) {
+              final suggestion = prefillWithProgression(
+                setIndex: setIndex,
+                lastSession: sets,
+                target: cur.target,
+                type: cur.exercise.setType,
+                settings: progression,
+                unit: unit,
+              );
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SetEntry(
+                    key: _entryKeyFor(
+                      '${cur.order}-${cur.done.length}-${unit.name}',
+                    ),
+                    type: cur.exercise.setType,
+                    unit: unit,
+                    busy: _busy,
+                    initial: suggestion.values,
+                    onDone: _complete,
+                  ),
+                  if (suggestion.hint != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(
+                        suggestion.hint!.text,
+                        key: const Key('progression-hint'),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
-        ),
         if (allDone) ...[
           const SizedBox(height: 24),
           OutlinedButton(

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/db.dart';
 import '../../data/providers.dart';
+import '../../domain/prefill.dart';
 import '../../domain/units.dart';
 import '../../domain/workout_session.dart';
 
@@ -38,3 +39,8 @@ final lastSessionProvider =
           .watch(workoutRepoProvider)
           .lastSessionSets(key.$1, excludeWorkoutId: key.$2),
     );
+
+/// Progression hint preferences; wait for the resolved value before seeding.
+final progressionSettingsProvider = StreamProvider<ProgressionSettings>(
+  (ref) => ref.watch(settingsRepoProvider).watchProgressionSettings(),
+);
