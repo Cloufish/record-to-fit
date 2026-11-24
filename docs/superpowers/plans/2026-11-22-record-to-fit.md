@@ -978,3 +978,35 @@ test('needs respected and recent ids avoided', () {
   - widget: Library shows ★ and "Used 2×"; default order puts the used exercise first; switching to A–Z reorders and persists.
 - [ ] **Step 2:** Run → FAIL. **Step 3:** Implement (curate ids from assets/exercises/exercises.json names). **Step 4:** Run → PASS; full suite; `flutter build apk --debug`.
 - [ ] **Step 5:** Commit `feat: exercise popularity and most-popular sort`.
+
+---
+
+# Addendum 6 — Automatic backups & progression hints
+
+**Spec:** `docs/superpowers/specs/2026-11-24-auto-backup-and-progression-design.md` · Task 23 then Task 24 (both touch settings).
+
+### Task 23: Automatic backups to a chosen folder + streaming backup
+
+**Files:** Modify `lib/data/backup.dart` (streaming export/import), `lib/data/settings_repo.dart` (auto-backup keys), `lib/ui/settings/settings_screen.dart` / `lib/ui/settings/backup_actions.dart`, `lib/main.dart` / `lib/app_shell.dart` (start/resume trigger), finish flow; Create `lib/platform/backup_folder.dart` (SAF port + adapter), `lib/data/auto_backup.dart`; `pubspec.yaml` (SAF plugin). Tests: `test/data/auto_backup_test.dart`, `test/data/backup_test.dart` (still green + streaming), `test/ui/auto_backup_settings_test.dart`.
+
+**Interfaces:**
+- `abstract class BackupFolder { Future<String?> pick(); Future<bool> hasAccess(String treeUri); Future<List<({String name, String uri})>> list(String treeUri); Future<void> write(String treeUri, String name, File source); Future<void> delete(String docUri); }` + real adapter + `backupFolderProvider`.
+- Settings keys: `autobackup.enabled`, `autobackup.treeUri`, `autobackup.lastSuccess` (ISO), `autobackup.lastError`.
+- `class AutoBackup { Future<AutoBackupResult> runIfDue({required DateTime now}); }` — due if enabled && treeUri set && (lastSuccess null || now − lastSuccess ≥ 7 days); exports to a temp file (existing `exportBackup`), writes `record-to-fit-auto-YYYY-MM-DD.zip`, prunes auto files beyond the newest 5 (match prefix `record-to-fit-auto-` only), records lastSuccess / clears lastError; on any error records lastError and returns failure. Single-flight (concurrent calls share one run). `requestAutoBackup(Ref)` debounced, called on start/resume and after workout finish.
+- `exportBackup` / `importBackup` stream entries (no whole-archive bytes in memory): use the archive package's file-based encoder/`InputFileStream`/`OutputFileStream` (check current API).
+
+- [ ] **Step 1 failing tests:** not due within 7 days; due at 7 days; due when never; disabled/no folder → not run; writes file with dated name; prunes to 5 keeping newest and leaves unrelated files; write failure → lastError set, lastSuccess unchanged; concurrent calls → one write; settings shows "Last backup: 3 days ago" and the failure banner with Fix; streaming export/import round-trip of a backup with 50 photos (generated small files) still passes existing backup tests.
+- [ ] **Step 2–4:** RED → implement → GREEN; full suite; `flutter build apk --debug`; Android manifest/plugin setup per plugin README.
+- [ ] **Step 5:** checklist line (choose a Drive-synced folder, open app, file appears; revoke → banner). Commit `feat: automatic backups to a chosen folder`.
+
+### Task 24: Progression hints
+
+**Files:** Modify `lib/domain/prefill.dart`, `lib/domain/workout_session.dart` / active workout screen + set entry hint line, `lib/data/settings_repo.dart`, `lib/ui/settings/settings_screen.dart`; Tests `test/domain/prefill_test.dart` (extend), `test/ui/progression_hint_test.dart`, settings tests.
+
+**Interfaces:**
+- `class ProgressionSettings { final bool enabled; final double weightStepKg; static const defaults = ProgressionSettings(enabled: true, weightStepKg: 2.5); }`; SettingsRepo keys `progression.enabled`, `progression.stepKg` (lb users see/enter 5 lb ↔ 2.26796 kg stored; default for lb = 5 lb).
+- `class ProgressionHint { final String text; }`; `({SetValues values, ProgressionHint? hint}) prefillWithProgression({required int setIndex, required List<WorkoutSet> lastSession, required RoutineExercise? target, required SetType type, required ProgressionSettings settings, required WeightUnit unit})` — condition and steps exactly per spec; otherwise delegates to existing `prefillFor` with hint null.
+
+- [ ] **Step 1 failing tests:** hit 3×10 at 80 kg → 82.5 kg + hint "↑ +2.5 kg — you hit 3 × 10 last time"; one set 9 reps → 80 kg, no hint; only 2 of 3 target sets done → no hint; no routine target → no hint; bodyweight 3×12 hit → 13 reps; timed 3×30 s hit → 35 s; assisted 20 kg hit → 17.5 kg (floor 0); lb user step 5 lb; disabled → no hint; warm-ups ignored; widget: hint text shown on the active screen and controller A logs 82.5.
+- [ ] **Step 2–4:** RED → implement → GREEN; full suite; debug build.
+- [ ] **Step 5:** Commit `feat: progression hints`.
