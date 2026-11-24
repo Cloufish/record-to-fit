@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/auto_backup.dart';
 import '../data/db.dart';
 import '../data/providers.dart';
 import '../platform/reminder_scheduler.dart';
@@ -299,6 +300,7 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     }
     await ref.read(workoutRepoProvider).finish(id);
     requestReminderRebuild(ref);
+    requestAutoBackup(ref);
     state = const WorkoutSessionState();
   }
 

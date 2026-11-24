@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:archive/archive.dart';
+import 'package:archive/archive_io.dart';
 import 'package:drift/drift.dart';
 
 import 'db.dart';
@@ -88,7 +88,6 @@ Future<File> exportBackup(
         },
     ];
   }
-  final archive = Archive();
   final jsonBytes = utf8.encode(
     jsonEncode({
       'format': _formatName,
@@ -98,39 +97,66 @@ Future<File> exportBackup(
       'tables': tables,
     }),
   );
-  archive.add(ArchiveFile('backup.json', jsonBytes.length, jsonBytes));
-  for (final dirName in _fileDirs) {
-    final dir = Directory('${appDocs.path}/$dirName');
-    if (!dir.existsSync()) continue;
-    for (final f in dir.listSync(recursive: true).whereType<File>()) {
-      final rel = _toRelative(f.path, appDocs);
-      final bytes = await f.readAsBytes();
-      archive.add(ArchiveFile(rel, bytes.length, bytes));
-    }
-  }
-  final zip = ZipEncoder().encodeBytes(archive);
   outDir.createSync(recursive: true);
   String two(int n) => n.toString().padLeft(2, '0');
   final file = File(
     '${outDir.path}/record-to-fit-backup-'
     '${stamp.year}-${two(stamp.month)}-${two(stamp.day)}.zip',
   );
-  await file.writeAsBytes(zip, flush: true);
+  // Entries are streamed from disk into the zip, so photos are never held in
+  // memory all at once.
+  final encoder = ZipFileEncoder()..create(file.path);
+  try {
+    encoder.addArchiveFile(ArchiveFile.bytes('backup.json', jsonBytes));
+    for (final dirName in _fileDirs) {
+      final dir = Directory('${appDocs.path}/$dirName');
+      if (!dir.existsSync()) continue;
+      for (final f in dir.listSync(recursive: true).whereType<File>()) {
+        await encoder.addFile(f, _toRelative(f.path, appDocs));
+      }
+    }
+  } catch (_) {
+    try {
+      await encoder.close();
+    } catch (_) {}
+    if (file.existsSync()) file.deleteSync();
+    rethrow;
+  }
+  await encoder.close();
   return file;
 }
 
 class _Opened {
-  _Opened(this.archive, this.tables, this.info);
+  _Opened(this.archive, this.input, this.tables, this.info);
 
   final Archive archive;
+  final InputFileStream input;
   final Map<String, List<Map<String, Object?>>> tables;
   final BackupInfo info;
+
+  Future<void> close() async {
+    try {
+      await input.close();
+    } catch (_) {}
+  }
 }
 
 Future<_Opened> _open(File zip) async {
+  final input = InputFileStream(zip.path);
+  try {
+    return await _openStream(input);
+  } catch (_) {
+    try {
+      await input.close();
+    } catch (_) {}
+    rethrow;
+  }
+}
+
+Future<_Opened> _openStream(InputFileStream input) async {
   final Archive archive;
   try {
-    archive = ZipDecoder().decodeBytes(await zip.readAsBytes());
+    archive = ZipDecoder().decodeStream(input);
   } catch (_) {
     throw BackupException('This file is not a valid backup (not a zip).');
   }
@@ -201,6 +227,7 @@ Future<_Opened> _open(File zip) async {
   final exportedAt = DateTime.tryParse('${root['exportedAt']}');
   return _Opened(
     archive,
+    input,
     tables,
     BackupInfo(
       workouts: tables['workouts']?.length ?? 0,
@@ -212,7 +239,14 @@ Future<_Opened> _open(File zip) async {
   );
 }
 
-Future<BackupInfo> inspectBackup(File zip) async => (await _open(zip)).info;
+Future<BackupInfo> inspectBackup(File zip) async {
+  final opened = await _open(zip);
+  try {
+    return opened.info;
+  } finally {
+    await opened.close();
+  }
+}
 
 /// Parents before children, from the live schema's foreign keys.
 Future<List<String>> _insertOrder(AppDatabase db) async {
@@ -265,7 +299,12 @@ Future<ImportResult> importBackup(
       final parts = name.split('/');
       if (!_fileDirs.contains(parts.first) || parts.contains('..')) continue;
       final out = File('$root/$name')..parent.createSync(recursive: true);
-      await out.writeAsBytes(f.readBytes() ?? Uint8List(0));
+      final sink = OutputFileStream(out.path);
+      try {
+        f.writeContent(sink);
+      } finally {
+        await sink.close();
+      }
     }
     for (final d in _fileDirs) {
       Directory('$root/$d').createSync(recursive: true);
@@ -316,6 +355,7 @@ Future<ImportResult> importBackup(
       } catch (_) {}
     }
   } finally {
+    await opened.close();
     try {
       if (staging.existsSync()) staging.deleteSync(recursive: true);
     } catch (_) {}

@@ -1,0 +1,164 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:record_to_fit/data/auto_backup.dart';
+import 'package:record_to_fit/data/backup.dart';
+import 'package:record_to_fit/data/db.dart';
+import 'package:record_to_fit/data/settings_repo.dart';
+import 'package:record_to_fit/platform/backup_folder.dart';
+
+class FakeBackupFolder implements BackupFolder {
+  final files = <String, File?>{};
+  bool access = true;
+  Object? writeError;
+  int writes = 0;
+  Duration writeDelay = Duration.zero;
+
+  @override
+  Future<String?> pick() async => 'tree://picked';
+
+  @override
+  Future<bool> hasAccess(String treeUri) async => access;
+
+  @override
+  Future<List<({String name, String uri})>> list(String treeUri) async => [
+    for (final n in files.keys) (name: n, uri: 'doc://$n'),
+  ];
+
+  @override
+  Future<void> write(String treeUri, String name, File source) async {
+    writes++;
+    await Future<void>.delayed(writeDelay);
+    if (writeError != null) throw writeError!;
+    // Keep the bytes: the source is a temp file deleted after the run.
+    files[name] = File('${source.parent.parent.path}/kept_$name')
+      ..writeAsBytesSync(source.readAsBytesSync());
+  }
+
+  @override
+  Future<void> delete(String docUri) async =>
+      files.remove(docUri.substring('doc://'.length));
+}
+
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  late AppDatabase db;
+  late SettingsRepo settings;
+  late FakeBackupFolder folder;
+  late Directory root;
+  late AutoBackup auto;
+  final now = DateTime(2026, 11, 24, 9);
+
+  setUp(() async {
+    db = AppDatabase.forTesting();
+    settings = SettingsRepo(db);
+    folder = FakeBackupFolder();
+    root = Directory.systemTemp.createTempSync('auto');
+    Directory('${root.path}/docs').createSync();
+    Directory('${root.path}/cache').createSync();
+    auto = AutoBackup(
+      db: db,
+      appDocs: Directory('${root.path}/docs'),
+      tempDir: Directory('${root.path}/cache'),
+      settings: settings,
+      folder: folder,
+    );
+  });
+  tearDown(() async {
+    await db.close();
+    root.deleteSync(recursive: true);
+  });
+
+  Future<void> enable({DateTime? lastSuccess}) async {
+    await settings.setAutoBackupEnabled(true);
+    await settings.setAutoBackupFolder('tree://x');
+    if (lastSuccess != null) {
+      await settings.recordAutoBackupSuccess(lastSuccess);
+    }
+  }
+
+  test('not due within 7 days', () async {
+    await enable(lastSuccess: now.subtract(const Duration(days: 6, hours: 23)));
+    expect(await auto.runIfDue(now: now), AutoBackupResult.skipped);
+    expect(folder.writes, 0);
+  });
+
+  test('due at exactly 7 days', () async {
+    await enable(lastSuccess: now.subtract(const Duration(days: 7)));
+    expect(await auto.runIfDue(now: now), AutoBackupResult.success);
+    expect(folder.writes, 1);
+    expect((await settings.autoBackup()).lastSuccess, now);
+  });
+
+  test('due when never backed up; writes a dated name', () async {
+    await enable();
+    expect(await auto.runIfDue(now: now), AutoBackupResult.success);
+    expect(folder.files.keys, ['record-to-fit-auto-2026-11-24.zip']);
+    // The written file is a valid backup.
+    final info = await inspectBackup(folder.files.values.single!);
+    expect(info.workouts, 0);
+  });
+
+  test('disabled or no folder does not run', () async {
+    expect(await auto.runIfDue(now: now), AutoBackupResult.skipped);
+    await settings.setAutoBackupEnabled(true);
+    expect(await auto.runIfDue(now: now), AutoBackupResult.skipped);
+    await settings.setAutoBackupEnabled(false);
+    await settings.setAutoBackupFolder('tree://x');
+    expect(await auto.runIfDue(now: now), AutoBackupResult.skipped);
+    expect(folder.writes, 0);
+  });
+
+  test('prunes to the newest 5 auto files and leaves other files', () async {
+    for (var d = 1; d <= 6; d++) {
+      folder.files['record-to-fit-auto-2026-10-0$d.zip'] = null;
+    }
+    folder.files['holiday.zip'] = null;
+    folder.files['record-to-fit-backup-2026-01-01.zip'] = null;
+    await enable();
+    await auto.runIfDue(now: now);
+    expect(folder.files.keys.toSet(), {
+      'record-to-fit-auto-2026-11-24.zip',
+      'record-to-fit-auto-2026-10-06.zip',
+      'record-to-fit-auto-2026-10-05.zip',
+      'record-to-fit-auto-2026-10-04.zip',
+      'record-to-fit-auto-2026-10-03.zip',
+      'holiday.zip',
+      'record-to-fit-backup-2026-01-01.zip',
+    });
+  });
+
+  test('write failure records the error and keeps lastSuccess', () async {
+    final earlier = now.subtract(const Duration(days: 10));
+    await enable(lastSuccess: earlier);
+    folder.writeError = const FileSystemException('disk full');
+    expect(await auto.runIfDue(now: now), AutoBackupResult.failure);
+    final s = await settings.autoBackup();
+    expect(s.lastError, contains('disk full'));
+    expect(s.lastSuccess, earlier);
+  });
+
+  test('lost folder access is a recorded failure; success clears it', () async {
+    await enable();
+    folder.access = false;
+    expect(await auto.runIfDue(now: now), AutoBackupResult.failure);
+    expect((await settings.autoBackup()).lastError, isNotNull);
+    expect(folder.writes, 0);
+    folder.access = true;
+    expect(await auto.runIfDue(now: now), AutoBackupResult.success);
+    expect((await settings.autoBackup()).lastError, isNull);
+  });
+
+  test('concurrent calls share one run', () async {
+    await enable();
+    folder.writeDelay = const Duration(milliseconds: 50);
+    final results = await Future.wait([
+      auto.runIfDue(now: now),
+      auto.runIfDue(now: now),
+      auto.runIfDue(now: now),
+    ]);
+    expect(results, everyElement(AutoBackupResult.success));
+    expect(folder.writes, 1);
+  });
+}

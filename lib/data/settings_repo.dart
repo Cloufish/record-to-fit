@@ -81,6 +81,15 @@ class SettingsRepo {
       .into(_db.settings)
       .insertOnConflictUpdate(SettingsCompanion.insert(key: key, value: value));
 
+
+  /// Several keys in one atomic write.
+  Future<void> _putAll(Map<String, String> values) => _db.batch(
+    (b) => b.insertAllOnConflictUpdate(_db.settings, [
+      for (final e in values.entries)
+        SettingsCompanion.insert(key: e.key, value: e.value),
+    ]),
+  );
+
   static WeightUnit _unitFrom(Map<String, String> m) {
     final v = m[_unitKey];
     for (final u in WeightUnit.values) {
@@ -222,6 +231,47 @@ class SettingsRepo {
       .map((rows) => _controllerFrom(_toMap(rows)))
       .distinct();
 
+
+  static const _abEnabledKey = 'autobackup.enabled';
+  static const _abTreeUriKey = 'autobackup.treeUri';
+  static const _abLastSuccessKey = 'autobackup.lastSuccess';
+  static const _abLastErrorKey = 'autobackup.lastError';
+
+  static AutoBackupSettings _autoBackupFrom(Map<String, String> m) {
+    final err = m[_abLastErrorKey];
+    final uri = m[_abTreeUriKey];
+    return AutoBackupSettings(
+      enabled: m[_abEnabledKey] == 'true',
+      treeUri: uri == null || uri.isEmpty ? null : uri,
+      lastSuccess: DateTime.tryParse(m[_abLastSuccessKey] ?? '')?.toLocal(),
+      lastError: err == null || err.isEmpty ? null : err,
+    );
+  }
+
+  Future<AutoBackupSettings> autoBackup() async =>
+      _autoBackupFrom(await _all());
+
+  Stream<AutoBackupSettings> watchAutoBackup() => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => _autoBackupFrom(_toMap(rows)))
+      .distinct();
+
+  Future<void> setAutoBackupEnabled(bool on) =>
+      _put(_abEnabledKey, '$on');
+
+  /// Choosing a (new) folder also clears the previous failure.
+  Future<void> setAutoBackupFolder(String treeUri) =>
+      _putAll({_abTreeUriKey: treeUri, _abLastErrorKey: ''});
+
+  Future<void> recordAutoBackupSuccess(DateTime at) => _putAll({
+    _abLastSuccessKey: at.toUtc().toIso8601String(),
+    _abLastErrorKey: '',
+  });
+
+  Future<void> recordAutoBackupError(String message) =>
+      _put(_abLastErrorKey, message);
+
   static const _librarySortKey = 'library.sort';
 
   static LibrarySort _librarySortFrom(Map<String, String> m) {
@@ -252,4 +302,30 @@ class SettingsRepo {
       .watch()
       .map((rows) => _thresholdsFrom(_toMap(rows)))
       .distinct(mapEquals);
+}
+
+/// Automatic backup preferences and the outcome of the last attempt.
+class AutoBackupSettings {
+  const AutoBackupSettings({
+    required this.enabled,
+    required this.treeUri,
+    required this.lastSuccess,
+    required this.lastError,
+  });
+
+  final bool enabled;
+  final String? treeUri;
+  final DateTime? lastSuccess;
+  final String? lastError;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AutoBackupSettings &&
+      other.enabled == enabled &&
+      other.treeUri == treeUri &&
+      other.lastSuccess == lastSuccess &&
+      other.lastError == lastError;
+
+  @override
+  int get hashCode => Object.hash(enabled, treeUri, lastSuccess, lastError);
 }

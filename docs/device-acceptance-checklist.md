@@ -49,5 +49,9 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 ## Exercise library
 - [ ] On an exercise detail screen tap Search on YouTube; the YouTube app opens with results for that exercise name.
 
+## Automatic backup
+- [ ] Settings > Automatic backup: turn it on and choose a Google Drive / OneDrive synced folder; open the app again after a few seconds and a record-to-fit-auto-YYYY-MM-DD.zip file appears in that folder and Settings shows Last backup: today.
+- [ ] Revoke the folder (remove it or its access in system settings) and reopen the app after 7 days (or clear Last backup); a failure banner with Fix shows in Settings, plus a snackbar on the next app open; Fix re-picks the folder and clears it.
+
 ## Finish
 - [ ] Everything above passes; tag the release `v1.0.0`.

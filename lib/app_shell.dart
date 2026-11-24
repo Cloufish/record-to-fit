@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'data/auto_backup.dart';
 import 'data/providers.dart';
 import 'platform/notifications.dart';
 import 'platform/reminder_scheduler.dart';
@@ -33,11 +34,18 @@ class _AppShellState extends ConsumerState<AppShell> {
     super.initState();
     // This State lives for the whole launch, so the offer is made once.
     WidgetsBinding.instance.addPostFrameCallback((_) => _offerResume());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reportBackupFailure());
+    // A weekly automatic backup runs shortly after launch and on every return
+    // to the app, if one is due.
+    requestAutoBackupFromUi(ref);
     // Reminders are rebuilt on launch and on every return to the app, which
     // also picks up a changed device timezone.
     requestReminderRebuildFromUi(ref);
     _lifecycle = AppLifecycleListener(
-      onResume: () => requestReminderRebuildFromUi(ref),
+      onResume: () {
+        requestReminderRebuildFromUi(ref);
+        requestAutoBackupFromUi(ref);
+      },
     );
     _taps = notificationTaps.listen(_onNotificationPayload);
     launchNotificationPayload().then(_onNotificationPayload, onError: (_) {});
@@ -55,6 +63,19 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (payload == openWorkoutPayload && mounted) {
       setState(() => _index = _workoutTab);
     }
+  }
+
+  /// A failed automatic backup is never silent: say so once per launch.
+  Future<void> _reportBackupFailure() async {
+    try {
+      final s = await ref.read(settingsRepoProvider).autoBackup();
+      if (!mounted || !s.enabled || s.lastError == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Automatic backup failed. Open Settings to fix it.'),
+        ),
+      );
+    } catch (_) {}
   }
 
   Future<void> _offerResume() async {

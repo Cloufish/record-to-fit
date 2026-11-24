@@ -381,4 +381,45 @@ void main() {
     final ids = (await db.select(db.exercises).get()).map((e) => e.id).toSet();
     expect(ids, {'bench', 'newer'});
   });
+
+  test('streams a backup with 50 photos through export and import', () async {
+    final repo = PhotoRepo(db, docs);
+    final sent = <List<int>>[];
+    for (var i = 0; i < 50; i++) {
+      final bytes = List<int>.generate(20000, (j) => (i * 31 + j * 7) % 256);
+      sent.add(bytes);
+      final src = File('${tmp('s').path}/p$i.jpg')..writeAsBytesSync(bytes);
+      await repo.add(
+        src,
+        pose: Pose.front,
+        takenAt: DateTime(2026, 3, 1 + i % 20),
+      );
+    }
+    final zip = await exportBackup(db, docs, out, now: DateTime(2026, 3, 2));
+    expect((await inspectBackup(zip)).photos, 50);
+
+    final dbB = AppDatabase.forTesting();
+    addTearDown(dbB.close);
+    final docsB = tmp('docsB');
+    await importBackup(dbB, docsB, zip);
+    final rows = await dbB.select(dbB.progressPhotos).get();
+    expect(rows, hasLength(50));
+    final got = [
+      for (final r in rows)
+        File('${docsB.path}/${r.relativePath}').readAsBytesSync(),
+    ];
+    for (final b in sent) {
+      expect(
+        got.where((g) => g.length == b.length && _same(g, b)),
+        hasLength(1),
+      );
+    }
+  });
+}
+
+bool _same(List<int> a, List<int> b) {
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }
