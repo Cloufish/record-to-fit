@@ -27,21 +27,19 @@ void main() {
     clock = DateTime(2026, 3, 1, 10);
     db = AppDatabase.forTesting();
     for (final id in ['a', 'b', 'c']) {
-      await db
-          .into(db.exercises)
-          .insert(
-            ExercisesCompanion.insert(
-              id: id,
-              name: 'Ex $id',
-              category: 'strength',
-              primaryMuscles: const ['chest'],
-              secondaryMuscles: const [],
-              instructions: const [],
-              images: const [],
-              setType: SetType.weightReps,
-              isCustom: false,
-            ),
-          );
+      await db.into(db.exercises).insert(
+        ExercisesCompanion.insert(
+          id: id,
+          name: 'Ex $id',
+          category: 'strength',
+          primaryMuscles: const ['chest'],
+          secondaryMuscles: const [],
+          instructions: const [],
+          images: const [],
+          setType: SetType.weightReps,
+          isCustom: false,
+        ),
+      );
     }
     routines = RoutineRepo(db);
     repo = WorkoutRepo(db, now: () => clock);
@@ -58,21 +56,18 @@ void main() {
     expect(history.single.finishedAt, isNotNull);
   });
 
-  test(
-    'unfinished returns the open workout; finish and discard close it',
-    () async {
-      expect(await repo.unfinished(), isNull);
-      final w = await repo.start();
-      expect((await repo.unfinished())!.id, w);
-      await repo.finish(w);
-      expect(await repo.unfinished(), isNull);
-      final w2 = await repo.start();
-      await repo.logSet(set(w2, 'a', 0, 50, 5));
-      await repo.discard(w2);
-      expect(await repo.unfinished(), isNull);
-      expect(await repo.setsFor(w2), isEmpty);
-    },
-  );
+  test('unfinished returns the open workout; finish and discard close it', () async {
+    expect(await repo.unfinished(), isNull);
+    final w = await repo.start();
+    expect((await repo.unfinished())!.id, w);
+    await repo.finish(w);
+    expect(await repo.unfinished(), isNull);
+    final w2 = await repo.start();
+    await repo.logSet(set(w2, 'a', 0, 50, 5));
+    await repo.discard(w2);
+    expect(await repo.unfinished(), isNull);
+    expect(await repo.setsFor(w2), isEmpty);
+  });
 
   test('lastSessionSets ignores the current unfinished workout', () async {
     final w1 = await repo.start();
@@ -142,10 +137,7 @@ void main() {
     final w = (await repo.watchHistory().first).single;
     expect(w.startedAt, DateTime(2026, 2, 27, 10));
     expect(w.finishedAt, DateTime(2026, 2, 27, 11));
-    expect(
-      (await repo.setsFor(id)).single.completedAt,
-      DateTime(2026, 2, 27, 10),
-    );
+    expect((await repo.setsFor(id)).single.completedAt, DateTime(2026, 2, 27, 10));
   });
 
   group('usageCounts', () {
@@ -172,19 +164,17 @@ void main() {
           ),
         );
 
-    test(
-      'counts distinct workouts with a working set, not warm-up only',
-      () async {
-        final w1 = await workoutAt(DateTime(2026, 3, 1));
-        await addSet(w1, 'a');
-        await addSet(w1, 'a');
-        await addSet(w1, 'a');
-        final w2 = await workoutAt(DateTime(2026, 3, 3));
-        await addSet(w2, 'a', warmup: true);
-        await addSet(w2, 'b');
-        expect(await repo.usageCounts(since: since), {'a': 1, 'b': 1});
-      },
-    );
+    test('counts distinct workouts with a working set, not warm-up only',
+        () async {
+      final w1 = await workoutAt(DateTime(2026, 3, 1));
+      await addSet(w1, 'a');
+      await addSet(w1, 'a');
+      await addSet(w1, 'a');
+      final w2 = await workoutAt(DateTime(2026, 3, 3));
+      await addSet(w2, 'a', warmup: true);
+      await addSet(w2, 'b');
+      expect(await repo.usageCounts(since: since), {'a': 1, 'b': 1});
+    });
 
     test('ignores workouts before since', () async {
       final old = await workoutAt(DateTime(2025, 11, 1));
@@ -197,7 +187,10 @@ void main() {
     test('watchUsageCounts emits updates', () async {
       final w = await workoutAt(DateTime(2026, 3, 1));
       final stream = repo.watchUsageCounts(since: since);
-      final next = expectLater(stream, emitsThrough(equals({'a': 1})));
+      final next = expectLater(
+        stream,
+        emitsThrough(equals({'a': 1})),
+      );
       await addSet(w, 'a');
       await next;
     });

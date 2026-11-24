@@ -22,13 +22,13 @@ void main() {
   });
 
   Future<String> make({String? photoPath}) => repo.createCustom(
-    name: 'My Curl',
-    primary: [Muscle.biceps],
-    secondary: [Muscle.forearms],
-    equipment: 'dumbbell',
-    setType: SetType.weightReps,
-    photoPath: photoPath,
-  );
+        name: 'My Curl',
+        primary: [Muscle.biceps],
+        secondary: [Muscle.forearms],
+        equipment: 'dumbbell',
+        setType: SetType.weightReps,
+        photoPath: photoPath,
+      );
 
   test('createCustom stores a custom row', () async {
     final id = await make();
@@ -66,21 +66,16 @@ void main() {
 
   test('deleting used custom exercise archives it', () async {
     final id = await make();
-    final wid = await db
-        .into(db.workouts)
-        .insert(WorkoutsCompanion.insert(startedAt: DateTime(2026, 1, 1)));
-    await db
-        .into(db.workoutSets)
-        .insert(
-          WorkoutSetsCompanion.insert(
-            workoutId: wid,
-            exerciseId: id,
-            exerciseOrder: 0,
-            setIndex: 0,
-            setType: SetType.weightReps,
-            completedAt: DateTime(2026, 1, 1),
-          ),
-        );
+    final wid = await db.into(db.workouts).insert(
+        WorkoutsCompanion.insert(startedAt: DateTime(2026, 1, 1)));
+    await db.into(db.workoutSets).insert(WorkoutSetsCompanion.insert(
+          workoutId: wid,
+          exerciseId: id,
+          exerciseOrder: 0,
+          setIndex: 0,
+          setType: SetType.weightReps,
+          completedAt: DateTime(2026, 1, 1),
+        ));
     await repo.deleteCustom(id);
     expect((await repo.get(id)).archived, isTrue);
     expect(await repo.watchAll().first, isEmpty);
@@ -89,21 +84,17 @@ void main() {
   });
 
   test('deleteCustom refuses non-custom exercises', () async {
-    await db
-        .into(db.exercises)
-        .insert(
-          ExercisesCompanion.insert(
-            id: 'lib1',
-            name: 'Lib',
-            category: 'strength',
-            primaryMuscles: const [],
-            secondaryMuscles: const [],
-            instructions: const [],
-            images: const [],
-            setType: SetType.weightReps,
-            isCustom: false,
-          ),
-        );
+    await db.into(db.exercises).insert(ExercisesCompanion.insert(
+          id: 'lib1',
+          name: 'Lib',
+          category: 'strength',
+          primaryMuscles: const [],
+          secondaryMuscles: const [],
+          instructions: const [],
+          images: const [],
+          setType: SetType.weightReps,
+          isCustom: false,
+        ));
     await repo.deleteCustom('lib1');
     expect(await db.select(db.exercises).get(), hasLength(1));
   });
