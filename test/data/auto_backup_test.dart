@@ -227,4 +227,26 @@ void main() {
       expect(s.lastError, contains('old backups'));
     },
   );
+
+  test('a missing photo file fails the run with a clear error', () async {
+    final docsDir = Directory('${root.path}/docs');
+    final src = File('${root.path}/p.jpg')..writeAsBytesSync([1]);
+    await PhotoRepo(
+      db,
+      docsDir,
+    ).add(src, pose: Pose.front, takenAt: DateTime(2026, 3, 1));
+    (Directory('${docsDir.path}/photos').listSync().single as File)
+        .deleteSync();
+    await enable();
+    expect(await auto.runIfDue(now: now), AutoBackupResult.failure);
+    expect((await settings.autoBackup()).lastError, contains('photo file'));
+    expect(folder.writes, 0);
+  });
+
+  test('stale work folders are swept at the start of a run', () async {
+    final stale = Directory('${root.path}/cache/auto_backup_123')..createSync();
+    await enable();
+    await auto.runIfDue(now: now);
+    expect(stale.existsSync(), isFalse);
+  });
 }

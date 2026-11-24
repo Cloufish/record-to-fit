@@ -101,10 +101,14 @@ Future<File> exportBackup(
   Directory appDocs,
   Directory outDir, {
   DateTime? now,
+
+  /// Internal: only for callers already inside [backupLock].run.
   bool holdsLock = false,
   Future<void> Function(String table)? beforeTableRead,
+  Future<void> Function()? beforeZip,
 }) {
-  Future<File> body() => _export(db, appDocs, outDir, now, beforeTableRead);
+  Future<File> body() =>
+      _export(db, appDocs, outDir, now, beforeTableRead, beforeZip);
   return holdsLock ? body() : backupLock.run(body);
 }
 
@@ -114,6 +118,7 @@ Future<File> _export(
   Directory outDir,
   DateTime? now,
   Future<void> Function(String table)? beforeTableRead,
+  Future<void> Function()? beforeZip,
 ) async {
   final stamp = now ?? DateTime.now();
   // One transaction: every table comes from the same snapshot, so a write
@@ -151,16 +156,37 @@ Future<File> _export(
     'exportedAt': stamp.toUtc().toIso8601String(),
     'tables': tables,
   };
-  final files = <(String, String)>[
-    for (final dirName in _fileDirs)
-      if (Directory('${appDocs.path}/$dirName').existsSync())
-        for (final f in Directory(
-          '${appDocs.path}/$dirName',
-        ).listSync(recursive: true).whereType<File>())
-          (f.path, _toRelative(f.path, appDocs)),
-  ];
+  // Only files the snapshot rows reference go into the zip (a directory
+  // listing could disagree with the rows after a concurrent delete). A
+  // missing file fails the export: an unrestorable zip is never written.
+  final rels = <String>{
+    for (final r in (tables['progress_photos'] ?? const []) as List)
+      _norm((r as Map)['relative_path'] as String),
+    for (final r in (tables['exercises'] ?? const []) as List)
+      for (final s in jsonDecode((r as Map)['images'] as String) as List)
+        if ((s as String).startsWith('file:')) _norm(s.substring(5)),
+  };
+  await beforeZip?.call();
+  final files = <(String, String)>[];
+  for (final rel in rels) {
+    final f = File('${appDocs.path}/$rel');
+    if (!f.existsSync()) {
+      throw BackupException(
+        'A photo file is missing and was not backed up: $rel',
+      );
+    }
+    files.add((f.path, rel));
+  }
   // Encoding and compression run off the UI isolate.
-  await _zipInIsolate(file.path, header, files);
+  try {
+    await _zipInIsolate(file.path, header, files);
+  } catch (e) {
+    try {
+      if (file.existsSync()) file.deleteSync();
+    } catch (_) {}
+    if (e is BackupException) rethrow;
+    throw BackupException('The backup could not be written: $e');
+  }
   return file;
 }
 

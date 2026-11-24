@@ -12,21 +12,30 @@ import '../../data/providers.dart';
 import '../../data/seed.dart';
 import '../../domain/workout_session.dart';
 
+bool _exporting = false;
+
 /// Builds a backup zip in the cache dir and opens the share sheet
 /// ("Save to Files" / Drive / etc. from there).
 Future<void> exportBackupFlow(BuildContext context, WidgetRef ref) async {
+  if (_exporting) return;
+  _exporting = true;
   final messenger = ScaffoldMessenger.of(context);
   try {
     final outDir = Directory('${ref.read(photoCacheDirProvider).path}/backups');
-    if (outDir.existsSync()) outDir.deleteSync(recursive: true);
-    final file = await exportBackup(
-      ref.read(databaseProvider),
-      ref.read(appDocsDirProvider),
-      outDir,
-    );
+    final db = ref.read(databaseProvider);
+    final docs = ref.read(appDocsDirProvider);
+    // Clearing the previous export happens under the lock, never while
+    // another backup is writing its zip.
+    final file = await backupLock.run(() async {
+      if (outDir.existsSync()) outDir.deleteSync(recursive: true);
+      return exportBackup(db, docs, outDir, holdsLock: true);
+    });
     await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
   } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text('Export failed: $e')));
+    final msg = e is BackupException ? e.message : '$e';
+    messenger.showSnackBar(SnackBar(content: Text('Export failed: $msg')));
+  } finally {
+    _exporting = false;
   }
 }
 

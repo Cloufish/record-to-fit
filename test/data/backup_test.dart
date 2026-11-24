@@ -441,6 +441,23 @@ void main() {
     await pending;
     expect(await _count(db, 'exercises'), 2);
   });
+
+  test(
+    'a photo deleted after the snapshot fails the export, no zip left',
+    () async {
+      final src = File('${tmp('s').path}/p.jpg')..writeAsBytesSync([1, 2, 3]);
+      await PhotoRepo(
+        db,
+        docs,
+      ).add(src, pose: Pose.front, takenAt: DateTime(2026, 3, 1));
+      final photo = Directory('${docs.path}/photos').listSync().single as File;
+      await expectLater(
+        exportBackup(db, docs, out, beforeZip: () async => photo.deleteSync()),
+        throwsA(isA<BackupException>()),
+      );
+      expect(out.existsSync() ? out.listSync() : const [], isEmpty);
+    },
+  );
 }
 
 bool _same(List<int> a, List<int> b) {

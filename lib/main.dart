@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'app_restart.dart';
 import 'app_shell.dart';
+import 'data/auto_backup.dart';
 import 'data/backup.dart';
 import 'data/db.dart';
 import 'data/providers.dart';
@@ -22,6 +23,7 @@ Future<void> main() async {
     NativeDatabase.createInBackground(File('${docs.path}/record_to_fit.db')),
   );
   cleanupBackupLeftovers(docs);
+  sweepStaleAutoBackupDirs(cache);
   await seedLibrary(
     db,
     await rootBundle.loadString('assets/exercises/exercises.json'),

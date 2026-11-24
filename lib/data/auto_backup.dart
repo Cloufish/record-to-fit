@@ -68,6 +68,7 @@ class AutoBackup {
   }
 
   Future<AutoBackupResult> _runLocked(DateTime now, String uri) async {
+    sweepStaleAutoBackupDirs(tempDir);
     // A folder of its own, so no other run can delete files in use.
     final work = Directory(
       '${tempDir.path}/auto_backup_${DateTime.now().microsecondsSinceEpoch}',
@@ -177,3 +178,17 @@ void requestAutoBackup(Ref ref) =>
 /// Same as [requestAutoBackup] for widget code.
 void requestAutoBackupFromUi(WidgetRef ref) =>
     ref.read(autoBackupDebouncerProvider).request();
+
+/// Removes work folders left behind by a run the process died in. Call only
+/// while no backup runs (under [backupLock], or at launch).
+void sweepStaleAutoBackupDirs(Directory tempDir) {
+  if (!tempDir.existsSync()) return;
+  for (final e in tempDir.listSync()) {
+    final name = e.path.replaceAll(r'\', '/').split('/').last;
+    if (e is Directory && name.startsWith('auto_backup_')) {
+      try {
+        e.deleteSync(recursive: true);
+      } catch (_) {}
+    }
+  }
+}
