@@ -6,9 +6,9 @@ import '../../data/settings_repo.dart';
 import '../../domain/muscles.dart';
 import '../../domain/units.dart';
 import '../workout/permission_checklist_screen.dart';
+import 'auto_backup_section.dart';
 import 'backup_actions.dart';
 import 'controller_settings_screen.dart';
-import 'auto_backup_section.dart';
 import 'reminder_settings_section.dart';
 
 final _unitProvider = StreamProvider<WeightUnit>(

@@ -101,18 +101,20 @@ void main() {
     expect(await repo.storedTimezone(), 'Europe/Warsaw');
   });
 
-  test('controller mapping defaults, round-trips and keeps cleared as none',
-      () async {
-    expect(await repo.controllerMapping(), ControllerMapping.defaults);
-    final x = LogicalKeyboardKey.keyX.keyId;
-    final m = ControllerMapping.defaults
-        .assign(ControllerAction.skipRest, x)
-        .clear(ControllerAction.completeSet);
-    await repo.setControllerMapping(m);
-    final back = await repo.controllerMapping();
-    expect(back, m);
-    expect(back.keys.containsKey(ControllerAction.completeSet), isFalse);
-    expect(back.actionFor(x), ControllerAction.skipRest);
-    expect(await repo.watchControllerMapping().first, m);
-  });
+  test(
+    'controller mapping defaults, round-trips and keeps cleared as none',
+    () async {
+      expect(await repo.controllerMapping(), ControllerMapping.defaults);
+      final x = LogicalKeyboardKey.keyX.keyId;
+      final m = ControllerMapping.defaults
+          .assign(ControllerAction.skipRest, x)
+          .clear(ControllerAction.completeSet);
+      await repo.setControllerMapping(m);
+      final back = await repo.controllerMapping();
+      expect(back, m);
+      expect(back.keys.containsKey(ControllerAction.completeSet), isFalse);
+      expect(back.actionFor(x), ControllerAction.skipRest);
+      expect(await repo.watchControllerMapping().first, m);
+    },
+  );
 }

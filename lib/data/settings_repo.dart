@@ -81,7 +81,6 @@ class SettingsRepo {
       .into(_db.settings)
       .insertOnConflictUpdate(SettingsCompanion.insert(key: key, value: value));
 
-
   /// Several keys in one atomic write.
   Future<void> _putAll(Map<String, String> values) => _db.batch(
     (b) => b.insertAllOnConflictUpdate(_db.settings, [
@@ -230,7 +229,6 @@ class SettingsRepo {
       .watch()
       .map((rows) => _controllerFrom(_toMap(rows)))
       .distinct();
-
 
   static const _abEnabledKey = 'autobackup.enabled';
   static const _abTreeUriKey = 'autobackup.treeUri';

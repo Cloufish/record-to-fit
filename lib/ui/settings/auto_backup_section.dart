@@ -89,7 +89,7 @@ class AutoBackupSection extends ConsumerWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Automatic backup failed: ${s.lastError}',
+                    'Automatic backup: ${s.lastError}',
                     style: TextStyle(color: scheme.onErrorContainer),
                   ),
                 ),

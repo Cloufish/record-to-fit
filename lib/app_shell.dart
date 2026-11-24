@@ -72,7 +72,9 @@ class _AppShellState extends ConsumerState<AppShell> {
       if (!mounted || !s.enabled || s.lastError == null) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Automatic backup failed. Open Settings to fix it.'),
+          content: Text(
+            'Automatic backup needs attention. Open Settings to fix it.',
+          ),
         ),
       );
     } catch (_) {}

@@ -13,6 +13,16 @@ enum AutoBackupResult { skipped, success, failure }
 
 const autoBackupInterval = Duration(days: 7);
 const autoBackupKeep = 5;
+
+class AutoBackupException implements Exception {
+  AutoBackupException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 const _autoPrefix = 'record-to-fit-auto-';
 
 /// Writes a backup into the chosen folder when the last one is a week old.
@@ -51,47 +61,66 @@ class AutoBackup {
     if (last != null && now.difference(last) < autoBackupInterval) {
       return AutoBackupResult.skipped;
     }
-    final work = Directory('${tempDir.path}/auto_backup');
+    // An import (or another backup, e.g. from before an app restart) is in
+    // progress: try again on the next trigger instead of queueing behind it.
+    if (backupLock.busy) return AutoBackupResult.skipped;
+    return backupLock.run(() => _runLocked(now, uri));
+  }
+
+  Future<AutoBackupResult> _runLocked(DateTime now, String uri) async {
+    // A folder of its own, so no other run can delete files in use.
+    final work = Directory(
+      '${tempDir.path}/auto_backup_${DateTime.now().microsecondsSinceEpoch}',
+    );
     try {
       if (!await folder.hasAccess(uri)) {
-        throw StateError('The backup folder is no longer accessible');
+        throw AutoBackupException('The backup folder is no longer accessible');
       }
-      if (work.existsSync()) work.deleteSync(recursive: true);
-      final zip = await exportBackup(db, appDocs, work, now: now);
+      final zip = await exportBackup(
+        db,
+        appDocs,
+        work,
+        now: now,
+        holdsLock: true,
+      );
       await folder.write(uri, _fileName(now), zip);
       await settings.recordAutoBackupSuccess(now);
     } catch (e) {
-      await _recordFailure(e);
+      await _recordError(
+        e is AutoBackupException
+            ? e.message
+            : '$e'.replaceFirst('Exception: ', ''),
+      );
       return AutoBackupResult.failure;
     } finally {
       try {
         if (work.existsSync()) work.deleteSync(recursive: true);
       } catch (_) {}
     }
-    await _prune(uri);
+    try {
+      await _prune(uri);
+    } catch (e) {
+      await _recordError('Backup saved, but old backups could not be removed');
+    }
     return AutoBackupResult.success;
   }
 
-  Future<void> _recordFailure(Object e) async {
+  Future<void> _recordError(String message) async {
     try {
-      await settings.recordAutoBackupError(
-        '$e'.replaceFirst('Exception: ', ''),
-      );
+      await settings.recordAutoBackupError(message);
     } catch (_) {}
   }
 
-  /// Keeps the newest [autoBackupKeep] auto files; best effort, and only ever
-  /// touches files with the auto prefix.
+  /// Keeps the newest [autoBackupKeep] auto files; only ever touches files
+  /// with the auto prefix.
   Future<void> _prune(String uri) async {
-    try {
-      final autos = [
-        for (final f in await folder.list(uri))
-          if (f.name.startsWith(_autoPrefix) && f.name.endsWith('.zip')) f,
-      ]..sort((a, b) => b.name.compareTo(a.name));
-      for (final old in autos.skip(autoBackupKeep)) {
-        await folder.delete(old.uri);
-      }
-    } catch (_) {}
+    final autos = [
+      for (final f in await folder.list(uri))
+        if (f.name.startsWith(_autoPrefix) && f.name.endsWith('.zip')) f,
+    ]..sort((a, b) => b.name.compareTo(a.name));
+    for (final old in autos.skip(autoBackupKeep)) {
+      await folder.delete(old.uri);
+    }
   }
 
   static String _fileName(DateTime d) {

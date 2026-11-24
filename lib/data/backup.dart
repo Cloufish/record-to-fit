@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:archive/archive_io.dart';
 import 'package:drift/drift.dart';
@@ -64,66 +66,128 @@ String _toRelative(String path, Directory appDocs) {
 String _toAbsolute(String path, Directory appDocs) =>
     '${_norm(appDocs.path)}/${_toRelative(path, appDocs)}';
 
+/// Serialises backup work process-wide: an import (which owns the staging
+/// folders), a manual export and an automatic backup never overlap, even
+/// across an app restart that rebuilds the providers.
+class BackupLock {
+  Future<void> _tail = Future.value();
+  int _waiting = 0;
+
+  /// True while a holder runs or is queued.
+  bool get busy => _waiting > 0;
+
+  Future<T> run<T>(Future<T> Function() body) async {
+    final prev = _tail;
+    final done = Completer<void>();
+    _tail = done.future;
+    _waiting++;
+    try {
+      await prev;
+      return await body();
+    } finally {
+      _waiting--;
+      done.complete();
+    }
+  }
+}
+
+final backupLock = BackupLock();
+
+/// Exports to a zip in [outDir]. Takes [backupLock] unless the caller already
+/// holds it ([holdsLock]). [beforeTableRead] is a test seam called before each
+/// table is read.
 Future<File> exportBackup(
   AppDatabase db,
   Directory appDocs,
   Directory outDir, {
   DateTime? now,
-}) async {
+  bool holdsLock = false,
+  Future<void> Function(String table)? beforeTableRead,
+}) {
+  Future<File> body() => _export(db, appDocs, outDir, now, beforeTableRead);
+  return holdsLock ? body() : backupLock.run(body);
+}
+
+Future<File> _export(
+  AppDatabase db,
+  Directory appDocs,
+  Directory outDir,
+  DateTime? now,
+  Future<void> Function(String table)? beforeTableRead,
+) async {
   final stamp = now ?? DateTime.now();
-  cleanupBackupLeftovers(appDocs);
-  final tables = <String, Object>{};
-  for (final t in db.allTables) {
-    final name = t.actualTableName;
-    final rows = await db.customSelect('SELECT * FROM "$name"').get();
-    tables[name] = [
-      for (final r in rows)
-        {
-          ...r.data,
-          if (name == 'exercises')
-            'images': _mapImages(
-              r.data['images'] as String,
-              (p) => _toRelative(p, appDocs),
-            ),
-        },
-    ];
-  }
-  final jsonBytes = utf8.encode(
-    jsonEncode({
-      'format': _formatName,
-      'version': backupFormatVersion,
-      'schemaVersion': db.schemaVersion,
-      'exportedAt': stamp.toUtc().toIso8601String(),
-      'tables': tables,
-    }),
-  );
+  // One transaction: every table comes from the same snapshot, so a write
+  // landing mid-export can't leave child rows without their parents.
+  final tables = await db.transaction(() async {
+    final result = <String, Object>{};
+    for (final t in db.allTables) {
+      final name = t.actualTableName;
+      await beforeTableRead?.call(name);
+      final rows = await db.customSelect('SELECT * FROM "$name"').get();
+      result[name] = [
+        for (final r in rows)
+          {
+            ...r.data,
+            if (name == 'exercises')
+              'images': _mapImages(
+                r.data['images'] as String,
+                (p) => _toRelative(p, appDocs),
+              ),
+          },
+      ];
+    }
+    return result;
+  });
   outDir.createSync(recursive: true);
   String two(int n) => n.toString().padLeft(2, '0');
   final file = File(
     '${outDir.path}/record-to-fit-backup-'
     '${stamp.year}-${two(stamp.month)}-${two(stamp.day)}.zip',
   );
-  // Entries are streamed from disk into the zip, so photos are never held in
-  // memory all at once.
-  final encoder = ZipFileEncoder()..create(file.path);
+  final header = {
+    'format': _formatName,
+    'version': backupFormatVersion,
+    'schemaVersion': db.schemaVersion,
+    'exportedAt': stamp.toUtc().toIso8601String(),
+    'tables': tables,
+  };
+  final files = <(String, String)>[
+    for (final dirName in _fileDirs)
+      if (Directory('${appDocs.path}/$dirName').existsSync())
+        for (final f in Directory(
+          '${appDocs.path}/$dirName',
+        ).listSync(recursive: true).whereType<File>())
+          (f.path, _toRelative(f.path, appDocs)),
+  ];
+  // Encoding and compression run off the UI isolate.
+  await _zipInIsolate(file.path, header, files);
+  return file;
+}
+
+/// Streams entries from disk into the zip. Photos are already compressed, so
+/// they are stored, not deflated.
+void _writeZip(
+  String zipPath,
+  Map<String, Object?> header,
+  List<(String, String)> files,
+) {
+  final encoder = ZipFileEncoder()..create(zipPath);
   try {
+    final jsonBytes = utf8.encode(jsonEncode(header));
     encoder.addArchiveFile(ArchiveFile.bytes('backup.json', jsonBytes));
-    for (final dirName in _fileDirs) {
-      final dir = Directory('${appDocs.path}/$dirName');
-      if (!dir.existsSync()) continue;
-      for (final f in dir.listSync(recursive: true).whereType<File>()) {
-        await encoder.addFile(f, _toRelative(f.path, appDocs));
-      }
+    for (final (path, rel) in files) {
+      encoder.addFileSync(File(path), rel, ZipFileEncoder.store);
     }
+    encoder.closeSync();
   } catch (_) {
     try {
-      await encoder.close();
+      encoder.closeSync();
     } catch (_) {}
-    if (file.existsSync()) file.deleteSync();
+    try {
+      File(zipPath).deleteSync();
+    } catch (_) {}
     rethrow;
   }
-  await encoder.close();
-  return file;
 }
 
 class _Opened {
@@ -283,15 +347,29 @@ Future<ImportResult> importBackup(
 
   /// Test seam for forcing directory-swap failures.
   void Function(Directory from, String to)? renameDir,
-}) async {
+
+  /// Test seam called after each file is extracted into staging.
+  Future<void> Function()? afterExtract,
+}) => backupLock.run(
+  () => _importLocked(db, appDocs, zip, onImported, renameDir, afterExtract),
+);
+
+Future<ImportResult> _importLocked(
+  AppDatabase db,
+  Directory appDocs,
+  File zip,
+  Future<void> Function()? onImported,
+  void Function(Directory from, String to)? renameDir,
+  Future<void> Function()? afterExtract,
+) async {
   final opened = await _open(zip);
   final rename = renameDir ?? (Directory d, String to) => d.renameSync(to);
   final warnings = <String>[];
-  cleanupBackupLeftovers(appDocs);
   final stamp = DateTime.now().microsecondsSinceEpoch;
-  final staging = Directory('${appDocs.path}/.backup_staging_$stamp')
-    ..createSync(recursive: true);
+  final staging = Directory('${appDocs.path}/.backup_staging_$stamp');
   try {
+    cleanupBackupLeftovers(appDocs);
+    staging.createSync(recursive: true);
     final root = _norm(staging.absolute.path);
     for (final f in opened.archive.files) {
       if (!f.isFile || f.name == 'backup.json') continue;
@@ -305,6 +383,7 @@ Future<ImportResult> importBackup(
       } finally {
         await sink.close();
       }
+      await afterExtract?.call();
     }
     for (final d in _fileDirs) {
       Directory('$root/$d').createSync(recursive: true);
@@ -389,3 +468,11 @@ void cleanupBackupLeftovers(Directory appDocs) {
     }
   }
 }
+
+// A separate function so the closure sent to the isolate captures only the
+// plain values below (not the database or test callbacks of the caller).
+Future<void> _zipInIsolate(
+  String zipPath,
+  Map<String, Object?> header,
+  List<(String, String)> files,
+) => Isolate.run(() => _writeZip(zipPath, header, files));

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -414,6 +415,31 @@ void main() {
         hasLength(1),
       );
     }
+  });
+
+  test('export reads every table from one snapshot', () async {
+    await _addExercise(db, 'bench');
+    Future<void>? pending;
+    var started = false;
+    final zip = await exportBackup(
+      db,
+      docs,
+      out,
+      beforeTableRead: (table) async {
+        if (started) return;
+        started = true;
+        // A write landing mid-export must wait for the export's transaction.
+        pending = Zone.root.run(() => _addExercise(db, 'squat'));
+      },
+    );
+    expect((await inspectBackup(zip)).workouts, 0);
+    final dbB = AppDatabase.forTesting();
+    addTearDown(dbB.close);
+    await importBackup(dbB, tmp('docsB'), zip);
+    final ids = (await dbB.select(dbB.exercises).get()).map((e) => e.id);
+    expect(ids, ['bench']);
+    await pending;
+    expect(await _count(db, 'exercises'), 2);
   });
 }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -5,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:record_to_fit/data/auto_backup.dart';
 import 'package:record_to_fit/data/backup.dart';
 import 'package:record_to_fit/data/db.dart';
+import 'package:record_to_fit/data/photo_repo.dart';
 import 'package:record_to_fit/data/settings_repo.dart';
 import 'package:record_to_fit/platform/backup_folder.dart';
 
@@ -14,6 +16,7 @@ class FakeBackupFolder implements BackupFolder {
   Object? writeError;
   int writes = 0;
   Duration writeDelay = Duration.zero;
+  Object? deleteError;
 
   @override
   Future<String?> pick() async => 'tree://picked';
@@ -37,8 +40,10 @@ class FakeBackupFolder implements BackupFolder {
   }
 
   @override
-  Future<void> delete(String docUri) async =>
-      files.remove(docUri.substring('doc://'.length));
+  Future<void> delete(String docUri) async {
+    if (deleteError != null) throw deleteError!;
+    files.remove(docUri.substring('doc://'.length));
+  }
 }
 
 void main() {
@@ -161,4 +166,65 @@ void main() {
     expect(results, everyElement(AutoBackupResult.success));
     expect(folder.writes, 1);
   });
+
+  test('does not run during an import and leaves its staging alone', () async {
+    final photos = PhotoRepo(db, Directory('${root.path}/docs'));
+    for (var i = 0; i < 3; i++) {
+      final src = File('${root.path}/p$i.jpg')..writeAsBytesSync([i, 1, 2]);
+      await photos.add(
+        src,
+        pose: Pose.front,
+        takenAt: DateTime(2026, 3, 1 + i),
+      );
+    }
+    final zip = await exportBackup(db, Directory('${root.path}/docs'), root);
+    final dbB = AppDatabase.forTesting();
+    addTearDown(dbB.close);
+    final docsB = Directory('${root.path}/docsB')..createSync();
+    await enable();
+
+    final paused = Completer<void>();
+    final release = Completer<void>();
+    var first = true;
+    final import = importBackup(
+      dbB,
+      docsB,
+      zip,
+      afterExtract: () async {
+        if (!first) return;
+        first = false;
+        paused.complete();
+        await release.future;
+      },
+    );
+    await paused.future;
+    final staging = docsB.listSync().whereType<Directory>().where(
+      (d) => d.path.contains('.backup_staging_'),
+    );
+    expect(staging, hasLength(1));
+
+    expect(await auto.runIfDue(now: now), AutoBackupResult.skipped);
+    expect(folder.writes, 0);
+    expect(staging.single.existsSync(), isTrue);
+
+    release.complete();
+    await import;
+    expect(await dbB.select(dbB.progressPhotos).get(), hasLength(3));
+    expect(Directory('${docsB.path}/photos').listSync(), hasLength(3));
+  });
+
+  test(
+    'a failed prune is recorded as a note but the backup succeeded',
+    () async {
+      for (var d = 1; d <= 6; d++) {
+        folder.files['record-to-fit-auto-2026-10-0$d.zip'] = null;
+      }
+      folder.deleteError = const FileSystemException('read only');
+      await enable();
+      expect(await auto.runIfDue(now: now), AutoBackupResult.success);
+      final s = await settings.autoBackup();
+      expect(s.lastSuccess, now);
+      expect(s.lastError, contains('old backups'));
+    },
+  );
 }
