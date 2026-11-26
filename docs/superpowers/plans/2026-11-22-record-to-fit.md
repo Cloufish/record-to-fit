@@ -1067,3 +1067,17 @@ test('needs respected and recent ids avoided', () {
 - [ ] **Step 1 failing tests:** `nextUnfinishedAfter`: middle → next; skips finished; wraps to earlier unfinished; current is the only unfinished → null; all finished → null. Widget: strip shows Now name + "set 2 of 4" and Next name + "3 sets × 10"; last unfinished → "Last exercise 🏁"; all finished → no strip; tap Next → current exercise changes (also during rest, fields stay locked); expand → sheet lists all exercises with ✓ for finished and tapping a row goes to it.
 - [ ] **Step 2–4:** RED → implement (advance logic in the session must use the same function — refactor, existing session tests stay green) → GREEN; full suite; debug build.
 - [ ] **Step 5:** Commit `feat: exercise queue on the workout screen`.
+
+---
+
+# Addendum 9 — Big timer notification
+
+**Spec:** `docs/superpowers/specs/2026-11-26-big-timer-notification-design.md`
+
+### Task 29: Custom big-timer workout notification + lock-screen visibility
+
+**Files:** Create `android/app/src/main/kotlin/.../WorkoutNotificationChannel.kt` (+ register in `MainActivity`), `android/app/src/main/res/layout/notification_workout_small.xml`, `notification_workout_big.xml`; Modify `lib/platform/workout_service.dart` (port update → method channel; keep start via plugin), `lib/platform/notifications.dart` (channel lockscreenVisibility public), README (first-run lock-screen step), `docs/device-acceptance-checklist.md`; Tests `test/platform/workout_notification_test.dart` (extend: method-channel payload for countdown / count-up / paused), and a pure Dart `Map<String,Object?> nativePayloadFor(NotificationContent c)` test.
+
+- [ ] **Step 1 failing tests:** `nativePayloadFor` for RestCountdown → `{mode:'countdown', targetEpochMs: endsAt, title, body}`; WorkoutClock → `{mode:'countup', targetEpochMs: startedAt, …}`; RestPaused → `{mode:'static', bigText:'0:45 paused', …}`; update path calls the method channel (mock `TestDefaultBinaryMessenger`) and never startForegroundService; start path unchanged; delayed re-send uses the native update.
+- [ ] **Step 2–4:** RED → implement Kotlin (Chronometer base conversion; `setVisibility(VISIBILITY_PUBLIC)`; ongoing; `setOnlyAlertOnce`; small icon same as plugin's; contentIntent launches MainActivity with `FLAG_ACTIVITY_SINGLE_TOP`) → GREEN; full suite; `flutter build apk --debug`; check merged manifest unchanged except as needed.
+- [ ] **Step 5:** README + checklist lines (big timer visible in shade and lock screen, ticking while in YouTube, paused shows static). Commit `feat: big timer in the workout notification`.
