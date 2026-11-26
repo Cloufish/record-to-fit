@@ -1,3 +1,4 @@
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -27,3 +28,20 @@ class UrlLauncherOpener implements LinkOpener {
 final linkOpenerProvider = Provider<LinkOpener>(
   (ref) => const UrlLauncherOpener(),
 );
+
+/// Opens a YouTube search for [exerciseName]; says so when nothing handled it.
+Future<void> searchOnYoutube(
+  BuildContext context,
+  WidgetRef ref,
+  String exerciseName,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final ok = await ref
+      .read(linkOpenerProvider)
+      .open(youtubeSearchUri(exerciseName));
+  if (!ok) {
+    messenger.showSnackBar(
+      const SnackBar(content: Text("Couldn't open YouTube")),
+    );
+  }
+}

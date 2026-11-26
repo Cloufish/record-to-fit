@@ -115,6 +115,22 @@ class SettingsRepo {
     return result;
   }
 
+  static const _restKey = 'rest.current';
+
+  /// The persisted rest (JSON), or null when none is running.
+  Future<String?> restCurrent() async {
+    final row = await (_db.select(
+      _db.settings,
+    )..where((s) => s.key.equals(_restKey))).getSingleOrNull();
+    return row?.value;
+  }
+
+  Future<void> setRestCurrent(String json) => _put(_restKey, json);
+
+  Future<void> clearRestCurrent() => (_db.delete(
+    _db.settings,
+  )..where((s) => s.key.equals(_restKey))).go();
+
   Future<WeightUnit> weightUnit() async => _unitFrom(await _all());
 
   Future<void> setWeightUnit(WeightUnit u) => _put(_unitKey, u.name);

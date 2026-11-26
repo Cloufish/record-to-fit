@@ -234,6 +234,9 @@ void main() {
     expect(find.text('Press again to undo set 1'), findsOneWidget);
 
     now = now.add(const Duration(seconds: 1));
+    // Logging is locked during rest; skip it so a newer set can be logged.
+    await t.tap(find.byKey(const Key('rest-skip')));
+    await settle(t);
     await press(t, keyA);
     expect(await rows(t), hasLength(2));
 

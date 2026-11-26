@@ -49,6 +49,12 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 ## Exercise library
 - [ ] On an exercise detail screen tap Search on YouTube; the YouTube app opens with results for that exercise name.
 
+## Rest lock and workout screen
+- [ ] After Done the weight/reps fields are greyed and Done is hidden until the rest ends (alarm buzzes) or you tap Skip; then they are editable again with the pre-filled values.
+- [ ] Force-stop the app mid-rest and reopen it, then Resume: the rest countdown and lock continue from the right time; if the rest ended while the app was closed the fields are unlocked and no alarm rings.
+- [ ] The header shows a workout clock (⏱ mm:ss) that keeps counting after resuming the workout.
+- [ ] The How-to card is open on set 1 of each exercise and collapsed afterwards; Search on YouTube from it opens YouTube.
+
 ## Automatic backup
 - [ ] Settings > Automatic backup: turn it on and choose a Google Drive / OneDrive synced folder; open the app again after a few seconds and a record-to-fit-auto-YYYY-MM-DD.zip file appears in that folder and Settings shows Last backup: today.
 - [ ] Revoke the folder (remove it or its access in system settings) and reopen the app after 7 days (or clear Last backup); a failure banner with Fix shows in Settings, plus a snackbar on the next app open; Fix re-picks the folder and clears it.

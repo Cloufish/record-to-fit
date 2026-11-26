@@ -23,6 +23,7 @@ class SetEntry extends StatefulWidget {
     required this.unit,
     required this.onDone,
     this.busy = false,
+    this.locked = false,
     this.showWarmupToggle = true,
     this.doneLabel = 'Done',
   });
@@ -34,6 +35,9 @@ class SetEntry extends StatefulWidget {
 
   /// Disables Done while a previous completion is still in flight.
   final bool busy;
+
+  /// Rest is running: fields are greyed out and Done is hidden.
+  final bool locked;
   final bool showWarmupToggle;
   final String doneLabel;
 
@@ -138,13 +142,14 @@ class SetEntryState extends State<SetEntry> {
               IconButton.filledTonal(
                 key: const Key('weight-minus'),
                 tooltip: 'Decrease weight',
-                onPressed: () => _step(-1),
+                onPressed: widget.locked ? null : () => _step(-1),
                 icon: const Icon(Icons.remove),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: TextField(
                   key: const Key('weight-field'),
+                  enabled: !widget.locked,
                   controller: _weight,
                   textAlign: TextAlign.center,
                   keyboardType: const TextInputType.numberWithOptions(
@@ -163,7 +168,7 @@ class SetEntryState extends State<SetEntry> {
               IconButton.filledTonal(
                 key: const Key('weight-plus'),
                 tooltip: 'Increase weight',
-                onPressed: () => _step(1),
+                onPressed: widget.locked ? null : () => _step(1),
                 icon: const Icon(Icons.add),
               ),
             ],
@@ -172,6 +177,7 @@ class SetEntryState extends State<SetEntry> {
           const SizedBox(height: 12),
           TextField(
             key: const Key('reps-field'),
+            enabled: !widget.locked,
             controller: _reps,
             textAlign: TextAlign.center,
             keyboardType: TextInputType.number,
@@ -182,6 +188,7 @@ class SetEntryState extends State<SetEntry> {
         if (widget.type == SetType.timed)
           TextField(
             key: const Key('seconds-field'),
+            enabled: !widget.locked,
             controller: _seconds,
             textAlign: TextAlign.center,
             keyboardType: TextInputType.number,
@@ -196,14 +203,17 @@ class SetEntryState extends State<SetEntry> {
                 key: const Key('warmup-toggle'),
                 label: const Text('Warm-up'),
                 selected: _warmup,
-                onSelected: (v) => setState(() => _warmup = v),
+                onSelected: widget.locked
+                    ? null
+                    : (v) => setState(() => _warmup = v),
               ),
             const Spacer(),
-            FilledButton(
-              key: const Key('set-done'),
-              onPressed: widget.busy || _weightInvalid ? null : _done,
-              child: Text(widget.doneLabel),
-            ),
+            if (!widget.locked)
+              FilledButton(
+                key: const Key('set-done'),
+                onPressed: widget.busy || _weightInvalid ? null : _done,
+                child: Text(widget.doneLabel),
+              ),
           ],
         ),
       ],

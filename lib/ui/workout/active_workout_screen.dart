@@ -8,6 +8,7 @@ import '../../data/plan_repo.dart';
 import '../../data/providers.dart';
 import '../../domain/streak.dart';
 import 'controller_input.dart';
+import 'how_to_card.dart';
 import 'milestone_dialog.dart';
 import '../../domain/prefill.dart';
 import '../../domain/units.dart';
@@ -19,6 +20,15 @@ import 'rest_controller.dart';
 import 'set_entry.dart';
 import 'start_workout.dart';
 import 'workout_providers.dart';
+
+/// Elapsed workout time: mm:ss, or h:mm:ss from one hour.
+String formatElapsed(Duration d) {
+  final s = d.isNegative ? 0 : d.inSeconds;
+  final h = s ~/ 3600;
+  final mm = ((s % 3600) ~/ 60).toString().padLeft(2, '0');
+  final ss = (s % 60).toString().padLeft(2, '0');
+  return h > 0 ? '$h:$mm:$ss' : '$mm:$ss';
+}
 
 String formatCountdown(Duration d) {
   final s = d.inSeconds;
@@ -58,7 +68,8 @@ class ActiveWorkoutScreen extends ConsumerStatefulWidget {
   ConsumerState<ActiveWorkoutScreen> createState() => _State();
 }
 
-class _State extends ConsumerState<ActiveWorkoutScreen> {
+class _State extends ConsumerState<ActiveWorkoutScreen>
+    with WidgetsBindingObserver {
   Timer? _ticker;
   bool _busy = false;
   bool _finishing = false;
@@ -72,16 +83,30 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _awake = ref.read(screenAwakeProvider);
     // The screen staying on is a convenience; never let it break the workout.
     unawaited(_awake.enable().catchError((_) {}));
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+      _tick();
     });
+  }
+
+  /// Ends a rest whose time has passed and refreshes the clocks.
+  void _tick() {
+    if (!mounted) return;
+    unawaited(ref.read(restControllerProvider.notifier).expireIfDue());
+    setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _tick();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
     unawaited(_awake.disable().catchError((_) {}));
     super.dispose();
@@ -91,6 +116,10 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
   Future<String?> _completeFromController() async {
     if (_busy || _finishing) return null;
     final session = ref.read(workoutSessionProvider);
+    if (_resting()) {
+      final left = ref.read(restControllerProvider.notifier).remaining;
+      return 'Resting — ${formatCountdown(left)} left';
+    }
     final entry = _entryKey?.currentState;
     if (session.current == null || entry == null) {
       return 'Not ready to log a set yet';
@@ -105,8 +134,12 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
     return result == _Completed.saved ? '$label logged' : null;
   }
 
+  bool _resting() => ref
+      .read(restControllerProvider)
+      .isResting(ref.read(workoutClockProvider)());
+
   Future<_Completed> _complete(SetValues v, {bool warmup = false}) async {
-    if (_busy) return _Completed.failed;
+    if (_busy || _resting()) return _Completed.failed;
     setState(() => _busy = true);
     var result = _Completed.saved;
     try {
@@ -123,9 +156,16 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
       try {
         final name =
             ref.read(workoutSessionProvider).current?.exercise.name ?? '';
-        await ref
-            .read(restControllerProvider.notifier)
-            .start(rest, exerciseName: name);
+        // No rest after the last planned set of the workout, or for a 0 s rest.
+        final last = ref
+            .read(workoutSessionProvider)
+            .exercises
+            .every((e) => e.isFinished);
+        if (rest > Duration.zero && !last) {
+          await ref
+              .read(restControllerProvider.notifier)
+              .start(rest, exerciseName: name);
+        }
         await ref.read(workoutServiceProvider).update(name);
       } catch (e) {
         result = _Completed.savedAlarmFailed;
@@ -293,7 +333,18 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
       onCompleteSet: _completeFromController,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(cur?.exercise.name ?? 'Workout'),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(cur?.exercise.name ?? 'Workout'),
+              if (session.startedAt case final started?)
+                Text(
+                  '⏱ ${formatElapsed(ref.read(workoutClockProvider)().difference(started))}',
+                  key: const Key('workout-clock'),
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+            ],
+          ),
           actions: [
             TextButton(
               key: const Key('finish-workout'),
@@ -361,8 +412,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
     final setIndex = session.currentSetIndex;
     final allDone = session.exercises.every((e) => e.isFinished);
     final remaining = ref.read(restControllerProvider.notifier).remaining;
-    final showRest =
-        rest.isActive && (rest.isPaused || remaining > Duration.zero);
+    final showRest = rest.isResting(ref.read(workoutClockProvider)());
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -388,6 +438,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
           },
         ),
         if (showRest) _restPanel(theme, remaining, rest),
+        _howTo(cur, setIndex),
         const SizedBox(height: 16),
         // Fields are seeded only once the unit and last-session data have
         // both resolved, so prefill never flashes defaults.
@@ -416,6 +467,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
                     type: cur.exercise.setType,
                     unit: unit,
                     busy: _busy,
+                    locked: showRest,
                     initial: suggestion.values,
                     onDone: _complete,
                   ),
@@ -442,6 +494,18 @@ class _State extends ConsumerState<ActiveWorkoutScreen> {
           ),
         ],
       ],
+    );
+  }
+
+  /// Open on the first set of an exercise, closed afterwards, unless the
+  /// owner toggled it.
+  Widget _howTo(SessionExercise cur, int setIndex) {
+    final open = ref.watch(howToOpenProvider)[cur.exercise.id] ?? setIndex == 0;
+    return HowToCard(
+      exercise: cur.exercise,
+      expanded: open,
+      onToggle: () =>
+          ref.read(howToOpenProvider.notifier).set(cur.exercise.id, !open),
     );
   }
 

@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:record_to_fit/data/db.dart';
 import 'package:record_to_fit/data/providers.dart';
 import 'package:record_to_fit/platform/rest_alarm.dart';
 import 'package:record_to_fit/ui/workout/rest_controller.dart';
@@ -17,17 +20,21 @@ void main() {
   late FakeAlarm alarm;
   late DateTime now;
   late ProviderContainer c;
+  late AppDatabase db;
 
   setUp(() {
     alarm = FakeAlarm();
+    db = AppDatabase.forTesting();
     now = DateTime(2026, 11, 22, 10);
     c = ProviderContainer(
       overrides: [
+        databaseProvider.overrideWithValue(db),
         restAlarmProvider.overrideWithValue(alarm),
         workoutClockProvider.overrideWithValue(() => now),
       ],
     );
     addTearDown(c.dispose);
+    addTearDown(db.close);
   });
 
   String at(int s) =>
@@ -76,5 +83,150 @@ void main() {
     expect(alarm.calls, ['cancel']);
     expect(c.read(restControllerProvider).isActive, isFalse);
     expect(r.remaining, Duration.zero);
+  });
+  ProviderContainer fresh() {
+    final next = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        restAlarmProvider.overrideWithValue(alarm),
+        workoutClockProvider.overrideWithValue(() => now),
+      ],
+    );
+    addTearDown(next.dispose);
+    return next;
+  }
+
+  Future<String?> saved() => c.read(settingsRepoProvider).restCurrent();
+
+  test('isResting follows the wall clock', () async {
+    final r = c.read(restControllerProvider.notifier);
+    await r.start(const Duration(seconds: 60), exerciseName: 'Bench');
+    final s = c.read(restControllerProvider);
+    expect(s.isResting(now), isTrue);
+    expect(s.isResting(now.add(const Duration(seconds: 59))), isTrue);
+    expect(s.isResting(now.add(const Duration(seconds: 60))), isFalse);
+    await r.pause();
+    expect(
+      c
+          .read(restControllerProvider)
+          .isResting(now.add(const Duration(hours: 1))),
+      isTrue,
+    );
+    expect(const RestState().isResting(now), isFalse);
+  });
+
+  test('expireIfDue ends a passed rest without touching the alarm', () async {
+    final r = c.read(restControllerProvider.notifier);
+    await r.start(
+      const Duration(seconds: 60),
+      exerciseName: 'Bench',
+      workoutId: 7,
+    );
+    alarm.calls.clear();
+    now = now.add(const Duration(seconds: 59));
+    await r.expireIfDue();
+    expect(c.read(restControllerProvider).isActive, isTrue);
+    now = now.add(const Duration(seconds: 1));
+    await r.expireIfDue();
+    expect(c.read(restControllerProvider).isActive, isFalse);
+    expect(alarm.calls, isEmpty);
+    expect(await saved(), isNull);
+  });
+
+  test('every change is saved and cancel clears it', () async {
+    final r = c.read(restControllerProvider.notifier);
+    await r.start(
+      const Duration(seconds: 60),
+      exerciseName: 'Bench',
+      workoutId: 7,
+    );
+    expect(jsonDecode((await saved())!), {
+      'workoutId': 7,
+      'exercise': 'Bench',
+      'endsAt': now.add(const Duration(seconds: 60)).toIso8601String(),
+    });
+    await r.addSeconds(30);
+    expect(
+      (jsonDecode((await saved())!) as Map)['endsAt'],
+      now.add(const Duration(seconds: 90)).toIso8601String(),
+    );
+    await r.pause();
+    expect((jsonDecode((await saved())!) as Map)['pausedRemainingMs'], 90000);
+    await r.cancel();
+    expect(await saved(), isNull);
+  });
+
+  test('restore brings back a running rest and re-arms the alarm', () async {
+    await c
+        .read(restControllerProvider.notifier)
+        .start(
+          const Duration(seconds: 60),
+          exerciseName: 'Bench',
+          workoutId: 7,
+        );
+    now = now.add(const Duration(seconds: 20));
+    alarm.calls.clear();
+    final c2 = fresh();
+    await c2.read(restControllerProvider.notifier).restore(7);
+    expect(
+      c2.read(restControllerProvider.notifier).remaining,
+      const Duration(seconds: 40),
+    );
+    expect(c2.read(restControllerProvider).isResting(now), isTrue);
+    expect(alarm.calls, [
+      'schedule ${now.add(const Duration(seconds: 40)).toIso8601String()} Bench',
+    ]);
+  });
+
+  test('restore keeps a paused rest paused without an alarm', () async {
+    final r = c.read(restControllerProvider.notifier);
+    await r.start(
+      const Duration(seconds: 60),
+      exerciseName: 'Bench',
+      workoutId: 7,
+    );
+    now = now.add(const Duration(seconds: 15));
+    await r.pause();
+    now = now.add(const Duration(hours: 1));
+    alarm.calls.clear();
+    final c2 = fresh();
+    await c2.read(restControllerProvider.notifier).restore(7);
+    expect(c2.read(restControllerProvider).isPaused, isTrue);
+    expect(
+      c2.read(restControllerProvider.notifier).remaining,
+      const Duration(seconds: 45),
+    );
+    expect(alarm.calls, isEmpty);
+  });
+
+  test('restore drops a rest that already ended', () async {
+    await c
+        .read(restControllerProvider.notifier)
+        .start(
+          const Duration(seconds: 60),
+          exerciseName: 'Bench',
+          workoutId: 7,
+        );
+    now = now.add(const Duration(seconds: 61));
+    alarm.calls.clear();
+    final c2 = fresh();
+    await c2.read(restControllerProvider.notifier).restore(7);
+    expect(c2.read(restControllerProvider).isActive, isFalse);
+    expect(alarm.calls, isEmpty);
+    expect(await saved(), isNull);
+  });
+
+  test('restore ignores a rest saved for another workout', () async {
+    await c
+        .read(restControllerProvider.notifier)
+        .start(
+          const Duration(seconds: 60),
+          exerciseName: 'Bench',
+          workoutId: 7,
+        );
+    final c2 = fresh();
+    await c2.read(restControllerProvider.notifier).restore(8);
+    expect(c2.read(restControllerProvider).isActive, isFalse);
+    expect(await saved(), isNull);
   });
 }

@@ -48,12 +48,16 @@ class SessionExercise {
 class WorkoutSessionState {
   const WorkoutSessionState({
     this.workoutId,
+    this.startedAt,
     this.exercises = const [],
     this.currentOrder = 0,
   });
 
   /// Null until a workout has been started or resumed.
   final int? workoutId;
+
+  /// When the workout began (stored), for the workout clock.
+  final DateTime? startedAt;
   final List<SessionExercise> exercises;
   final int currentOrder;
 
@@ -82,6 +86,7 @@ class WorkoutSessionState {
     int? currentOrder,
   }) => WorkoutSessionState(
     workoutId: workoutId,
+    startedAt: startedAt,
     exercises: exercises ?? this.exercises,
     currentOrder: currentOrder ?? this.currentOrder,
   );
@@ -100,6 +105,7 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     requestReminderRebuild(ref);
     state = WorkoutSessionState(
       workoutId: workoutId,
+      startedAt: await _startedAt(workoutId),
       exercises: [
         for (var i = 0; i < routine.items.length; i++)
           _fromItem(routine.items[i].$1, routine.items[i].$2, i),
@@ -110,7 +116,10 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
   Future<void> startEmpty() async {
     final workoutId = await ref.read(workoutRepoProvider).start();
     requestReminderRebuild(ref);
-    state = WorkoutSessionState(workoutId: workoutId);
+    state = WorkoutSessionState(
+      workoutId: workoutId,
+      startedAt: await _startedAt(workoutId),
+    );
   }
 
   /// Rebuilds the session from the database after an app restart.
@@ -160,6 +169,7 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     final first = exercises.indexWhere((e) => !e.isFinished);
     state = WorkoutSessionState(
       workoutId: workoutId,
+      startedAt: workout.startedAt,
       exercises: exercises,
       currentOrder: first < 0 ? 0 : first,
     );
@@ -321,6 +331,14 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
       if (!list[i].isFinished) return i;
     }
     return from;
+  }
+
+  Future<DateTime> _startedAt(int workoutId) async {
+    final db = ref.read(databaseProvider);
+    final w = await (db.select(
+      db.workouts,
+    )..where((w) => w.id.equals(workoutId))).getSingle();
+    return w.startedAt;
   }
 
   Future<Exercise> _exercise(String id) {

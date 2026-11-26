@@ -59,6 +59,12 @@ class RestTimer {
     _endsAt = _clock().add(paused);
   }
 
+  /// Puts the timer back into a saved state (running or paused).
+  void restore({DateTime? endsAt, Duration? pausedRemaining}) {
+    _endsAt = pausedRemaining == null ? endsAt : null;
+    _pausedRemaining = pausedRemaining;
+  }
+
   void cancel() {
     _endsAt = null;
     _pausedRemaining = null;

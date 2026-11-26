@@ -77,6 +77,7 @@ Future<void> resumeWorkout(
 ) async {
   if (ref.read(workoutSessionProvider).workoutId != workoutId) {
     await ref.read(workoutSessionProvider.notifier).resume(workoutId);
+    await ref.read(restControllerProvider.notifier).restore(workoutId);
   }
   await ref.read(workoutServiceProvider).start('Workout in progress');
   if (!context.mounted) return;
