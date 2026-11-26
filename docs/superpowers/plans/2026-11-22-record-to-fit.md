@@ -1053,3 +1053,17 @@ test('needs respected and recent ids avoided', () {
 - [ ] **Step 2 failing tests:** `contentFor(RestCountdown)` → usesChronometer true, countDown true, when = endsAt, title "Rest", body "Next: Bench Press · set 3 of 4"; `RestPaused` → no chronometer, body "Rest paused · 0:45 left"; `WorkoutClock` → chronometer count-up from startedAt, body "Bench Press · set 2 of 4"; ad-hoc → "Next: Bench Press"; fake service receives the right notice on rest start, +30 s, pause, skip, set logged, finish (stop).
 - [ ] **Step 3–4:** RED → implement → GREEN; full suite; release-style `flutter build apk --debug`; check the merged manifest.
 - [ ] **Step 5:** Checklist lines (start rest, switch to YouTube, pull down shade → countdown ticking; lock screen shows it; pause shows static text). Commit `feat: live ticking workout notification`.
+
+---
+
+# Addendum 8 — Exercise queue strip
+
+**Spec:** `docs/superpowers/specs/2026-11-26-exercise-queue-design.md`
+
+### Task 28: Now / Next queue strip + full queue sheet
+
+**Files:** Create `lib/ui/workout/exercise_queue.dart`; Modify `lib/domain/workout_session.dart` (expose `int? nextUnfinishedAfter(WorkoutSessionState s)` used by both advance and the strip), `lib/ui/workout/active_workout_screen.dart`; Tests `test/domain/workout_session_test.dart` (extend), `test/ui/exercise_queue_test.dart`.
+
+- [ ] **Step 1 failing tests:** `nextUnfinishedAfter`: middle → next; skips finished; wraps to earlier unfinished; current is the only unfinished → null; all finished → null. Widget: strip shows Now name + "set 2 of 4" and Next name + "3 sets × 10"; last unfinished → "Last exercise 🏁"; all finished → no strip; tap Next → current exercise changes (also during rest, fields stay locked); expand → sheet lists all exercises with ✓ for finished and tapping a row goes to it.
+- [ ] **Step 2–4:** RED → implement (advance logic in the session must use the same function — refactor, existing session tests stay green) → GREEN; full suite; debug build.
+- [ ] **Step 5:** Commit `feat: exercise queue on the workout screen`.
