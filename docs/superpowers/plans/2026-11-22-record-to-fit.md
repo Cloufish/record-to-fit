@@ -1010,3 +1010,46 @@ test('needs respected and recent ids avoided', () {
 - [ ] **Step 1 failing tests:** hit 3×10 at 80 kg → 82.5 kg + hint "↑ +2.5 kg — you hit 3 × 10 last time"; one set 9 reps → 80 kg, no hint; only 2 of 3 target sets done → no hint; no routine target → no hint; bodyweight 3×12 hit → 13 reps; timed 3×30 s hit → 35 s; assisted 20 kg hit → 17.5 kg (floor 0); lb user step 5 lb; disabled → no hint; warm-ups ignored; widget: hint text shown on the active screen and controller A logs 82.5.
 - [ ] **Step 2–4:** RED → implement → GREEN; full suite; debug build.
 - [ ] **Step 5:** Commit `feat: progression hints`.
+
+---
+
+# Addendum 7 — Workout screen, live notification & library categories
+
+**Spec:** `docs/superpowers/specs/2026-11-26-workout-screen-and-library-design.md` (incl. "Settled after builder review"). Order: Task 25 → 26 → 27.
+
+### Task 25: Library categories, Warm-up / Cool-down tags and chips
+
+**Files:** Create `tool/gen_routine_phase.dart` (one-off rule generator), `assets/exercises/routine_phase.json`, `lib/domain/routine_phase.dart`; Modify `lib/domain/exercise_filter.dart`, `lib/ui/library/exercise_browser.dart`, `lib/data/providers.dart`, `pubspec.yaml`; Tests `test/domain/routine_phase_test.dart`, `test/domain/exercise_filter_test.dart`, `test/ui/exercise_browser_phase_test.dart`, `test/assets_manifest_test.dart`.
+
+**Interfaces:** `enum RoutinePhase { warmup, cooldown }`; `Set<RoutinePhase> phasesFor(String exerciseId, Map<String, Set<RoutinePhase>> tags)`; `routinePhaseTagsProvider` (asset loader); `ExerciseFilter` gains `Set<RoutinePhase> phases` (empty = off) and default `categories` = all categories; `bool matches(Exercise e, {Map<String, Set<RoutinePhase>> tags})` — phases non-empty ⇒ exercise must have any selected phase, and the category filter is ignored; otherwise unchanged. Category label helper `categoryLabel(String)` ("Strength", "Stretching", "Plyometrics", "Cardio", "Powerlifting", "Olympic weightlifting", "Strongman").
+
+- [ ] **Step 1 failing tests:** default filter shows stretching and cardio; phase chip Warm-up shows all cardio + tagged dynamic moves and hides untagged; both chips = union; chip overrides category deselection; chip ANDs with search/muscle; custom exercises hidden while a chip is on; asset: every id exists in exercises.json, values ⊆ {warmup,cooldown}, every cardio id has warmup, ≥ 80 cooldown entries; row shows "Stretching · Cool-down".
+- [ ] **Step 2–4:** RED → generate the tag list with the rule (warm-up keywords: circles, swing, rotation, jumping jack, high knee, march, skip, dynamic, walk, jog, butt kick, inchworm, world's greatest; all cardio → warmup; stretching default → cooldown; SMR/foam → cooldown), hand-check obvious misfits, commit the JSON → implement → GREEN; full suite; debug build.
+- [ ] **Step 5:** Commit `feat: library categories and warm-up/cool-down filters`.
+
+### Task 26: How-to card, rest lock, workout clock, persisted rest
+
+**Files:** Modify `lib/ui/workout/active_workout_screen.dart`, `lib/ui/workout/rest_controller.dart`, `lib/ui/workout/controller_input.dart`, `lib/domain/workout_session.dart` (if needed), `lib/data/settings_repo.dart` or workout persistence for rest state; Create `lib/ui/workout/how_to_card.dart`; reuse Library detail pieces (images, instructions, Search on YouTube via `linkOpenerProvider`). Tests `test/ui/rest_lock_test.dart`, `test/ui/how_to_card_test.dart`, `test/ui/rest_controller_test.dart` (extend), controller tests (extend).
+
+**Interfaces:**
+- `RestState` exposes `bool isResting(DateTime now)` = active && (paused || endsAt > now); rest ends itself when `now ≥ endsAt` (no tap); evaluated on the 1 s ticker and on app resume.
+- Rest persistence: `RestController` saves `{workoutId, endsAt | pausedRemainingMs}` on every change (SettingsRepo key `rest.current`, JSON) and restores it in `resume(workoutId)`; cleared on cancel/skip/finish/discard.
+- No rest after the last planned set of the whole workout (show Finish).
+- `HowToCard(exercise)` — pictures, instructions, "Search on YouTube"; expanded on the first set of each exercise, collapsed afterwards; manual toggle kept for the rest of the workout (in-memory map exerciseId → expanded).
+- Workout clock text `⏱ mm:ss` / `h:mm:ss` from `Workout.startedAt`.
+- Controller: Complete set ignored while resting → snackbar "Resting — 1:24 left".
+
+- [ ] **Step 1 failing tests:** after Done the weight/reps fields are disabled and Done is hidden; after rest elapses (fake clock) they're enabled with pre-filled values; Skip unlocks; rest 0 s → no lock; warm-up set locks; last planned set of the workout → no rest, Finish shown; controller A during rest logs nothing and shows "Resting —"; app restart mid-rest (new container, same DB/settings) restores remaining rest and lock; restart after rest end → unlocked; clock shows elapsed from startedAt; How-to card expanded on set 1, collapsed on set 2, toggle persists; YouTube button opens the fake opener; skip/switch exercise still possible during rest.
+- [ ] **Step 2–4:** RED → implement → GREEN; full suite; debug build.
+- [ ] **Step 5:** Commit `feat: rest lock, workout clock and how-to card`.
+
+### Task 27: Live ticking notification
+
+**Files:** Modify `lib/platform/workout_service.dart` (and/or move to `flutter_local_notifications` foreground service), `lib/ui/workout/rest_controller.dart` / active screen call sites, `android/app/src/main/AndroidManifest.xml` if the service changes; Tests `test/platform/workout_notification_test.dart`.
+
+**Interfaces:** `WorkoutService.show(WorkoutNotice notice)` where `sealed class WorkoutNotice` = `RestCountdown(endsAt, nextLabel)` | `RestPaused(remaining, nextLabel)` | `WorkoutClock(startedAt, label)`; a pure `NotificationContent contentFor(WorkoutNotice n)` (title, body, usesChronometer, countDown, whenEpochMs) unit-tested; called on every rest/set/exercise change; notification id 500, tap opens the workout screen.
+
+- [ ] **Step 1:** Spike: check in the pub cache whether `flutter_foreground_task` can set chronometer/when/countdown on its notification. If not, plan the move to `flutter_local_notifications` `AndroidFlutterLocalNotificationsPlugin.startForegroundService` (foregroundServiceTypes specialUse, ongoing, id 500, same channel) and remove the old service cleanly (manifest entries, permissions kept). Record the decision in the report.
+- [ ] **Step 2 failing tests:** `contentFor(RestCountdown)` → usesChronometer true, countDown true, when = endsAt, title "Rest", body "Next: Bench Press · set 3 of 4"; `RestPaused` → no chronometer, body "Rest paused · 0:45 left"; `WorkoutClock` → chronometer count-up from startedAt, body "Bench Press · set 2 of 4"; ad-hoc → "Next: Bench Press"; fake service receives the right notice on rest start, +30 s, pause, skip, set logged, finish (stop).
+- [ ] **Step 3–4:** RED → implement → GREEN; full suite; release-style `flutter build apk --debug`; check the merged manifest.
+- [ ] **Step 5:** Checklist lines (start rest, switch to YouTube, pull down shade → countdown ticking; lock screen shows it; pause shows static text). Commit `feat: live ticking workout notification`.
