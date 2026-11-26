@@ -14,7 +14,6 @@ import '../../domain/prefill.dart';
 import '../../domain/units.dart';
 import '../../domain/workout_session.dart';
 import '../../platform/screen_awake.dart';
-import '../../platform/workout_service.dart';
 import '../routines/exercise_picker.dart';
 import 'rest_controller.dart';
 import 'set_entry.dart';
@@ -166,7 +165,6 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
               .read(restControllerProvider.notifier)
               .start(rest, exerciseName: name);
         }
-        await ref.read(workoutServiceProvider).update(name);
       } catch (e) {
         result = _Completed.savedAlarmFailed;
         _say("Rest alarm couldn't be set: $e");
@@ -223,7 +221,6 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     final workouts = ref.read(workoutRepoProvider);
     final now = ref.read(workoutClockProvider)();
     await ref.read(workoutSessionProvider.notifier).finish();
-    await ref.read(workoutServiceProvider).stop();
     // Celebrate when this workout is what pushed the streak onto a milestone.
     int? milestone;
     try {

@@ -7,6 +7,7 @@ import 'package:record_to_fit/app_shell.dart';
 import 'package:record_to_fit/data/db.dart';
 import 'package:record_to_fit/data/providers.dart';
 import 'package:record_to_fit/data/routine_repo.dart';
+import 'package:record_to_fit/data/settings_repo.dart';
 import 'package:record_to_fit/domain/set_type.dart';
 import 'package:record_to_fit/platform/permissions.dart';
 import 'package:record_to_fit/platform/rest_alarm.dart';
@@ -25,9 +26,7 @@ class _Alarm implements RestAlarmScheduler {
 
 class _Service implements WorkoutService {
   @override
-  Future<void> start(String title) async {}
-  @override
-  Future<void> update(String text) async {}
+  Future<void> show(WorkoutNotice notice) async {}
   @override
   Future<void> stop() async {}
 }
@@ -239,6 +238,49 @@ void main() {
     await settle(t);
     expect(find.text('Squat — set 1 of 3'), findsOneWidget);
     expect(fieldsEnabled(t), isFalse);
+    await teardown(t);
+  });
+
+  testWidgets('Go to exercise during rest keeps the lock', (t) async {
+    await RoutineRepo(db).addExercise(routineId, 'b');
+    await pumpShell(t);
+    await tapDone(t);
+    await t.tap(find.byKey(const Key('workout-menu')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Go to exercise'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Squat'));
+    await settle(t);
+    expect(find.text('Squat — set 1 of 3'), findsOneWidget);
+    expect(find.byKey(const Key('rest-panel')), findsOneWidget);
+    expect(fieldsEnabled(t), isFalse);
+    await teardown(t);
+  });
+
+  Future<String?> savedRest(WidgetTester t) async =>
+      await t.runAsync<String?>(() => SettingsRepo(db).restCurrent());
+
+  testWidgets('Finish clears the saved rest', (t) async {
+    await pumpShell(t);
+    await tapDone(t);
+    expect(await savedRest(t), isNotNull);
+    await t.tap(find.byKey(const Key('finish-workout')));
+    await settle(t);
+    expect(await savedRest(t), isNull);
+    await teardown(t);
+  });
+
+  testWidgets('Discard clears the saved rest', (t) async {
+    await pumpShell(t);
+    await tapDone(t);
+    expect(await savedRest(t), isNotNull);
+    await t.tap(find.byKey(const Key('workout-menu')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Discard workout'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(FilledButton, 'Discard'));
+    await settle(t);
+    expect(await savedRest(t), isNull);
     await teardown(t);
   });
 

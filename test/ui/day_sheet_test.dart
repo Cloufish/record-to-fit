@@ -33,9 +33,7 @@ class _NoopAlarm implements RestAlarmScheduler {
 
 class _NoopService implements WorkoutService {
   @override
-  Future<void> start(String title) async {}
-  @override
-  Future<void> update(String text) async {}
+  Future<void> show(WorkoutNotice notice) async {}
   @override
   Future<void> stop() async {}
 }

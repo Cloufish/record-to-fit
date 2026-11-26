@@ -21,9 +21,7 @@ class _ThrowingAlarm implements RestAlarmScheduler {
 class _Service implements WorkoutService {
   final calls = <String>[];
   @override
-  Future<void> start(String title) async => calls.add('start');
-  @override
-  Future<void> update(String text) async => calls.add('update');
+  Future<void> show(WorkoutNotice notice) async => calls.add('show');
   @override
   Future<void> stop() async => calls.add('stop');
 }

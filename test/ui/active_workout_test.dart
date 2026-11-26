@@ -28,9 +28,7 @@ class FakeAlarm implements RestAlarmScheduler {
 class FakeService implements WorkoutService {
   final calls = <String>[];
   @override
-  Future<void> start(String title) async => calls.add('start');
-  @override
-  Future<void> update(String text) async => calls.add('update');
+  Future<void> show(WorkoutNotice notice) async => calls.add('show');
   @override
   Future<void> stop() async => calls.add('stop');
 }
@@ -115,7 +113,7 @@ void main() {
     await settle(t);
 
     expect(find.text('Bench Press — set 1 of 3'), findsOneWidget);
-    expect(service.calls, ['start']);
+    expect(service.calls, ['show']);
 
     // Two presses in the same frame (before any rebuild): one set only.
     final done = t.widget<FilledButton>(find.byKey(const Key('set-done')));

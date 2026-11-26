@@ -1,72 +1,142 @@
-import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'notifications.dart';
 
+/// What the ongoing workout notification should say.
+sealed class WorkoutNotice {
+  const WorkoutNotice();
+}
+
+/// A rest running until [endsAt]; [nextLabel] names the set that follows,
+/// e.g. "Bench Press · set 3 of 4" (or just the name for an ad-hoc exercise).
+class RestCountdown extends WorkoutNotice {
+  const RestCountdown({required this.endsAt, required this.nextLabel});
+  final DateTime endsAt;
+  final String nextLabel;
+}
+
+/// A paused rest with [remaining] left (shown as static text).
+class RestPaused extends WorkoutNotice {
+  const RestPaused({required this.remaining, required this.nextLabel});
+  final Duration remaining;
+  final String nextLabel;
+}
+
+/// Between sets: the workout clock counting up from [startedAt]; [label] is
+/// the current set, e.g. "Bench Press · set 2 of 4".
+class WorkoutClock extends WorkoutNotice {
+  const WorkoutClock({required this.startedAt, required this.label});
+  final DateTime startedAt;
+  final String label;
+}
+
+/// The notification text and chronometer settings for a [WorkoutNotice].
+class NotificationContent {
+  const NotificationContent({
+    required this.title,
+    required this.body,
+    this.usesChronometer = false,
+    this.countDown = false,
+    this.whenEpochMs,
+  });
+
+  final String title;
+  final String body;
+  final bool usesChronometer;
+  final bool countDown;
+
+  /// Chronometer base (and the shown time) in epoch milliseconds.
+  final int? whenEpochMs;
+
+  @override
+  bool operator ==(Object other) =>
+      other is NotificationContent &&
+      other.title == title &&
+      other.body == body &&
+      other.usesChronometer == usesChronometer &&
+      other.countDown == countDown &&
+      other.whenEpochMs == whenEpochMs;
+
+  @override
+  int get hashCode =>
+      Object.hash(title, body, usesChronometer, countDown, whenEpochMs);
+}
+
+String _minutesSeconds(Duration d) {
+  final s = d.inSeconds;
+  return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+}
+
+NotificationContent contentFor(WorkoutNotice n) => switch (n) {
+  RestCountdown() => NotificationContent(
+    title: 'Rest',
+    body: 'Next: ${n.nextLabel}',
+    usesChronometer: true,
+    countDown: true,
+    whenEpochMs: n.endsAt.millisecondsSinceEpoch,
+  ),
+  RestPaused() => NotificationContent(
+    title: 'Rest',
+    body: 'Rest paused · ${_minutesSeconds(n.remaining)} left',
+  ),
+  WorkoutClock() => NotificationContent(
+    title: 'Workout in progress',
+    body: n.label,
+    usesChronometer: true,
+    whenEpochMs: n.startedAt.millisecondsSinceEpoch,
+  ),
+};
+
 /// Keeps the process alive during a workout via an ongoing notification.
 abstract class WorkoutService {
-  Future<void> start(String title);
-  Future<void> update(String text);
+  /// Shows [notice]; the first call starts the foreground service.
+  Future<void> show(WorkoutNotice notice);
   Future<void> stop();
 }
 
-class ForegroundWorkoutService implements WorkoutService {
-  static const _title = 'Workout in progress';
-  bool _configured = false;
+/// Foreground service of `flutter_local_notifications`, whose notification
+/// supports the system chronometer (so it ticks while the app is frozen).
+class LocalNotificationsWorkoutService implements WorkoutService {
+  static const channelId = 'workout_service';
 
-  void _configure() {
-    if (_configured) return;
-    FlutterForegroundTask.init(
-      androidNotificationOptions: AndroidNotificationOptions(
-        channelId: 'workout_service',
-        channelName: 'Workout in progress',
+  @override
+  Future<void> show(WorkoutNotice notice) async {
+    final content = contentFor(notice);
+    final android = await androidNotifications();
+    if (android == null) return;
+    await android.startForegroundService(
+      id: workoutServiceNotificationId,
+      title: content.title,
+      body: content.body,
+      payload: openWorkoutPayload,
+      startType: AndroidServiceStartType.startNotSticky,
+      foregroundServiceTypes: {
+        AndroidServiceForegroundType.foregroundServiceTypeSpecialUse,
+      },
+      notificationDetails: AndroidNotificationDetails(
+        channelId,
+        'Workout in progress',
         channelDescription: 'Shown while a workout is active',
-        channelImportance: NotificationChannelImportance.LOW,
-        priority: NotificationPriority.LOW,
+        importance: Importance.low,
+        priority: Priority.low,
+        ongoing: true,
         onlyAlertOnce: true,
+        showWhen: content.usesChronometer,
+        when: content.whenEpochMs,
+        usesChronometer: content.usesChronometer,
+        chronometerCountDown: content.countDown,
       ),
-      iosNotificationOptions: const IOSNotificationOptions(),
-      foregroundTaskOptions: ForegroundTaskOptions(
-        eventAction: ForegroundTaskEventAction.nothing(),
-        allowWakeLock: true,
-        allowAutoRestart: false,
-      ),
-    );
-    _configured = true;
-  }
-
-  @override
-  Future<void> start(String title) async {
-    _configure();
-    if (await FlutterForegroundTask.isRunningService) {
-      await update(title);
-      return;
-    }
-    await FlutterForegroundTask.startService(
-      serviceId: workoutServiceNotificationId,
-      serviceTypes: [ForegroundServiceTypes.specialUse],
-      notificationTitle: _title,
-      notificationText: title,
-    );
-  }
-
-  @override
-  Future<void> update(String text) async {
-    if (!await FlutterForegroundTask.isRunningService) return;
-    await FlutterForegroundTask.updateService(
-      notificationTitle: _title,
-      notificationText: text,
     );
   }
 
   @override
   Future<void> stop() async {
-    if (await FlutterForegroundTask.isRunningService) {
-      await FlutterForegroundTask.stopService();
-    }
+    final android = await androidNotifications();
+    await android?.stopForegroundService();
   }
 }
 
 final workoutServiceProvider = Provider<WorkoutService>(
-  (ref) => ForegroundWorkoutService(),
+  (ref) => LocalNotificationsWorkoutService(),
 );

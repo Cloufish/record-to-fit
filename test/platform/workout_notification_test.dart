@@ -1,0 +1,226 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:record_to_fit/data/db.dart';
+import 'package:record_to_fit/data/providers.dart';
+import 'package:record_to_fit/data/routine_repo.dart';
+import 'package:record_to_fit/domain/prefill.dart';
+import 'package:record_to_fit/domain/set_type.dart';
+import 'package:record_to_fit/domain/workout_session.dart';
+import 'package:record_to_fit/platform/rest_alarm.dart';
+import 'package:record_to_fit/platform/workout_service.dart';
+import 'package:record_to_fit/ui/workout/rest_controller.dart';
+import 'package:record_to_fit/ui/workout/workout_notice_sync.dart';
+
+class _Alarm implements RestAlarmScheduler {
+  @override
+  Future<void> scheduleAt(DateTime at, {required String exerciseName}) async {}
+  @override
+  Future<void> cancel() async {}
+}
+
+class _Service implements WorkoutService {
+  final shown = <WorkoutNotice>[];
+  final events = <String>[];
+  @override
+  Future<void> show(WorkoutNotice notice) async {
+    shown.add(notice);
+    events.add('show');
+  }
+
+  @override
+  Future<void> stop() async => events.add('stop');
+}
+
+void main() {
+  group('contentFor', () {
+    final end = DateTime.utc(2026, 11, 26, 10, 1, 30);
+    final start = DateTime.utc(2026, 11, 26, 9);
+
+    test('rest countdown: chronometer counting down to the end', () {
+      final c = contentFor(
+        RestCountdown(endsAt: end, nextLabel: 'Bench Press · set 3 of 4'),
+      );
+      expect(c.title, 'Rest');
+      expect(c.body, 'Next: Bench Press · set 3 of 4');
+      expect(c.usesChronometer, isTrue);
+      expect(c.countDown, isTrue);
+      expect(c.whenEpochMs, end.millisecondsSinceEpoch);
+    });
+
+    test('ad-hoc exercise: just the name', () {
+      final c = contentFor(
+        RestCountdown(endsAt: end, nextLabel: 'Bench Press'),
+      );
+      expect(c.body, 'Next: Bench Press');
+    });
+
+    test('paused rest: static text, no chronometer', () {
+      final c = contentFor(
+        const RestPaused(
+          remaining: Duration(seconds: 45),
+          nextLabel: 'Bench Press · set 3 of 4',
+        ),
+      );
+      expect(c.title, 'Rest');
+      expect(c.body, 'Rest paused · 0:45 left');
+      expect(c.usesChronometer, isFalse);
+      expect(c.countDown, isFalse);
+      expect(c.whenEpochMs, isNull);
+    });
+
+    test('workout clock: chronometer counting up from the start', () {
+      final c = contentFor(
+        WorkoutClock(startedAt: start, label: 'Bench Press · set 2 of 4'),
+      );
+      expect(c.title, 'Workout in progress');
+      expect(c.body, 'Bench Press · set 2 of 4');
+      expect(c.usesChronometer, isTrue);
+      expect(c.countDown, isFalse);
+      expect(c.whenEpochMs, start.millisecondsSinceEpoch);
+    });
+
+    test('equal notices give equal content', () {
+      expect(
+        contentFor(RestCountdown(endsAt: end, nextLabel: 'A')),
+        contentFor(RestCountdown(endsAt: end, nextLabel: 'A')),
+      );
+    });
+  });
+
+  group('notice sync', () {
+    late AppDatabase db;
+    late _Service service;
+    late ProviderContainer c;
+    late DateTime now;
+    late int routineId;
+
+    Future<void> addExercise(String id, String name) => db
+        .into(db.exercises)
+        .insert(
+          ExercisesCompanion.insert(
+            id: id,
+            name: name,
+            category: 'strength',
+            primaryMuscles: const ['chest'],
+            secondaryMuscles: const [],
+            instructions: const [],
+            images: const [],
+            setType: SetType.weightReps,
+            isCustom: false,
+          ),
+        );
+
+    setUp(() async {
+      now = DateTime(2026, 11, 26, 10);
+      db = AppDatabase.forTesting();
+      service = _Service();
+      await addExercise('a', 'Bench Press');
+      final routines = RoutineRepo(db);
+      routineId = await routines.create('Push Day');
+      await routines.addExercise(routineId, 'a');
+      final item = (await routines.get(routineId)).items.first.$1;
+      await routines.updateItem(
+        RoutineExercisesCompanion(
+          id: Value(item.id),
+          targetSets: const Value(4),
+          restSeconds: const Value(60),
+        ),
+      );
+      c = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          workoutClockProvider.overrideWithValue(() => now),
+          restAlarmProvider.overrideWithValue(_Alarm()),
+          workoutServiceProvider.overrideWithValue(service),
+        ],
+      );
+      addTearDown(c.dispose);
+      addTearDown(db.close);
+      c.read(workoutNoticeSyncProvider);
+    });
+
+    Future<void> settle() => pumpEventQueue();
+
+    Future<void> logSet() async {
+      final rest = await c
+          .read(workoutSessionProvider.notifier)
+          .completeSet(const SetValues(weightKg: 80, reps: 8));
+      await c
+          .read(restControllerProvider.notifier)
+          .start(rest, exerciseName: 'Bench Press');
+      await settle();
+    }
+
+    test(
+      'start shows the workout clock for the set about to be done',
+      () async {
+        await c
+            .read(workoutSessionProvider.notifier)
+            .startFromRoutine(routineId);
+        await settle();
+        final n = service.shown.single as WorkoutClock;
+        expect(n.label, 'Bench Press · set 1 of 4');
+        expect(n.startedAt, c.read(workoutSessionProvider).startedAt);
+      },
+    );
+
+    test(
+      'set logged: rest countdown; +30 s; pause; resume; skip; finish',
+      () async {
+        await c
+            .read(workoutSessionProvider.notifier)
+            .startFromRoutine(routineId);
+        await logSet();
+        final end = now.add(const Duration(seconds: 60));
+        var n = service.shown.last as RestCountdown;
+        expect(n.endsAt, end);
+        expect(n.nextLabel, 'Bench Press · set 2 of 4');
+
+        final rest = c.read(restControllerProvider.notifier);
+        await rest.addSeconds(30);
+        await settle();
+        n = service.shown.last as RestCountdown;
+        expect(n.endsAt, end.add(const Duration(seconds: 30)));
+
+        now = now.add(const Duration(seconds: 10));
+        await rest.pause();
+        await settle();
+        final p = service.shown.last as RestPaused;
+        expect(p.remaining, const Duration(seconds: 80));
+
+        await rest.resume();
+        await settle();
+        expect(service.shown.last, isA<RestCountdown>());
+
+        await rest.cancel();
+        await settle();
+        final clock = service.shown.last as WorkoutClock;
+        expect(clock.label, 'Bench Press · set 2 of 4');
+
+        await c.read(workoutSessionProvider.notifier).finish();
+        await settle();
+        expect(service.events.last, 'stop');
+        expect(service.events.where((e) => e == 'stop'), hasLength(1));
+      },
+    );
+
+    test('repeated identical state does not re-show', () async {
+      await c.read(workoutSessionProvider.notifier).startFromRoutine(routineId);
+      await settle();
+      final before = service.shown.length;
+      c.read(workoutSessionProvider.notifier).goToExercise(0);
+      await c.read(restControllerProvider.notifier).cancel();
+      await settle();
+      expect(service.shown, hasLength(before));
+    });
+
+    test('ad-hoc exercise shows the name only', () async {
+      await c.read(workoutSessionProvider.notifier).startEmpty();
+      await c.read(workoutSessionProvider.notifier).addExercise('a');
+      await settle();
+      final n = service.shown.last as WorkoutClock;
+      expect(n.label, 'Bench Press');
+    });
+  });
+}

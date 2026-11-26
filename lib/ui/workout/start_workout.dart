@@ -5,15 +5,14 @@ import '../../data/providers.dart';
 import '../../domain/workout_session.dart';
 import '../../platform/reminder_scheduler.dart';
 import '../../platform/permissions.dart';
-import '../../platform/workout_service.dart';
 import 'active_workout_screen.dart';
 import 'permission_checklist_screen.dart';
 import 'rest_controller.dart';
+import 'workout_notice_sync.dart';
 import 'workout_providers.dart';
 
-Future<void> _openActive(BuildContext context) => Navigator.of(context).push(
-  MaterialPageRoute<void>(builder: (_) => const ActiveWorkoutScreen()),
-);
+Future<void> _openActive(BuildContext context) => Navigator.of(context)
+    .push(MaterialPageRoute<void>(builder: (_) => const ActiveWorkoutScreen()));
 
 bool _starting = false;
 
@@ -59,13 +58,14 @@ Future<bool> _prepareAndStart(
     );
     if (ok != true || !context.mounted) return false;
   }
+  // The notification follows the session from here on.
+  ref.read(workoutNoticeSyncProvider);
   final session = ref.read(workoutSessionProvider.notifier);
   if (routineId == null) {
     await session.startEmpty();
   } else {
     await session.startFromRoutine(routineId);
   }
-  await ref.read(workoutServiceProvider).start('Workout in progress');
   return true;
 }
 
@@ -75,11 +75,11 @@ Future<void> resumeWorkout(
   WidgetRef ref,
   int workoutId,
 ) async {
+  ref.read(workoutNoticeSyncProvider);
   if (ref.read(workoutSessionProvider).workoutId != workoutId) {
     await ref.read(workoutSessionProvider.notifier).resume(workoutId);
     await ref.read(restControllerProvider.notifier).restore(workoutId);
   }
-  await ref.read(workoutServiceProvider).start('Workout in progress');
   if (!context.mounted) return;
   await _openActive(context);
 }
@@ -96,5 +96,4 @@ Future<void> discardUnfinished(WidgetRef ref, int workoutId) async {
     requestReminderRebuildFromUi(ref);
   }
   await ref.read(restControllerProvider.notifier).cancel();
-  await ref.read(workoutServiceProvider).stop();
 }

@@ -224,9 +224,11 @@ void main() {
           exerciseName: 'Bench',
           workoutId: 7,
         );
+    alarm.calls.clear();
     final c2 = fresh();
     await c2.read(restControllerProvider.notifier).restore(8);
     expect(c2.read(restControllerProvider).isActive, isFalse);
     expect(await saved(), isNull);
+    expect(alarm.calls, ['cancel']);
   });
 }

@@ -13,6 +13,7 @@ import 'ui/progress/progress_tab.dart';
 import 'ui/routines/routines_screen.dart';
 import 'ui/settings/settings_screen.dart';
 import 'ui/workout/start_workout.dart';
+import 'ui/workout/workout_notice_sync.dart';
 import 'ui/workout/workout_tab.dart';
 
 class AppShell extends ConsumerStatefulWidget {
@@ -119,6 +120,8 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    // Keeps the workout notification in step with the workout app-wide.
+    ref.watch(workoutNoticeSyncProvider);
     return Scaffold(
       body: IndexedStack(
         index: _index,

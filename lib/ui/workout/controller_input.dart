@@ -90,10 +90,7 @@ class _ControllerInputState extends ConsumerState<ControllerInput> {
     } catch (_) {}
   }
 
-  bool _restShown(RestState rest) =>
-      rest.isActive &&
-      (rest.isPaused ||
-          ref.read(restControllerProvider.notifier).remaining > Duration.zero);
+  bool _restShown(RestState rest) => rest.isResting(_now());
 
   Future<void> _run(ControllerAction action) async {
     _haptic();
