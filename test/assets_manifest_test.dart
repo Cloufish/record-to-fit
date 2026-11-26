@@ -59,4 +59,13 @@ void main() {
       isTrue,
     );
   });
+
+  test('routine_phase.json is declared in pubspec.yaml', () {
+    expect(
+      File('pubspec.yaml')
+          .readAsStringSync()
+          .contains('assets/exercises/routine_phase.json'),
+      isTrue,
+    );
+  });
 }

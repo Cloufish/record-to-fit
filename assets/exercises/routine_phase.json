@@ -1,0 +1,413 @@
+{
+ "90_90_Hamstring": [
+  "cooldown"
+ ],
+ "Adductor": [
+  "cooldown"
+ ],
+ "Adductor_Groin": [
+  "cooldown"
+ ],
+ "All_Fours_Quad_Stretch": [
+  "cooldown"
+ ],
+ "Ankle_Circles": [
+  "warmup"
+ ],
+ "Ankle_On_The_Knee": [
+  "cooldown"
+ ],
+ "Anterior_Tibialis-SMR": [
+  "cooldown"
+ ],
+ "Arm_Circles": [
+  "warmup"
+ ],
+ "Behind_Head_Chest_Stretch": [
+  "cooldown"
+ ],
+ "Bicycling": [
+  "warmup"
+ ],
+ "Bicycling_Stationary": [
+  "warmup"
+ ],
+ "Brachialis-SMR": [
+  "cooldown"
+ ],
+ "Calf_Stretch_Elbows_Against_Wall": [
+  "cooldown"
+ ],
+ "Calf_Stretch_Hands_Against_Wall": [
+  "cooldown"
+ ],
+ "Calves-SMR": [
+  "cooldown"
+ ],
+ "Cat_Stretch": [
+  "cooldown"
+ ],
+ "Chair_Leg_Extended_Stretch": [
+  "cooldown"
+ ],
+ "Chair_Lower_Back_Stretch": [
+  "cooldown"
+ ],
+ "Chair_Upper_Body_Stretch": [
+  "cooldown"
+ ],
+ "Chest_And_Front_Of_Shoulder_Stretch": [
+  "cooldown"
+ ],
+ "Chest_Stretch_on_Stability_Ball": [
+  "cooldown"
+ ],
+ "Childs_Pose": [
+  "cooldown"
+ ],
+ "Chin_To_Chest_Stretch": [
+  "cooldown"
+ ],
+ "Crossover_Reverse_Lunge": [
+  "warmup"
+ ],
+ "Dancers_Stretch": [
+  "cooldown"
+ ],
+ "Double_Leg_Butt_Kick": [
+  "warmup"
+ ],
+ "Dynamic_Back_Stretch": [
+  "warmup"
+ ],
+ "Dynamic_Chest_Stretch": [
+  "warmup"
+ ],
+ "Elbow_Circles": [
+  "warmup"
+ ],
+ "Elbows_Back": [
+  "cooldown"
+ ],
+ "Elliptical_Trainer": [
+  "warmup"
+ ],
+ "Fast_Skipping": [
+  "warmup"
+ ],
+ "Foot-SMR": [
+  "cooldown"
+ ],
+ "Frog_Hops": [
+  "warmup"
+ ],
+ "Front_Leg_Raises": [
+  "warmup"
+ ],
+ "Groin_and_Back_Stretch": [
+  "cooldown"
+ ],
+ "Groiners": [
+  "warmup"
+ ],
+ "Hamstring-SMR": [
+  "cooldown"
+ ],
+ "Hamstring_Stretch": [
+  "cooldown"
+ ],
+ "Hip_Circles_prone": [
+  "warmup"
+ ],
+ "Hug_A_Ball": [
+  "cooldown"
+ ],
+ "Hug_Knees_To_Chest": [
+  "cooldown"
+ ],
+ "IT_Band_and_Glute_Stretch": [
+  "cooldown"
+ ],
+ "Iliotibial_Tract-SMR": [
+  "cooldown"
+ ],
+ "Inchworm": [
+  "warmup"
+ ],
+ "Intermediate_Groin_Stretch": [
+  "cooldown"
+ ],
+ "Intermediate_Hip_Flexor_and_Quad_Stretch": [
+  "cooldown"
+ ],
+ "Iron_Crosses_stretch": [
+  "warmup"
+ ],
+ "Jogging_Treadmill": [
+  "warmup"
+ ],
+ "Knee_Across_The_Body": [
+  "cooldown"
+ ],
+ "Knee_Circles": [
+  "warmup"
+ ],
+ "Kneeling_Forearm_Stretch": [
+  "cooldown"
+ ],
+ "Kneeling_Hip_Flexor": [
+  "cooldown"
+ ],
+ "Latissimus_Dorsi-SMR": [
+  "cooldown"
+ ],
+ "Leg-Up_Hamstring_Stretch": [
+  "cooldown"
+ ],
+ "Looking_At_Ceiling": [
+  "cooldown"
+ ],
+ "Lower_Back-SMR": [
+  "cooldown"
+ ],
+ "Lower_Back_Curl": [
+  "cooldown"
+ ],
+ "Lying_Bent_Leg_Groin": [
+  "cooldown"
+ ],
+ "Lying_Crossover": [
+  "cooldown"
+ ],
+ "Lying_Glute": [
+  "cooldown"
+ ],
+ "Lying_Hamstring": [
+  "cooldown"
+ ],
+ "Lying_Prone_Quadriceps": [
+  "cooldown"
+ ],
+ "Middle_Back_Stretch": [
+  "cooldown"
+ ],
+ "Neck-SMR": [
+  "cooldown"
+ ],
+ "On-Your-Back_Quad_Stretch": [
+  "cooldown"
+ ],
+ "On_Your_Side_Quad_Stretch": [
+  "cooldown"
+ ],
+ "One_Arm_Against_Wall": [
+  "cooldown"
+ ],
+ "One_Half_Locust": [
+  "cooldown"
+ ],
+ "One_Handed_Hang": [
+  "cooldown"
+ ],
+ "One_Knee_To_Chest": [
+  "cooldown"
+ ],
+ "Overhead_Lat": [
+  "cooldown"
+ ],
+ "Overhead_Stretch": [
+  "cooldown"
+ ],
+ "Overhead_Triceps": [
+  "cooldown"
+ ],
+ "Pelvic_Tilt_Into_Bridge": [
+  "cooldown"
+ ],
+ "Peroneals-SMR": [
+  "cooldown"
+ ],
+ "Peroneals_Stretch": [
+  "cooldown"
+ ],
+ "Piriformis-SMR": [
+  "cooldown"
+ ],
+ "Posterior_Tibialis_Stretch": [
+  "cooldown"
+ ],
+ "Prowler_Sprint": [
+  "warmup"
+ ],
+ "Pyramid": [
+  "cooldown"
+ ],
+ "Quad_Stretch": [
+  "cooldown"
+ ],
+ "Quadriceps-SMR": [
+  "cooldown"
+ ],
+ "Rear_Leg_Raises": [
+  "warmup"
+ ],
+ "Recumbent_Bike": [
+  "warmup"
+ ],
+ "Rhomboids-SMR": [
+  "cooldown"
+ ],
+ "Rope_Jumping": [
+  "warmup"
+ ],
+ "Round_The_World_Shoulder_Stretch": [
+  "warmup"
+ ],
+ "Rowing_Stationary": [
+  "warmup"
+ ],
+ "Runners_Stretch": [
+  "cooldown"
+ ],
+ "Running_Treadmill": [
+  "warmup"
+ ],
+ "Scissor_Kick": [
+  "warmup"
+ ],
+ "Seated_Biceps": [
+  "cooldown"
+ ],
+ "Seated_Calf_Stretch": [
+  "cooldown"
+ ],
+ "Seated_Floor_Hamstring_Stretch": [
+  "cooldown"
+ ],
+ "Seated_Front_Deltoid": [
+  "cooldown"
+ ],
+ "Seated_Glute": [
+  "cooldown"
+ ],
+ "Seated_Hamstring": [
+  "cooldown"
+ ],
+ "Seated_Hamstring_and_Calf_Stretch": [
+  "cooldown"
+ ],
+ "Seated_Overhead_Stretch": [
+  "cooldown"
+ ],
+ "Shoulder_Circles": [
+  "warmup"
+ ],
+ "Shoulder_Stretch": [
+  "cooldown"
+ ],
+ "Side-Lying_Floor_Stretch": [
+  "cooldown"
+ ],
+ "Side_Leg_Raises": [
+  "warmup"
+ ],
+ "Side_Lying_Groin_Stretch": [
+  "cooldown"
+ ],
+ "Side_Neck_Stretch": [
+  "cooldown"
+ ],
+ "Side_Wrist_Pull": [
+  "cooldown"
+ ],
+ "Single_Leg_Butt_Kick": [
+  "warmup"
+ ],
+ "Sit_Squats": [
+  "warmup"
+ ],
+ "Skating": [
+  "warmup"
+ ],
+ "Spinal_Stretch": [
+  "cooldown"
+ ],
+ "Split_Squats": [
+  "warmup"
+ ],
+ "Stairmaster": [
+  "warmup"
+ ],
+ "Standing_Biceps_Stretch": [
+  "cooldown"
+ ],
+ "Standing_Elevated_Quad_Stretch": [
+  "cooldown"
+ ],
+ "Standing_Gastrocnemius_Calf_Stretch": [
+  "cooldown"
+ ],
+ "Standing_Hamstring_and_Calf_Stretch": [
+  "cooldown"
+ ],
+ "Standing_Hip_Circles": [
+  "warmup"
+ ],
+ "Standing_Hip_Flexors": [
+  "cooldown"
+ ],
+ "Standing_Lateral_Stretch": [
+  "cooldown"
+ ],
+ "Standing_Pelvic_Tilt": [
+  "cooldown"
+ ],
+ "Standing_Soleus_And_Achilles_Stretch": [
+  "cooldown"
+ ],
+ "Standing_Toe_Touches": [
+  "cooldown"
+ ],
+ "Step_Mill": [
+  "warmup"
+ ],
+ "The_Straddle": [
+  "cooldown"
+ ],
+ "Toe_Touchers": [
+  "cooldown"
+ ],
+ "Torso_Rotation": [
+  "warmup"
+ ],
+ "Trail_Running_Walking": [
+  "warmup"
+ ],
+ "Tricep_Side_Stretch": [
+  "cooldown"
+ ],
+ "Triceps_Stretch": [
+  "cooldown"
+ ],
+ "Upper_Back-Leg_Grab": [
+  "cooldown"
+ ],
+ "Upper_Back_Stretch": [
+  "cooldown"
+ ],
+ "Upward_Stretch": [
+  "cooldown"
+ ],
+ "Walking_Treadmill": [
+  "warmup"
+ ],
+ "Windmills": [
+  "warmup"
+ ],
+ "Worlds_Greatest_Stretch": [
+  "warmup"
+ ],
+ "Wrist_Circles": [
+  "warmup"
+ ]
+}

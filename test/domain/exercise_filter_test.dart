@@ -2,9 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:record_to_fit/data/db.dart';
 import 'package:record_to_fit/domain/exercise_filter.dart';
 import 'package:record_to_fit/domain/muscles.dart';
+import 'package:record_to_fit/domain/routine_phase.dart';
 import 'package:record_to_fit/domain/set_type.dart';
 
 Exercise ex({
+  String id = 'x',
   String name = 'Bench Press',
   String category = 'strength',
   String? equipment = 'barbell',
@@ -12,7 +14,7 @@ Exercise ex({
   List<String> secondary = const [],
 }) =>
     Exercise(
-      id: 'x',
+      id: id,
       name: name,
       category: category,
       equipment: equipment,
@@ -27,10 +29,77 @@ Exercise ex({
     );
 
 void main() {
-  test('default filter hides stretching', () {
+  test('default filter shows every category', () {
     final f = ExerciseFilter();
-    expect(f.matches(ex(category: 'stretching')), isFalse);
+    expect(f.matches(ex(category: 'stretching')), isTrue);
+    expect(f.matches(ex(category: 'cardio')), isTrue);
     expect(f.matches(ex(category: 'strength')), isTrue);
+  });
+  test('deselected category is hidden', () {
+    final f = ExerciseFilter(categories: {'strength'});
+    expect(f.matches(ex(category: 'stretching')), isFalse);
+  });
+
+  group('phase chips', () {
+    final tags = {
+      'run': {RoutinePhase.warmup},
+      'circles': {RoutinePhase.warmup},
+      'hamstring': {RoutinePhase.cooldown},
+      'both': {RoutinePhase.warmup, RoutinePhase.cooldown},
+    };
+    final run = ex(id: 'run', name: 'Run', category: 'cardio');
+    final circles = ex(
+      id: 'circles',
+      name: 'Arm Circles',
+      category: 'stretching',
+    );
+    final ham = ex(id: 'hamstring', name: 'Hamstring', category: 'stretching');
+    final both = ex(id: 'both', name: 'Both', category: 'stretching');
+    final untagged = ex(id: 'u', name: 'Static', category: 'stretching');
+
+    test('warm-up shows tagged, hides untagged', () {
+      final f = ExerciseFilter(phases: {RoutinePhase.warmup});
+      expect(f.matches(run, tags: tags), isTrue);
+      expect(f.matches(circles, tags: tags), isTrue);
+      expect(f.matches(both, tags: tags), isTrue);
+      expect(f.matches(ham, tags: tags), isFalse);
+      expect(f.matches(untagged, tags: tags), isFalse);
+    });
+    test('both chips are a union', () {
+      final f = ExerciseFilter(
+        phases: {RoutinePhase.warmup, RoutinePhase.cooldown},
+      );
+      expect(f.matches(run, tags: tags), isTrue);
+      expect(f.matches(ham, tags: tags), isTrue);
+      expect(f.matches(untagged, tags: tags), isFalse);
+    });
+    test('chip overrides category deselection', () {
+      final f = ExerciseFilter(
+        categories: {'strength'},
+        phases: {RoutinePhase.warmup},
+      );
+      expect(f.matches(run, tags: tags), isTrue);
+    });
+    test('chip ANDs with search and muscle', () {
+      final f = ExerciseFilter(
+        phases: {RoutinePhase.warmup},
+        query: 'arm',
+        groups: {MuscleGroup.back},
+      );
+      expect(f.matches(circles, tags: tags), isFalse); // chest
+      expect(
+        f.matches(
+          ex(id: 'circles', name: 'Arm Circles', primary: ['lats']),
+          tags: tags,
+        ),
+        isTrue,
+      );
+      expect(f.matches(run, tags: tags), isFalse);
+    });
+    test('custom exercises hidden while a chip is on', () {
+      final f = ExerciseFilter(phases: {RoutinePhase.cooldown});
+      expect(f.matches(ex(id: 'custom-1'), tags: tags), isFalse);
+    });
   });
   test('home filter: body only + dumbbell', () {
     final f = ExerciseFilter(equipment: {'body only', 'dumbbell'});

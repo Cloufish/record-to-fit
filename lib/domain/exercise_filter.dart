@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/db.dart';
 import 'muscles.dart';
+import 'routine_phase.dart';
 
 /// Pure filter over exercises; also used as the library screen's UI state.
 @immutable
@@ -11,16 +12,20 @@ class ExerciseFilter {
     Set<MuscleGroup>? groups,
     Set<String>? equipment,
     Set<String>? categories,
+    Set<RoutinePhase>? phases,
   })  : groups = groups ?? const {},
         equipment = equipment ?? const {},
-        categories = categories ?? strengthCategories;
+        categories = categories ?? allCategories,
+        phases = phases ?? const {};
 
-  static const strengthCategories = {
+  static const allCategories = {
     'strength',
     'powerlifting',
     'olympic weightlifting',
     'strongman',
     'plyometrics',
+    'cardio',
+    'stretching',
   };
 
   final String query;
@@ -32,8 +37,18 @@ class ExerciseFilter {
   final Set<String> equipment;
   final Set<String> categories;
 
-  bool matches(Exercise e) {
-    if (!categories.contains(e.category)) return false;
+  /// Empty = off. Otherwise the exercise needs any selected phase and
+  /// [categories] is ignored.
+  final Set<RoutinePhase> phases;
+
+  /// [tags] is the bundled warm-up / cool-down list; custom exercises have
+  /// none, so they never match while a phase is selected.
+  bool matches(Exercise e, {Map<String, Set<RoutinePhase>> tags = const {}}) {
+    if (phases.isNotEmpty) {
+      if (!phasesFor(e.id, tags).any(phases.contains)) return false;
+    } else if (!categories.contains(e.category)) {
+      return false;
+    }
     if (query.isNotEmpty &&
         !e.name.toLowerCase().contains(query.toLowerCase())) {
       return false;
@@ -56,12 +71,14 @@ class ExerciseFilter {
     Set<MuscleGroup>? groups,
     Set<String>? equipment,
     Set<String>? categories,
+    Set<RoutinePhase>? phases,
   }) =>
       ExerciseFilter(
         query: query ?? this.query,
         groups: groups ?? this.groups,
         equipment: equipment ?? this.equipment,
         categories: categories ?? this.categories,
+        phases: phases ?? this.phases,
       );
 
   @override
@@ -70,7 +87,8 @@ class ExerciseFilter {
       other.query == query &&
       setEquals(other.groups, groups) &&
       setEquals(other.equipment, equipment) &&
-      setEquals(other.categories, categories);
+      setEquals(other.categories, categories) &&
+      setEquals(other.phases, phases);
 
   @override
   int get hashCode => Object.hash(
@@ -78,5 +96,6 @@ class ExerciseFilter {
         Object.hashAllUnordered(groups),
         Object.hashAllUnordered(equipment),
         Object.hashAllUnordered(categories),
+        Object.hashAllUnordered(phases),
       );
 }

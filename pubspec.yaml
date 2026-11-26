@@ -82,6 +82,7 @@ flutter:
   assets:
     - assets/exercises/exercises.json
     - assets/exercises/popularity.json
+    - assets/exercises/routine_phase.json
     - assets/exercises/img/3_4_Sit-Up/
     - assets/exercises/img/90_90_Hamstring/
     - assets/exercises/img/Ab_Crunch_Machine/

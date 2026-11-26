@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:drift/drift.dart' show TableUpdateQuery;
 
 import '../domain/popularity.dart';
+import '../domain/routine_phase.dart';
 import '../domain/streak.dart';
 import 'db.dart';
 import 'exercise_repo.dart';
@@ -128,6 +129,16 @@ final curatedPopularityProvider = FutureProvider<Map<String, int>>((ref) async {
   ) as Map<String, dynamic>;
   return {for (final e in raw.entries) e.key: e.value as int};
 });
+
+/// Bundled warm-up / cool-down tags (exercise id to phases).
+final routinePhaseTagsProvider = FutureProvider<Map<String, Set<RoutinePhase>>>(
+  (ref) async {
+    final raw = jsonDecode(
+      await rootBundle.loadString('assets/exercises/routine_phase.json'),
+    ) as Map<String, dynamic>;
+    return parseRoutinePhaseTags(raw);
+  },
+);
 
 /// Personal usage over the last 90 days; refreshes when workouts change.
 final usageCountsProvider = StreamProvider<Map<String, int>>((ref) {

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,6 +7,7 @@ import '../../data/providers.dart';
 import '../../domain/exercise_filter.dart';
 import '../../domain/muscles.dart';
 import '../../domain/popularity.dart';
+import '../../domain/routine_phase.dart';
 import '../common/exercise_image.dart';
 import '../common/labels.dart';
 
@@ -50,6 +52,7 @@ class ExerciseBrowser extends ConsumerWidget {
     final sort = ref.watch(librarySortProvider).value ?? LibrarySort.popular;
     final usage = ref.watch(usageCountsProvider).value ?? const {};
     final curated = ref.watch(curatedPopularityProvider).value ?? const {};
+    final tags = ref.watch(routinePhaseTagsProvider).value ?? const {};
 
     return Column(
       children: [
@@ -84,7 +87,10 @@ class ExerciseBrowser extends ConsumerWidget {
                 icon: Badge(
                   isLabelVisible:
                       filter.equipment.isNotEmpty ||
-                      filter.categories != ExerciseFilter.strengthCategories,
+                      !setEquals(
+                        filter.categories,
+                        ExerciseFilter.allCategories,
+                      ),
                   child: const Icon(Icons.tune),
                 ),
                 onPressed: () => showModalBottomSheet<void>(
@@ -102,6 +108,19 @@ class ExerciseBrowser extends ConsumerWidget {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             children: [
+              for (final p in RoutinePhase.values)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: FilterChip(
+                    label: Text(p.label),
+                    selected: filter.phases.contains(p),
+                    onSelected: (on) {
+                      final next = {...filter.phases};
+                      on ? next.add(p) : next.remove(p);
+                      notifier.set(filter.copyWith(phases: next));
+                    },
+                  ),
+                ),
               for (final g in MuscleGroup.values)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -124,7 +143,7 @@ class ExerciseBrowser extends ConsumerWidget {
             error: (e, _) => Center(child: Text('$e')),
             data: (list) {
               final shown = sortExercises(
-                list.where(filter.matches).toList(),
+                list.where((e) => filter.matches(e, tags: tags)).toList(),
                 sort: sort,
                 usage: usage,
                 curated: curated,
@@ -138,6 +157,7 @@ class ExerciseBrowser extends ConsumerWidget {
                   shown[i],
                   stars: popularityOf(shown[i], curated),
                   used: usage[shown[i].id] ?? 0,
+                  phases: phasesFor(shown[i].id, tags),
                   onTap: () => onSelect(shown[i]),
                 ),
               );
@@ -153,16 +173,6 @@ class _MoreFiltersSheet extends ConsumerWidget {
   const _MoreFiltersSheet(this.filterProvider);
 
   final ExerciseFilterProvider filterProvider;
-
-  static const _allCategories = [
-    'strength',
-    'powerlifting',
-    'olympic weightlifting',
-    'strongman',
-    'plyometrics',
-    'cardio',
-    'stretching',
-  ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -196,9 +206,9 @@ class _MoreFiltersSheet extends ConsumerWidget {
             Wrap(
               spacing: 8,
               children: [
-                for (final c in _allCategories)
+                for (final c in ExerciseFilter.allCategories)
                   FilterChip(
-                    label: Text(capitalize(c)),
+                    label: Text(categoryLabel(c)),
                     selected: filter.categories.contains(c),
                     onSelected: (on) {
                       final next = {...filter.categories};
@@ -220,6 +230,7 @@ class _ExerciseTile extends StatelessWidget {
     this.exercise, {
     required this.stars,
     required this.used,
+    required this.phases,
     required this.onTap,
   });
 
@@ -228,6 +239,7 @@ class _ExerciseTile extends StatelessWidget {
 
   /// Workouts in the last 90 days that included it; hidden when zero.
   final int used;
+  final Set<RoutinePhase> phases;
   final VoidCallback onTap;
 
   @override
@@ -255,6 +267,11 @@ class _ExerciseTile extends StatelessWidget {
         children: [
           Text(
             [
+              [
+                categoryLabel(exercise.category),
+                for (final p in RoutinePhase.values)
+                  if (phases.contains(p)) p.label,
+              ].join(' · '),
               muscles,
               capitalize(exercise.equipment ?? 'other'),
             ].where((s) => s.isNotEmpty).join(' · '),
