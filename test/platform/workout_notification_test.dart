@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:record_to_fit/data/db.dart';
@@ -50,6 +51,7 @@ class _Service implements WorkoutService {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('contentFor', () {
     final end = DateTime.utc(2026, 11, 26, 10, 1, 30);
     final start = DateTime.utc(2026, 11, 26, 9);
@@ -80,7 +82,8 @@ void main() {
         ),
       );
       expect(c.title, 'Rest');
-      expect(c.body, 'Rest paused · 0:45 left');
+      expect(c.body, 'Next: Bench Press · set 3 of 4');
+      expect(c.pausedTimer, '0:45 paused');
       expect(c.usesChronometer, isFalse);
       expect(c.countDown, isFalse);
       expect(c.whenEpochMs, isNull);
@@ -102,6 +105,86 @@ void main() {
         contentFor(RestCountdown(endsAt: end, nextLabel: 'A')),
         contentFor(RestCountdown(endsAt: end, nextLabel: 'A')),
       );
+    });
+  });
+
+  group('native payload', () {
+    final end = DateTime.utc(2026, 11, 26, 10, 1, 30);
+    final start = DateTime.utc(2026, 11, 26, 9);
+
+    test('rest countdown', () {
+      final p = nativePayloadFor(
+        contentFor(RestCountdown(endsAt: end, nextLabel: 'Bench Press')),
+      );
+      expect(p['mode'], 'countdown');
+      expect(p['targetEpochMs'], end.millisecondsSinceEpoch);
+      expect(p['title'], 'Rest');
+      expect(p['body'], 'Next: Bench Press');
+      expect(p['line'], 'Rest · Next: Bench Press');
+    });
+
+    test('workout clock counts up', () {
+      final p = nativePayloadFor(
+        contentFor(WorkoutClock(startedAt: start, label: 'Bench · set 2 of 4')),
+      );
+      expect(p['mode'], 'countup');
+      expect(p['targetEpochMs'], start.millisecondsSinceEpoch);
+      expect(p['line'], 'Bench · set 2 of 4');
+    });
+
+    test('paused rest is static', () {
+      final p = nativePayloadFor(
+        contentFor(
+          const RestPaused(remaining: Duration(seconds: 45), nextLabel: 'A'),
+        ),
+      );
+      expect(p['mode'], 'static');
+      expect(p['bigText'], '0:45 paused');
+      expect(p['targetEpochMs'], isNull);
+    });
+  });
+
+  group('plugin port update', () {
+    const channel = MethodChannel('record_to_fit/workout_notification');
+    final calls = <MethodCall>[];
+
+    setUp(() {
+      calls.clear();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call);
+            return null;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+    });
+
+    test('update goes through the native channel', () async {
+      final end = DateTime.utc(2026, 11, 26, 10);
+      final content = contentFor(RestCountdown(endsAt: end, nextLabel: 'A'));
+      await PluginWorkoutNotificationPort().update(content);
+      expect(calls.single.method, 'update');
+      expect(
+        Map<String, Object?>.from(calls.single.arguments as Map),
+        nativePayloadFor(content),
+      );
+    });
+
+    test('the delayed re-send after start uses the native update', () async {
+      final end = DateTime.utc(2026, 11, 26, 10);
+      final port = _StartStubPort();
+      final s = LocalNotificationsWorkoutService(
+        port: port,
+        resendDelay: const Duration(milliseconds: 20),
+      );
+      await s.show(WorkoutClock(startedAt: end, label: 'A'));
+      expect(calls, isEmpty);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(port.started, 1);
+      expect(calls.single.method, 'update');
+      expect((calls.single.arguments as Map)['line'], 'A');
     });
   });
 
@@ -338,4 +421,11 @@ class _FailingStartPort extends _Port {
     }
     await super.startForeground(c);
   }
+}
+
+/// Real native update, stubbed plugin start (no plugin in tests).
+class _StartStubPort extends PluginWorkoutNotificationPort {
+  var started = 0;
+  @override
+  Future<void> startForeground(NotificationContent c) async => started++;
 }

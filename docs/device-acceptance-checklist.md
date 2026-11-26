@@ -54,7 +54,7 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 - [ ] Force-stop the app mid-rest and reopen it, then Resume: the rest countdown and lock continue from the right time; if the rest ended while the app was closed the fields are unlocked and no alarm rings.
 - [ ] The header shows a workout clock (⏱ mm:ss) that keeps counting after resuming the workout.
 - [ ] The How-to card is open on set 1 of each exercise and collapsed afterwards; Search on YouTube from it opens YouTube.
-- [ ] Log a set, switch to YouTube and pull down the shade: the "Rest" notification counts down by itself ("Next: <exercise> · set N of M") and also shows on the lock screen; +30 s in the app moves it, Pause turns it into static "Rest paused · m:ss left", Skip/rest end turns it into the "Workout in progress" clock counting up.
+- [ ] Log a set, switch to YouTube and pull down the shade: the "Rest" notification shows a large timer (about 30sp collapsed, bigger when expanded) counting down by itself, with "Rest · Next: <exercise> · set N of M" under it, and the same full content shows on the lock screen (needs Settings -> Notifications -> Lock screen -> show content). +30 s in the app moves it, Pause turns the timer into static "m:ss paused", Skip/rest end turns it into the "Workout in progress" big clock counting up and ticking while in YouTube.
 - [ ] Tapping the workout notification opens the app on the Workout tab; Finish or Discard removes it. Force-stopping mid-workout leaves no stale notification.
 
 ## Automatic backup

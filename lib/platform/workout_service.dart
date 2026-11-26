@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -41,6 +42,7 @@ class NotificationContent {
     this.usesChronometer = false,
     this.countDown = false,
     this.whenEpochMs,
+    this.pausedTimer,
   });
 
   final String title;
@@ -51,6 +53,9 @@ class NotificationContent {
   /// Chronometer base (and the shown time) in epoch milliseconds.
   final int? whenEpochMs;
 
+  /// Static big-timer text for a paused rest, e.g. "0:45 paused".
+  final String? pausedTimer;
+
   @override
   bool operator ==(Object other) =>
       other is NotificationContent &&
@@ -58,11 +63,18 @@ class NotificationContent {
       other.body == body &&
       other.usesChronometer == usesChronometer &&
       other.countDown == countDown &&
-      other.whenEpochMs == whenEpochMs;
+      other.whenEpochMs == whenEpochMs &&
+      other.pausedTimer == pausedTimer;
 
   @override
-  int get hashCode =>
-      Object.hash(title, body, usesChronometer, countDown, whenEpochMs);
+  int get hashCode => Object.hash(
+    title,
+    body,
+    usesChronometer,
+    countDown,
+    whenEpochMs,
+    pausedTimer,
+  );
 }
 
 String _minutesSeconds(Duration d) {
@@ -80,7 +92,8 @@ NotificationContent contentFor(WorkoutNotice n) => switch (n) {
   ),
   RestPaused() => NotificationContent(
     title: 'Rest',
-    body: 'Rest paused · ${_minutesSeconds(n.remaining)} left',
+    body: 'Next: ${n.nextLabel}',
+    pausedTimer: '${_minutesSeconds(n.remaining)} paused',
   ),
   WorkoutClock() => NotificationContent(
     title: 'Workout in progress',
@@ -89,6 +102,26 @@ NotificationContent contentFor(WorkoutNotice n) => switch (n) {
     whenEpochMs: n.startedAt.millisecondsSinceEpoch,
   ),
 };
+
+const _restTitle = 'Rest';
+
+/// The arguments of the native `update` call: the big timer (`mode` is
+/// `countdown`, `countup` or `static`) and the normal-size line under it.
+Map<String, Object?> nativePayloadFor(NotificationContent c) {
+  final mode = !c.usesChronometer
+      ? 'static'
+      : c.countDown
+      ? 'countdown'
+      : 'countup';
+  return {
+    'mode': mode,
+    'targetEpochMs': c.whenEpochMs,
+    'bigText': c.pausedTimer,
+    'title': c.title,
+    'body': c.body,
+    'line': c.title == _restTitle ? '${c.title} · ${c.body}' : c.body,
+  };
+}
 
 /// Keeps the process alive during a workout via an ongoing notification.
 abstract class WorkoutService {
@@ -111,6 +144,14 @@ abstract class WorkoutNotificationPort {
 }
 
 class PluginWorkoutNotificationPort implements WorkoutNotificationPort {
+  PluginWorkoutNotificationPort({MethodChannel? channel})
+    : _native = channel ?? const MethodChannel(nativeChannelName);
+
+  static const nativeChannelName = 'record_to_fit/workout_notification';
+
+  /// Posts the custom big-timer notification (replacing the plugin's one).
+  final MethodChannel _native;
+
   static const channelId = 'workout_service';
 
   AndroidNotificationDetails _details(NotificationContent c) =>
@@ -122,6 +163,7 @@ class PluginWorkoutNotificationPort implements WorkoutNotificationPort {
         priority: Priority.low,
         ongoing: true,
         onlyAlertOnce: true,
+        visibility: NotificationVisibility.public,
         showWhen: c.usesChronometer,
         when: c.whenEpochMs,
         usesChronometer: c.usesChronometer,
@@ -146,14 +188,7 @@ class PluginWorkoutNotificationPort implements WorkoutNotificationPort {
 
   @override
   Future<void> update(NotificationContent c) async {
-    final android = await androidNotifications();
-    await android?.show(
-      id: workoutServiceNotificationId,
-      title: c.title,
-      body: c.body,
-      payload: openWorkoutPayload,
-      notificationDetails: _details(c),
-    );
+    await _native.invokeMethod<void>('update', nativePayloadFor(c));
   }
 
   @override
