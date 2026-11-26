@@ -1096,3 +1096,18 @@ test('needs respected and recent ids avoided', () {
 
 - [ ] **Step 1 failing tests:** `noticeFor` when not resting → ReadyForSet with set text "Set 3 of 4" and label "Bench Press"; ad-hoc → "GO" only; `contentFor`/`nativePayloadFor` → mode static, bigText "GO · Set 3 of 4", line "Bench Press", no chronometer fields; rest end (expireIfDue) switches countdown → ReadyForSet.
 - [ ] **Step 2–4:** RED → implement → GREEN; full suite; debug build. **Step 5:** checklist + commit `feat: notification shows next set instead of workout time`.
+
+---
+
+# Addendum 11 — Reliable rest-end alert (owner device reports)
+
+**Owner evidence (2026-11-26, OPPO/ColorOS 16):** "Rest over" appears but (a) no vibration/sound when the phone is unlocked (locked: vibrates), (b) arrives ~15 s late, (c) a new "Rest over" doesn't replace/re-alert when an older one is still shown.
+**Root-cause hypotheses:** (a) OS suppresses alerts while in use (ColorOS live/timer handling or Android 16 cooldown) → app-side alert; (b) `exactAllowWhileIdle` still aligned by ColorOS → use `AndroidScheduleMode.alarmClock` (setAlarmClock, never deferred); (c) same id 1 re-posted as an update of a still-visible notification → no fresh alert → cancel the displayed "Rest over" when a new rest starts / a set is logged / rest skipped, and auto-dismiss it after 2 min (`timeoutAfter`).
+
+### Task 31: Rest-end alert: alarm-clock scheduling, fresh notification, in-app vibrate + sound
+
+**Files:** Modify `lib/platform/rest_alarm.dart` (alarmClock mode; `timeoutAfter: 120000`; `clearShown()`), `lib/ui/workout/rest_controller.dart` (on start → clear the shown "Rest over" before scheduling; on rest end detected in-app → trigger in-app alert), active workout screen / Done path (clear shown "Rest over" when a set is logged), Kotlin `WorkoutNotificationChannel.kt` or a new `RestAlertChannel.kt` (method `restEndAlert`: if `!KeyguardManager.isKeyguardLocked` → Vibrator pattern ~[0,400,200,400,200,600] with `VibrationAttributes.USAGE_ALARM` (API 33+; AudioAttributes usage alarm fallback) and play the default alarm/notification sound once via `RingtoneManager` with alarm audio attributes, ≤ 3 s), Dart port `RestEndAlert` + provider (fake in tests). Tests: `test/ui/rest_controller_test.dart` (extend), `test/platform/rest_alarm_test.dart` (schedule mode + details), checklist.
+
+- [ ] **Step 1 failing tests:** rest_alarm schedules with `AndroidScheduleMode.alarmClock` and `timeoutAfter` 120000 (inspect details via a plugin seam/fake); starting a rest calls `clearShown()` before `scheduleAt`; logging a set calls `clearShown()`; skip calls `cancel()` (existing) and `clearShown()`; when the rest ends while the app process runs (expireIfDue/tick) the in-app `RestEndAlert.fire()` is called exactly once per rest (not again on later ticks, not on restore of an already-ended rest, not after Skip); the alert port is never called in tests unless faked.
+- [ ] **Step 2–4:** RED → implement (Kotlin compiles in `flutter build apk --debug`; keep the VIBRATE permission; no new permissions) → GREEN; full suite.
+- [ ] **Step 5:** README note (alarm-clock icon shows during rest); checklist lines (unlocked rest end → buzz + short sound; locked → notification buzz only; Rest over arrives on time; second rest's Rest over pops up fresh). Commit `fix: on-time rest-end alarm with in-app vibration and sound`.
