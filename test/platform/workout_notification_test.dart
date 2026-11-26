@@ -119,7 +119,6 @@ void main() {
       expect(p['mode'], 'countdown');
       expect(p['targetEpochMs'], end.millisecondsSinceEpoch);
       expect(p['title'], 'Rest');
-      expect(p['body'], 'Next: Bench Press');
       expect(p['line'], 'Rest · Next: Bench Press');
     });
 
@@ -132,6 +131,13 @@ void main() {
       expect(p['line'], 'Bench · set 2 of 4');
     });
 
+    test('empty label falls back to just Rest', () {
+      expect(
+        contentFor(RestCountdown(endsAt: end, nextLabel: '')).line,
+        'Rest',
+      );
+    });
+
     test('paused rest is static', () {
       final p = nativePayloadFor(
         contentFor(
@@ -139,6 +145,7 @@ void main() {
         ),
       );
       expect(p['mode'], 'static');
+      expect(p['line'], 'Rest · Next: A');
       expect(p['bigText'], '0:45 paused');
       expect(p['targetEpochMs'], isNull);
     });
@@ -178,13 +185,15 @@ void main() {
       final s = LocalNotificationsWorkoutService(
         port: port,
         resendDelay: const Duration(milliseconds: 20),
+        lateResendDelay: const Duration(milliseconds: 50),
       );
       await s.show(WorkoutClock(startedAt: end, label: 'A'));
       expect(calls, isEmpty);
-      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(port.started, 1);
-      expect(calls.single.method, 'update');
-      expect((calls.single.arguments as Map)['line'], 'A');
+      expect(calls, hasLength(2));
+      expect(calls.first.method, 'update');
+      expect((calls.first.arguments as Map)['line'], 'A');
     });
   });
 
@@ -219,13 +228,16 @@ void main() {
         final s = LocalNotificationsWorkoutService(
           port: port,
           resendDelay: const Duration(milliseconds: 20),
+          lateResendDelay: const Duration(milliseconds: 50),
         );
         final t = DateTime.utc(2026, 11, 26, 10);
         await s.show(WorkoutClock(startedAt: t, label: 'A'));
         await s.show(WorkoutClock(startedAt: t, label: 'B'));
         expect(port.events, ['start A', 'update B']);
-        await Future<void>.delayed(const Duration(milliseconds: 60));
+        await Future<void>.delayed(const Duration(milliseconds: 35));
         expect(port.events, ['start A', 'update B', 'update B']);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(port.events, ['start A', 'update B', 'update B', 'update B']);
       },
     );
 
@@ -234,6 +246,7 @@ void main() {
       final s = LocalNotificationsWorkoutService(
         port: port,
         resendDelay: const Duration(milliseconds: 20),
+        lateResendDelay: const Duration(milliseconds: 50),
       );
       final t = DateTime.utc(2026, 11, 26, 10);
       await s.show(WorkoutClock(startedAt: t, label: 'A'));

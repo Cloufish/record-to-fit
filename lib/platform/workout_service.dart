@@ -39,6 +39,7 @@ class NotificationContent {
   const NotificationContent({
     required this.title,
     required this.body,
+    required this.line,
     this.usesChronometer = false,
     this.countDown = false,
     this.whenEpochMs,
@@ -47,6 +48,9 @@ class NotificationContent {
 
   final String title;
   final String body;
+
+  /// The normal-size line under the big timer.
+  final String line;
   final bool usesChronometer;
   final bool countDown;
 
@@ -61,6 +65,7 @@ class NotificationContent {
       other is NotificationContent &&
       other.title == title &&
       other.body == body &&
+      other.line == line &&
       other.usesChronometer == usesChronometer &&
       other.countDown == countDown &&
       other.whenEpochMs == whenEpochMs &&
@@ -70,6 +75,7 @@ class NotificationContent {
   int get hashCode => Object.hash(
     title,
     body,
+    line,
     usesChronometer,
     countDown,
     whenEpochMs,
@@ -86,6 +92,7 @@ NotificationContent contentFor(WorkoutNotice n) => switch (n) {
   RestCountdown() => NotificationContent(
     title: 'Rest',
     body: 'Next: ${n.nextLabel}',
+    line: _restLine(n.nextLabel),
     usesChronometer: true,
     countDown: true,
     whenEpochMs: n.endsAt.millisecondsSinceEpoch,
@@ -93,17 +100,20 @@ NotificationContent contentFor(WorkoutNotice n) => switch (n) {
   RestPaused() => NotificationContent(
     title: 'Rest',
     body: 'Next: ${n.nextLabel}',
+    line: _restLine(n.nextLabel),
     pausedTimer: '${_minutesSeconds(n.remaining)} paused',
   ),
   WorkoutClock() => NotificationContent(
     title: 'Workout in progress',
     body: n.label,
+    line: n.label,
     usesChronometer: true,
     whenEpochMs: n.startedAt.millisecondsSinceEpoch,
   ),
 };
 
-const _restTitle = 'Rest';
+String _restLine(String nextLabel) =>
+    nextLabel.isEmpty ? 'Rest' : 'Rest · Next: $nextLabel';
 
 /// The arguments of the native `update` call: the big timer (`mode` is
 /// `countdown`, `countup` or `static`) and the normal-size line under it.
@@ -118,8 +128,7 @@ Map<String, Object?> nativePayloadFor(NotificationContent c) {
     'targetEpochMs': c.whenEpochMs,
     'bigText': c.pausedTimer,
     'title': c.title,
-    'body': c.body,
-    'line': c.title == _restTitle ? '${c.title} · ${c.body}' : c.body,
+    'line': c.line,
   };
 }
 
@@ -206,6 +215,7 @@ class LocalNotificationsWorkoutService implements WorkoutService {
   LocalNotificationsWorkoutService({
     WorkoutNotificationPort? port,
     this.resendDelay = const Duration(milliseconds: 500),
+    this.lateResendDelay = const Duration(seconds: 2),
   }) : _port = port ?? PluginWorkoutNotificationPort();
 
   final WorkoutNotificationPort _port;
@@ -214,9 +224,14 @@ class LocalNotificationsWorkoutService implements WorkoutService {
   /// returns, which would overwrite an update landing in between; the latest
   /// content is therefore sent once more after this delay.
   final Duration resendDelay;
+
+  /// A slow service start may still post its plain notification after the
+  /// first re-send; the latest content is sent a final time after this.
+  final Duration lateResendDelay;
   bool _running = false;
   NotificationContent? _latest;
   Timer? _resend;
+  Timer? _lateResend;
 
   @override
   Future<void> show(WorkoutNotice notice) async {
@@ -229,6 +244,8 @@ class LocalNotificationsWorkoutService implements WorkoutService {
       _running = true;
       _resend?.cancel();
       _resend = Timer(resendDelay, _resendLatest);
+      _lateResend?.cancel();
+      _lateResend = Timer(lateResendDelay, _resendLatest);
     }
   }
 
@@ -242,6 +259,7 @@ class LocalNotificationsWorkoutService implements WorkoutService {
   @override
   Future<void> stop() async {
     _resend?.cancel();
+    _lateResend?.cancel();
     _running = false;
     await _port.stopForeground();
   }

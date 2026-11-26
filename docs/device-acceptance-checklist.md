@@ -55,7 +55,7 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 - [ ] The header shows a workout clock (⏱ mm:ss) that keeps counting after resuming the workout.
 - [ ] The How-to card is open on set 1 of each exercise and collapsed afterwards; Search on YouTube from it opens YouTube.
 - [ ] Log a set, switch to YouTube and pull down the shade: the "Rest" notification shows a large timer (about 30sp collapsed, bigger when expanded) counting down by itself, with "Rest · Next: <exercise> · set N of M" under it, and the same full content shows on the lock screen (needs Settings -> Notifications -> Lock screen -> show content). +30 s in the app moves it, Pause turns the timer into static "m:ss paused", Skip/rest end turns it into the "Workout in progress" big clock counting up and ticking while in YouTube.
-- [ ] Tapping the workout notification opens the app on the Workout tab; Finish or Discard removes it. Force-stopping mid-workout leaves no stale notification.
+- [ ] Tapping the workout notification opens the app where you left off (Workout tab after a cold start); Finish or Discard removes it. Force-stopping mid-workout leaves no stale notification.
 
 ## Automatic backup
 - [ ] Settings > Automatic backup: turn it on and choose a Google Drive / OneDrive synced folder; open the app again after a few seconds and a record-to-fit-auto-YYYY-MM-DD.zip file appears in that folder and Settings shows Last backup: today.

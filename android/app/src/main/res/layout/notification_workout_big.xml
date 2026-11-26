@@ -8,6 +8,7 @@
         android:id="@+id/timer"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:includeFontPadding="false"
         android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
         android:textSize="44sp"
         android:textStyle="bold" />
@@ -16,6 +17,7 @@
         android:id="@+id/timer_static"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:includeFontPadding="false"
         android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
         android:textSize="44sp"
         android:textStyle="bold"
@@ -26,6 +28,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:ellipsize="end"
+        android:includeFontPadding="false"
         android:maxLines="1"
         android:textAppearance="@android:style/TextAppearance.Material.Notification" />
 </LinearLayout>
