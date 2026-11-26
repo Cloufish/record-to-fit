@@ -17,7 +17,7 @@ bool allRequiredGranted(Map<PermissionItem, bool> state) =>
     PermissionItem.values.every((p) => state[p] == true);
 
 const colorOsInstructions =
-    'Settings → Battery → allow background activity / auto-launch for record-to-fit';
+    'Settings → Battery → allow background activity / auto-launch for Record to Fit';
 
 abstract class PermissionChecker {
   Future<Map<PermissionItem, bool>> checkAll();

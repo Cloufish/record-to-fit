@@ -57,7 +57,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'record-to-fit',
+      title: 'Record to Fit',
       theme: ThemeData(
         colorSchemeSeed: Colors.teal,
         brightness: Brightness.light,

@@ -259,7 +259,7 @@ Future<_Opened> _openStream(InputFileStream input) async {
   try {
     root = jsonDecode(utf8.decode(entry.readBytes()!)) as Map<String, dynamic>;
     if (root['format'] != _formatName) {
-      throw BackupException('This is not a record-to-fit backup.');
+      throw BackupException('This is not a Record to Fit backup.');
     }
     final version = root['version'];
     if (version is! int) throw const FormatException('version');

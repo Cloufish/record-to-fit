@@ -43,12 +43,12 @@ The first time you start a workout, the app shows a permissions checklist:
 - Allow exact alarms (needed for the rest alarm and reminders).
 - Set battery usage to "Unrestricted".
 
-On OPPO / ColorOS also go to Settings -> Apps -> record-to-fit -> Battery and
+On OPPO / ColorOS also go to Settings -> Apps -> Record to Fit -> Battery and
 allow background activity / auto-launch, otherwise reminders may not arrive.
 
 To see the big rest/workout timer on the lock screen, set Settings -> Notifications
 -> Lock screen notifications to show the full content (on ColorOS also check
-Settings -> Apps -> record-to-fit -> Notifications -> Lock screen).
+Settings -> Apps -> Record to Fit -> Notifications -> Lock screen).
 
 ## Update the exercise library
 
