@@ -15,19 +15,20 @@ import 'routines_screen.dart';
 String formatRest(int seconds) =>
     '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 
-/// "4 sets x 8 · rest 2:00", "3 x 30 s · rest 1:30" or "4 sets · rest 2:00".
-String routineItemSummary(RoutineExercise item, Exercise exercise) {
-  final rest = 'rest ${formatRest(item.restSeconds)}';
-  final String work;
+/// "4 sets × 8", "3 × 30 s" or "4 sets".
+String routineTargetSummary(RoutineExercise item, Exercise exercise) {
   if (exercise.setType == SetType.timed) {
-    work = '${item.targetSets} × ${item.targetSeconds ?? 30} s';
-  } else if (item.targetReps != null) {
-    work = '${item.targetSets} sets × ${item.targetReps}';
-  } else {
-    work = '${item.targetSets} sets';
+    return '${item.targetSets} × ${item.targetSeconds ?? 30} s';
   }
-  return '$work · $rest';
+  if (item.targetReps != null) {
+    return '${item.targetSets} sets × ${item.targetReps}';
+  }
+  return '${item.targetSets} sets';
 }
+
+/// "4 sets × 8 · rest 2:00", "3 × 30 s · rest 1:30" or "4 sets · rest 2:00".
+String routineItemSummary(RoutineExercise item, Exercise exercise) =>
+    '${routineTargetSummary(item, exercise)} · rest ${formatRest(item.restSeconds)}';
 
 class RoutineEditorScreen extends ConsumerStatefulWidget {
   const RoutineEditorScreen({super.key, required this.routineId});
@@ -214,11 +215,8 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
               await showModalBottomSheet<void>(
                 context: context,
                 isScrollControlled: true,
-                builder: (_) => _ItemEditSheet(
-                  item: item,
-                  exercise: exercise,
-                  unit: unit,
-                ),
+                builder: (_) =>
+                    _ItemEditSheet(item: item, exercise: exercise, unit: unit),
               );
             },
             trailing: Row(
@@ -293,9 +291,7 @@ class _ItemEditSheetState extends ConsumerState<_ItemEditSheet> {
     final rest = int.tryParse(_rest.text.trim());
     final reps = int.tryParse(_reps.text.trim());
     final seconds = int.tryParse(_seconds.text.trim());
-    final weight = double.tryParse(
-      _weight.text.trim().replaceAll(',', '.'),
-    );
+    final weight = double.tryParse(_weight.text.trim().replaceAll(',', '.'));
     final timed = _type == SetType.timed;
     await ref
         .read(routineRepoProvider)

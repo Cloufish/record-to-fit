@@ -1,0 +1,200 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../domain/workout_session.dart';
+import '../common/exercise_image.dart';
+import '../routines/routine_editor_screen.dart' show routineTargetSummary;
+
+/// "Now / Next" strip at the top of the workout screen; the expand button
+/// opens the whole queue. Hidden once every exercise is finished.
+class ExerciseQueue extends ConsumerWidget {
+  const ExerciseQueue({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(workoutSessionProvider);
+    final cur = session.current;
+    if (cur == null || session.exercises.every((e) => e.isFinished)) {
+      return const SizedBox.shrink();
+    }
+    final nextOrder = nextUnfinishedAfter(session);
+    final next = nextOrder == null ? null : session.exercises[nextOrder];
+    final goTo = ref.read(workoutSessionProvider.notifier).goToExercise;
+
+    return Row(
+      children: [
+        Expanded(
+          child: _QueueCard(
+            key: const Key('queue-now'),
+            label: 'Now',
+            exercise: cur,
+            detail: cur.isFinished
+                ? 'all ${cur.plannedSets} sets done'
+                : 'set ${session.currentSetIndex + 1} of ${cur.plannedSets}',
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: next == null
+              ? const _LastCard(key: Key('queue-next'))
+              : _QueueCard(
+                  key: const Key('queue-next'),
+                  label: 'Next',
+                  exercise: next,
+                  detail: _target(next),
+                  onTap: () => goTo(next.order),
+                ),
+        ),
+        IconButton(
+          key: const Key('queue-expand'),
+          tooltip: 'Show all exercises',
+          icon: const Icon(Icons.expand_less),
+          onPressed: () => _showQueue(context),
+        ),
+      ],
+    );
+  }
+
+  static String _target(SessionExercise e) => e.target == null
+      ? '${e.plannedSets} sets'
+      : routineTargetSummary(e.target!, e.exercise);
+
+  Future<void> _showQueue(BuildContext context) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => const _QueueSheet(),
+  );
+}
+
+class _Thumb extends StatelessWidget {
+  const _Thumb(this.exercise);
+
+  final SessionExercise exercise;
+
+  @override
+  Widget build(BuildContext context) {
+    const size = 44.0;
+    final images = exercise.exercise.images;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: images.isEmpty
+            ? const Icon(Icons.fitness_center)
+            : ExerciseImage(
+                images.first,
+                width: size,
+                height: size,
+                cacheWidth: 96,
+              ),
+      ),
+    );
+  }
+}
+
+class _QueueCard extends StatelessWidget {
+  const _QueueCard({
+    super.key,
+    required this.label,
+    required this.exercise,
+    required this.detail,
+    this.onTap,
+  });
+
+  final String label;
+  final SessionExercise exercise;
+  final String detail;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Row(
+            children: [
+              _Thumb(exercise),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: theme.textTheme.labelSmall),
+                    Text(
+                      exercise.exercise.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    Text(
+                      detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LastCard extends StatelessWidget {
+  const _LastCard({super.key});
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: EdgeInsets.zero,
+    child: Padding(
+      padding: const EdgeInsets.all(8),
+      child: SizedBox(
+        height: 44,
+        child: Center(
+          child: Text(
+            'Last exercise 🏁',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _QueueSheet extends ConsumerWidget {
+  const _QueueSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(workoutSessionProvider);
+    return SafeArea(
+      child: ListView(
+        key: const Key('queue-sheet'),
+        shrinkWrap: true,
+        children: [
+          for (final e in session.exercises)
+            ListTile(
+              key: Key('queue-row-${e.order}'),
+              selected: e.order == session.currentOrder,
+              leading: _Thumb(e),
+              title: Text(e.exercise.name),
+              subtitle: Text('${e.workingSetsDone}/${e.plannedSets} sets'),
+              trailing: e.isFinished ? const Icon(Icons.check) : null,
+              onTap: () {
+                ref.read(workoutSessionProvider.notifier).goToExercise(e.order);
+                Navigator.of(context).pop();
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}

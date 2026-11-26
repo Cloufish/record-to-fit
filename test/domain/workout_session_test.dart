@@ -29,19 +29,21 @@ void main() {
     clock = DateTime(2026, 3, 1, 10);
     db = AppDatabase.forTesting();
     for (final id in ['a', 'b', 'c']) {
-      await db.into(db.exercises).insert(
-        ExercisesCompanion.insert(
-          id: id,
-          name: 'Ex $id',
-          category: 'strength',
-          primaryMuscles: const ['chest'],
-          secondaryMuscles: const [],
-          instructions: const [],
-          images: const [],
-          setType: SetType.weightReps,
-          isCustom: false,
-        ),
-      );
+      await db
+          .into(db.exercises)
+          .insert(
+            ExercisesCompanion.insert(
+              id: id,
+              name: 'Ex $id',
+              category: 'strength',
+              primaryMuscles: const ['chest'],
+              secondaryMuscles: const [],
+              instructions: const [],
+              images: const [],
+              setType: SetType.weightReps,
+              isCustom: false,
+            ),
+          );
     }
     routines = RoutineRepo(db);
     routineId = await routines.create('Push Day');
@@ -79,26 +81,29 @@ void main() {
     expect(c.read(workoutSessionProvider).currentOrder, 1);
   });
 
-  test('completeSet persists, returns rest and advances after last set', () async {
-    final c = container();
-    final s = c.read(workoutSessionProvider.notifier);
-    await s.startFromRoutine(routineId);
-    for (var i = 0; i < 2; i++) {
-      final rest = await s.completeSet(v);
-      expect(rest, const Duration(seconds: 90));
-      expect(c.read(workoutSessionProvider).currentOrder, 0);
-    }
-    await s.completeSet(v);
-    final st = c.read(workoutSessionProvider);
-    expect(st.currentOrder, 1);
-    expect(st.currentSetIndex, 0);
-    final rows = await WorkoutRepo(db).setsFor(st.workoutId!);
-    expect(rows.map((r) => r.setIndex), [0, 1, 2]);
-    expect(
-      rows.every((r) => r.exerciseOrder == 0 && r.completedAt == clock),
-      true,
-    );
-  });
+  test(
+    'completeSet persists, returns rest and advances after last set',
+    () async {
+      final c = container();
+      final s = c.read(workoutSessionProvider.notifier);
+      await s.startFromRoutine(routineId);
+      for (var i = 0; i < 2; i++) {
+        final rest = await s.completeSet(v);
+        expect(rest, const Duration(seconds: 90));
+        expect(c.read(workoutSessionProvider).currentOrder, 0);
+      }
+      await s.completeSet(v);
+      final st = c.read(workoutSessionProvider);
+      expect(st.currentOrder, 1);
+      expect(st.currentSetIndex, 0);
+      final rows = await WorkoutRepo(db).setsFor(st.workoutId!);
+      expect(rows.map((r) => r.setIndex), [0, 1, 2]);
+      expect(
+        rows.every((r) => r.exerciseOrder == 0 && r.completedAt == clock),
+        true,
+      );
+    },
+  );
 
   test('warm-ups are persisted but do not count toward planned sets', () async {
     final c = container();
@@ -192,25 +197,63 @@ void main() {
     expect(rows.map((r) => r.setIndex), [0, 1]);
   });
 
-  test('undoLastSet returns to the previous exercise after it advanced',
-      () async {
-    final c = container();
-    final s = c.read(workoutSessionProvider.notifier);
-    await s.startFromRoutine(routineId);
-    for (var i = 0; i < 3; i++) {
-      await s.completeSet(v);
-    }
-    expect(c.read(workoutSessionProvider).currentOrder, 1);
-    expect(await s.undoLastSet(), isTrue);
-    final st = c.read(workoutSessionProvider);
-    expect(st.currentOrder, 0);
-    expect(st.currentSetIndex, 2);
-  });
+  test(
+    'undoLastSet returns to the previous exercise after it advanced',
+    () async {
+      final c = container();
+      final s = c.read(workoutSessionProvider.notifier);
+      await s.startFromRoutine(routineId);
+      for (var i = 0; i < 3; i++) {
+        await s.completeSet(v);
+      }
+      expect(c.read(workoutSessionProvider).currentOrder, 1);
+      expect(await s.undoLastSet(), isTrue);
+      final st = c.read(workoutSessionProvider);
+      expect(st.currentOrder, 0);
+      expect(st.currentSetIndex, 2);
+    },
+  );
 
   test('undoLastSet with nothing logged returns false', () async {
     final c = container();
     final s = c.read(workoutSessionProvider.notifier);
     await s.startFromRoutine(routineId);
     expect(await s.undoLastSet(), isFalse);
+  });
+
+  group('nextUnfinishedAfter', () {
+    late Exercise ex;
+    setUp(() async => ex = (await db.select(db.exercises).get()).first);
+
+    // finished: plannedSets 0 counts as done, 1 as still to do.
+    WorkoutSessionState state(List<bool> finished, int current) =>
+        WorkoutSessionState(
+          currentOrder: current,
+          exercises: [
+            for (var i = 0; i < finished.length; i++)
+              SessionExercise(
+                exercise: ex,
+                order: i,
+                plannedSets: finished[i] ? 0 : 1,
+                restSeconds: 60,
+              ),
+          ],
+        );
+
+    test('middle goes to the next one', () {
+      expect(nextUnfinishedAfter(state([false, false, false], 1)), 2);
+    });
+    test('skips finished exercises', () {
+      expect(nextUnfinishedAfter(state([false, false, true, false], 1)), 3);
+    });
+    test('wraps to an earlier unfinished exercise', () {
+      expect(nextUnfinishedAfter(state([false, true, false], 2)), 0);
+    });
+    test('the only unfinished one has no next', () {
+      expect(nextUnfinishedAfter(state([true, false, true], 1)), isNull);
+    });
+    test('all finished has no next', () {
+      expect(nextUnfinishedAfter(state([true, true], 0)), isNull);
+    });
   });
 }

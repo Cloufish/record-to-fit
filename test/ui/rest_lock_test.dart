@@ -252,7 +252,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Go to exercise'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Squat'));
+    await t.tap(find.widgetWithText(ListTile, 'Squat'));
     await settle(t);
     expect(find.text('Squat — set 1 of 3'), findsOneWidget);
     expect(find.byKey(const Key('rest-panel')), findsOneWidget);

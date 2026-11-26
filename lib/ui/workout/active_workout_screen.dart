@@ -8,6 +8,7 @@ import '../../data/plan_repo.dart';
 import '../../data/providers.dart';
 import '../../domain/streak.dart';
 import 'controller_input.dart';
+import 'exercise_queue.dart';
 import 'how_to_card.dart';
 import 'milestone_dialog.dart';
 import '../../domain/prefill.dart';
@@ -414,6 +415,8 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        const ExerciseQueue(),
+        const SizedBox(height: 12),
         Text(
           cur.isFinished
               ? '${cur.exercise.name} — all ${cur.plannedSets} sets done'

@@ -92,6 +92,18 @@ class WorkoutSessionState {
   );
 }
 
+/// The unfinished exercise after the current one, wrapping around; null when
+/// no other exercise is unfinished. The one rule for both advancing the
+/// session and the queue strip's "Next".
+int? nextUnfinishedAfter(WorkoutSessionState s) {
+  final list = s.exercises;
+  for (var step = 1; step < list.length; step++) {
+    final i = (s.currentOrder + step) % list.length;
+    if (!list[i].isFinished) return i;
+  }
+  return null;
+}
+
 final workoutSessionProvider =
     NotifierProvider<WorkoutSession, WorkoutSessionState>(WorkoutSession.new);
 
@@ -230,7 +242,10 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     state = state.copyWith(
       exercises: list,
       currentOrder: !warmup && updated.isFinished
-          ? _nextUnfinished(list, cur.order)
+          ? nextUnfinishedAfter(
+                  state.copyWith(exercises: list, currentOrder: cur.order),
+                ) ??
+                cur.order
           : cur.order,
     );
     return Duration(seconds: cur.restSeconds);
@@ -275,7 +290,7 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
 
   void skipExercise() {
     state = state.copyWith(
-      currentOrder: _nextUnfinished(state.exercises, state.currentOrder),
+      currentOrder: nextUnfinishedAfter(state) ?? state.currentOrder,
     );
   }
 
@@ -321,16 +336,6 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     await ref.read(workoutRepoProvider).discard(id);
     requestReminderRebuild(ref);
     state = const WorkoutSessionState();
-  }
-
-  /// Next unfinished exercise after [from], wrapping around; stays put if
-  /// every other exercise is finished.
-  int _nextUnfinished(List<SessionExercise> list, int from) {
-    for (var step = 1; step < list.length; step++) {
-      final i = (from + step) % list.length;
-      if (!list[i].isFinished) return i;
-    }
-    return from;
   }
 
   Future<DateTime> _startedAt(int workoutId) async {
