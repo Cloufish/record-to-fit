@@ -28,7 +28,12 @@ WorkoutNotice? noticeFor(
   if (rest.isResting(now)) {
     return RestCountdown(endsAt: rest.endsAt!, nextLabel: label);
   }
-  return WorkoutClock(startedAt: startedAt, label: label);
+  return ReadyForSet(
+    label: cur?.exercise.name ?? '',
+    setText: cur == null || cur.target == null || cur.isFinished
+        ? null
+        : 'Set ${session.currentSetIndex + 1} of ${cur.plannedSets}',
+  );
 }
 
 /// Pushes the notification on every rest/set/exercise change and stops it when

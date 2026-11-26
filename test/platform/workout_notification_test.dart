@@ -54,7 +54,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   group('contentFor', () {
     final end = DateTime.utc(2026, 11, 26, 10, 1, 30);
-    final start = DateTime.utc(2026, 11, 26, 9);
 
     test('rest countdown: chronometer counting down to the end', () {
       final c = contentFor(
@@ -89,15 +88,23 @@ void main() {
       expect(c.whenEpochMs, isNull);
     });
 
-    test('workout clock: chronometer counting up from the start', () {
+    test('ready for set: static GO text, no chronometer', () {
       final c = contentFor(
-        WorkoutClock(startedAt: start, label: 'Bench Press · set 2 of 4'),
+        const ReadyForSet(label: 'Bench Press', setText: 'Set 3 of 4'),
       );
       expect(c.title, 'Workout in progress');
-      expect(c.body, 'Bench Press · set 2 of 4');
-      expect(c.usesChronometer, isTrue);
+      expect(c.body, 'Bench Press');
+      expect(c.line, 'Bench Press');
+      expect(c.pausedTimer, 'GO · Set 3 of 4');
+      expect(c.usesChronometer, isFalse);
       expect(c.countDown, isFalse);
-      expect(c.whenEpochMs, start.millisecondsSinceEpoch);
+      expect(c.whenEpochMs, isNull);
+    });
+
+    test('ready for set without a planned count: just GO', () {
+      final c = contentFor(const ReadyForSet(label: 'Bench Press'));
+      expect(c.pausedTimer, 'GO');
+      expect(c.line, 'Bench Press');
     });
 
     test('equal notices give equal content', () {
@@ -110,7 +117,6 @@ void main() {
 
   group('native payload', () {
     final end = DateTime.utc(2026, 11, 26, 10, 1, 30);
-    final start = DateTime.utc(2026, 11, 26, 9);
 
     test('rest countdown', () {
       final p = nativePayloadFor(
@@ -122,13 +128,16 @@ void main() {
       expect(p['line'], 'Rest · Next: Bench Press');
     });
 
-    test('workout clock counts up', () {
+    test('ready for set is static with the GO big text', () {
       final p = nativePayloadFor(
-        contentFor(WorkoutClock(startedAt: start, label: 'Bench · set 2 of 4')),
+        contentFor(
+          const ReadyForSet(label: 'Bench Press', setText: 'Set 3 of 4'),
+        ),
       );
-      expect(p['mode'], 'countup');
-      expect(p['targetEpochMs'], start.millisecondsSinceEpoch);
-      expect(p['line'], 'Bench · set 2 of 4');
+      expect(p['mode'], 'static');
+      expect(p['bigText'], 'GO · Set 3 of 4');
+      expect(p['line'], 'Bench Press');
+      expect(p['targetEpochMs'], isNull);
     });
 
     test('empty label falls back to just Rest', () {
@@ -180,14 +189,13 @@ void main() {
     });
 
     test('the delayed re-send after start uses the native update', () async {
-      final end = DateTime.utc(2026, 11, 26, 10);
       final port = _StartStubPort();
       final s = LocalNotificationsWorkoutService(
         port: port,
         resendDelay: const Duration(milliseconds: 20),
         lateResendDelay: const Duration(milliseconds: 50),
       );
-      await s.show(WorkoutClock(startedAt: end, label: 'A'));
+      await s.show(ReadyForSet(label: 'A'));
       expect(calls, isEmpty);
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(port.started, 1);
@@ -204,9 +212,9 @@ void main() {
         final port = _Port();
         final s = LocalNotificationsWorkoutService(port: port);
         final end = DateTime.utc(2026, 11, 26, 10);
-        await s.show(WorkoutClock(startedAt: end, label: 'A'));
+        await s.show(ReadyForSet(label: 'A'));
         await s.show(RestCountdown(endsAt: end, nextLabel: 'B'));
-        await s.show(WorkoutClock(startedAt: end, label: 'C'));
+        await s.show(ReadyForSet(label: 'C'));
         expect(port.events, ['start A', 'update Next: B', 'update C']);
       },
     );
@@ -214,10 +222,9 @@ void main() {
     test('after stop the next notice starts the service again', () async {
       final port = _Port();
       final s = LocalNotificationsWorkoutService(port: port);
-      final t = DateTime.utc(2026, 11, 26, 10);
-      await s.show(WorkoutClock(startedAt: t, label: 'A'));
+      await s.show(ReadyForSet(label: 'A'));
       await s.stop();
-      await s.show(WorkoutClock(startedAt: t, label: 'B'));
+      await s.show(ReadyForSet(label: 'B'));
       expect(port.events, ['start A', 'stop', 'start B']);
     });
 
@@ -230,9 +237,8 @@ void main() {
           resendDelay: const Duration(milliseconds: 20),
           lateResendDelay: const Duration(milliseconds: 50),
         );
-        final t = DateTime.utc(2026, 11, 26, 10);
-        await s.show(WorkoutClock(startedAt: t, label: 'A'));
-        await s.show(WorkoutClock(startedAt: t, label: 'B'));
+        await s.show(ReadyForSet(label: 'A'));
+        await s.show(ReadyForSet(label: 'B'));
         expect(port.events, ['start A', 'update B']);
         await Future<void>.delayed(const Duration(milliseconds: 35));
         expect(port.events, ['start A', 'update B', 'update B']);
@@ -248,8 +254,7 @@ void main() {
         resendDelay: const Duration(milliseconds: 20),
         lateResendDelay: const Duration(milliseconds: 50),
       );
-      final t = DateTime.utc(2026, 11, 26, 10);
-      await s.show(WorkoutClock(startedAt: t, label: 'A'));
+      await s.show(ReadyForSet(label: 'A'));
       await s.stop();
       await Future<void>.delayed(const Duration(milliseconds: 60));
       expect(port.events, ['start A', 'stop']);
@@ -258,12 +263,8 @@ void main() {
     test('a failed start is retried as a start', () async {
       final port = _FailingStartPort();
       final s = LocalNotificationsWorkoutService(port: port);
-      final t = DateTime.utc(2026, 11, 26, 10);
-      await expectLater(
-        s.show(WorkoutClock(startedAt: t, label: 'A')),
-        throwsStateError,
-      );
-      await s.show(WorkoutClock(startedAt: t, label: 'A'));
+      await expectLater(s.show(ReadyForSet(label: 'A')), throwsStateError);
+      await s.show(ReadyForSet(label: 'A'));
       expect(port.events, ['start A']);
     });
   });
@@ -332,18 +333,13 @@ void main() {
       await settle();
     }
 
-    test(
-      'start shows the workout clock for the set about to be done',
-      () async {
-        await c
-            .read(workoutSessionProvider.notifier)
-            .startFromRoutine(routineId);
-        await settle();
-        final n = service.shown.single as WorkoutClock;
-        expect(n.label, 'Bench Press · set 1 of 4');
-        expect(n.startedAt, c.read(workoutSessionProvider).startedAt);
-      },
-    );
+    test('start shows GO for the set about to be done', () async {
+      await c.read(workoutSessionProvider.notifier).startFromRoutine(routineId);
+      await settle();
+      final n = service.shown.single as ReadyForSet;
+      expect(n.label, 'Bench Press');
+      expect(n.setText, 'Set 1 of 4');
+    });
 
     test(
       'set logged: rest countdown; +30 s; pause; resume; skip; finish',
@@ -375,8 +371,9 @@ void main() {
 
         await rest.cancel();
         await settle();
-        final clock = service.shown.last as WorkoutClock;
-        expect(clock.label, 'Bench Press · set 2 of 4');
+        final ready = service.shown.last as ReadyForSet;
+        expect(ready.label, 'Bench Press');
+        expect(ready.setText, 'Set 2 of 4');
 
         await c.read(workoutSessionProvider.notifier).finish();
         await settle();
@@ -385,6 +382,17 @@ void main() {
         expect(service.events.where((e) => e == 'stop'), hasLength(2));
       },
     );
+
+    test('rest ending on its own switches the countdown to GO', () async {
+      await c.read(workoutSessionProvider.notifier).startFromRoutine(routineId);
+      await logSet();
+      expect(service.shown.last, isA<RestCountdown>());
+      now = now.add(const Duration(seconds: 61));
+      await c.read(restControllerProvider.notifier).expireIfDue();
+      await settle();
+      final n = service.shown.last as ReadyForSet;
+      expect(n.setText, 'Set 2 of 4');
+    });
 
     test('repeated identical state does not re-show', () async {
       await c.read(workoutSessionProvider.notifier).startFromRoutine(routineId);
@@ -400,8 +408,9 @@ void main() {
       await c.read(workoutSessionProvider.notifier).startEmpty();
       await c.read(workoutSessionProvider.notifier).addExercise('a');
       await settle();
-      final n = service.shown.last as WorkoutClock;
+      final n = service.shown.last as ReadyForSet;
       expect(n.label, 'Bench Press');
+      expect(n.setText, isNull);
     });
     test('a failed show is retried with the same notice', () async {
       service.failShows = 1;
@@ -411,7 +420,7 @@ void main() {
       // Any later change that yields the same content sends it again.
       await c.read(restControllerProvider.notifier).cancel();
       await settle();
-      expect(service.shown.single, isA<WorkoutClock>());
+      expect(service.shown.single, isA<ReadyForSet>());
     });
 
     test('with no workout, the first sync sends one stop', () async {

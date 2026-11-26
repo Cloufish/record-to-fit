@@ -26,12 +26,12 @@ class RestPaused extends WorkoutNotice {
   final String nextLabel;
 }
 
-/// Between sets: the workout clock counting up from [startedAt]; [label] is
-/// the current set, e.g. "Bench Press · set 2 of 4".
-class WorkoutClock extends WorkoutNotice {
-  const WorkoutClock({required this.startedAt, required this.label});
-  final DateTime startedAt;
+/// Not resting: a static "GO" with the set to do, e.g. label "Bench Press" and
+/// [setText] "Set 3 of 4" (null for an ad-hoc exercise with no planned count).
+class ReadyForSet extends WorkoutNotice {
+  const ReadyForSet({required this.label, this.setText});
   final String label;
+  final String? setText;
 }
 
 /// The notification text and chronometer settings for a [WorkoutNotice].
@@ -57,7 +57,7 @@ class NotificationContent {
   /// Chronometer base (and the shown time) in epoch milliseconds.
   final int? whenEpochMs;
 
-  /// Static big-timer text for a paused rest, e.g. "0:45 paused".
+  /// Static big-timer text, e.g. "0:45 paused" or "GO · Set 3 of 4".
   final String? pausedTimer;
 
   @override
@@ -103,12 +103,11 @@ NotificationContent contentFor(WorkoutNotice n) => switch (n) {
     line: _restLine(n.nextLabel),
     pausedTimer: '${_minutesSeconds(n.remaining)} paused',
   ),
-  WorkoutClock() => NotificationContent(
+  ReadyForSet() => NotificationContent(
     title: 'Workout in progress',
     body: n.label,
     line: n.label,
-    usesChronometer: true,
-    whenEpochMs: n.startedAt.millisecondsSinceEpoch,
+    pausedTimer: n.setText == null ? 'GO' : 'GO · ${n.setText}',
   ),
 };
 
