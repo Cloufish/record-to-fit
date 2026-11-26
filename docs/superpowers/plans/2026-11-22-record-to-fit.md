@@ -1081,3 +1081,18 @@ test('needs respected and recent ids avoided', () {
 - [ ] **Step 1 failing tests:** `nativePayloadFor` for RestCountdown → `{mode:'countdown', targetEpochMs: endsAt, title, body}`; WorkoutClock → `{mode:'countup', targetEpochMs: startedAt, …}`; RestPaused → `{mode:'static', bigText:'0:45 paused', …}`; update path calls the method channel (mock `TestDefaultBinaryMessenger`) and never startForegroundService; start path unchanged; delayed re-send uses the native update.
 - [ ] **Step 2–4:** RED → implement Kotlin (Chronometer base conversion; `setVisibility(VISIBILITY_PUBLIC)`; ongoing; `setOnlyAlertOnce`; small icon same as plugin's; contentIntent launches MainActivity with `FLAG_ACTIVITY_SINGLE_TOP`) → GREEN; full suite; `flutter build apk --debug`; check merged manifest unchanged except as needed.
 - [ ] **Step 5:** README + checklist lines (big timer visible in shade and lock screen, ticking while in YouTube, paused shows static). Commit `feat: big timer in the workout notification`.
+
+---
+
+# Addendum 10 — No workout clock in the notification (owner request, small)
+
+### Task 30: Between sets the notification shows "GO" text instead of the workout clock
+
+**Intent:** owner doesn't want total workout time in the notification once rest is over. In-app header clock stays.
+
+**Change:** replace `WorkoutClock` notice with `ReadyForSet(label, setText)` (or repurpose): native payload `mode: 'static'`, big text `GO · Set 3 of 4` (ad-hoc / no planned count: `GO`), line = exercise name (`Bench Press`); no chronometer. Applies whenever not resting (workout start, after rest end, after Skip, between exercises). RestCountdown / RestPaused unchanged.
+
+**Files:** `lib/platform/workout_service.dart`, `lib/ui/workout/workout_notice_sync.dart` (`noticeFor`), Kotlin only if static mode needs it, tests `test/platform/workout_notification_test.dart`, checklist line.
+
+- [ ] **Step 1 failing tests:** `noticeFor` when not resting → ReadyForSet with set text "Set 3 of 4" and label "Bench Press"; ad-hoc → "GO" only; `contentFor`/`nativePayloadFor` → mode static, bigText "GO · Set 3 of 4", line "Bench Press", no chronometer fields; rest end (expireIfDue) switches countdown → ReadyForSet.
+- [ ] **Step 2–4:** RED → implement → GREEN; full suite; debug build. **Step 5:** checklist + commit `feat: notification shows next set instead of workout time`.
