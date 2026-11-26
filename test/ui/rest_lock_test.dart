@@ -25,8 +25,9 @@ class _Alarm implements RestAlarmScheduler {
 }
 
 class _Service implements WorkoutService {
+  final shown = <WorkoutNotice>[];
   @override
-  Future<void> show(WorkoutNotice notice) async {}
+  Future<void> show(WorkoutNotice notice) async => shown.add(notice);
   @override
   Future<void> stop() async {}
 }
@@ -52,6 +53,7 @@ class _Awake implements ScreenAwake {
 void main() {
   late AppDatabase db;
   late _Alarm alarm;
+  late _Service service;
   late int routineId;
   var now = DateTime(2026, 3, 1, 10);
   final keyA = LogicalKeyboardKey.gameButtonA;
@@ -91,6 +93,7 @@ void main() {
   setUp(() async {
     now = DateTime(2026, 3, 1, 10);
     alarm = _Alarm();
+    service = _Service();
     db = AppDatabase.forTesting();
     await addExercise('a', 'Bench Press');
     await addExercise('b', 'Squat');
@@ -109,7 +112,7 @@ void main() {
           databaseProvider.overrideWithValue(db),
           workoutClockProvider.overrideWithValue(() => now),
           restAlarmProvider.overrideWithValue(alarm),
-          workoutServiceProvider.overrideWithValue(_Service()),
+          workoutServiceProvider.overrideWithValue(service),
           permissionCheckerProvider.overrideWithValue(_Granted()),
           screenAwakeProvider.overrideWithValue(_Awake()),
         ],
@@ -300,10 +303,13 @@ void main() {
     await tapDone(t);
     now = now.add(const Duration(seconds: 30));
     alarm.calls.clear();
+    service.shown.clear();
     await restart(t);
 
     expect(find.byKey(const Key('rest-panel')), findsOneWidget);
     expect(find.text('1:00'), findsOneWidget);
+    // The very first notice already shows the restored rest.
+    expect(service.shown.first, isA<RestCountdown>());
     expect(fieldsEnabled(t), isFalse);
     expect(alarm.calls, ['schedule']);
     await teardown(t);

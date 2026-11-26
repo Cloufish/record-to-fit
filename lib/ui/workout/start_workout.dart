@@ -79,8 +79,9 @@ Future<void> resumeWorkout(
 ) async {
   ref.read(workoutNoticeSyncProvider);
   if (ref.read(workoutSessionProvider).workoutId != workoutId) {
-    await ref.read(workoutSessionProvider.notifier).resume(workoutId);
+    // Rest first, so the session's first notification already shows it.
     await ref.read(restControllerProvider.notifier).restore(workoutId);
+    await ref.read(workoutSessionProvider.notifier).resume(workoutId);
   }
   if (!context.mounted) return;
   await _openActive(context);

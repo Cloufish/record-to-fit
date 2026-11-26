@@ -110,7 +110,7 @@ void main() {
       'first notice starts the foreground service, later ones only update',
       () async {
         final port = _Port();
-        final s = LocalNotificationsWorkoutService(port);
+        final s = LocalNotificationsWorkoutService(port: port);
         final end = DateTime.utc(2026, 11, 26, 10);
         await s.show(WorkoutClock(startedAt: end, label: 'A'));
         await s.show(RestCountdown(endsAt: end, nextLabel: 'B'));
@@ -121,7 +121,7 @@ void main() {
 
     test('after stop the next notice starts the service again', () async {
       final port = _Port();
-      final s = LocalNotificationsWorkoutService(port);
+      final s = LocalNotificationsWorkoutService(port: port);
       final t = DateTime.utc(2026, 11, 26, 10);
       await s.show(WorkoutClock(startedAt: t, label: 'A'));
       await s.stop();
@@ -129,9 +129,39 @@ void main() {
       expect(port.events, ['start A', 'stop', 'start B']);
     });
 
+    test(
+      'a start followed by a quick update re-sends the newest content',
+      () async {
+        final port = _Port();
+        final s = LocalNotificationsWorkoutService(
+          port: port,
+          resendDelay: const Duration(milliseconds: 20),
+        );
+        final t = DateTime.utc(2026, 11, 26, 10);
+        await s.show(WorkoutClock(startedAt: t, label: 'A'));
+        await s.show(WorkoutClock(startedAt: t, label: 'B'));
+        expect(port.events, ['start A', 'update B']);
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        expect(port.events, ['start A', 'update B', 'update B']);
+      },
+    );
+
+    test('stopping before the delay re-sends nothing', () async {
+      final port = _Port();
+      final s = LocalNotificationsWorkoutService(
+        port: port,
+        resendDelay: const Duration(milliseconds: 20),
+      );
+      final t = DateTime.utc(2026, 11, 26, 10);
+      await s.show(WorkoutClock(startedAt: t, label: 'A'));
+      await s.stop();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(port.events, ['start A', 'stop']);
+    });
+
     test('a failed start is retried as a start', () async {
       final port = _FailingStartPort();
-      final s = LocalNotificationsWorkoutService(port);
+      final s = LocalNotificationsWorkoutService(port: port);
       final t = DateTime.utc(2026, 11, 26, 10);
       await expectLater(
         s.show(WorkoutClock(startedAt: t, label: 'A')),

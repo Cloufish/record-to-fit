@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -166,25 +168,45 @@ class PluginWorkoutNotificationPort implements WorkoutNotificationPort {
 /// The first notice starts the service (while the app is in the foreground);
 /// later ones just replace the notification.
 class LocalNotificationsWorkoutService implements WorkoutService {
-  LocalNotificationsWorkoutService([WorkoutNotificationPort? port])
-    : _port = port ?? PluginWorkoutNotificationPort();
+  LocalNotificationsWorkoutService({
+    WorkoutNotificationPort? port,
+    this.resendDelay = const Duration(milliseconds: 500),
+  }) : _port = port ?? PluginWorkoutNotificationPort();
 
   final WorkoutNotificationPort _port;
+
+  /// The service posts its first notification a moment after the start call
+  /// returns, which would overwrite an update landing in between; the latest
+  /// content is therefore sent once more after this delay.
+  final Duration resendDelay;
   bool _running = false;
+  NotificationContent? _latest;
+  Timer? _resend;
 
   @override
   Future<void> show(WorkoutNotice notice) async {
     final content = contentFor(notice);
+    _latest = content;
     if (_running) {
       await _port.update(content);
     } else {
       await _port.startForeground(content);
       _running = true;
+      _resend?.cancel();
+      _resend = Timer(resendDelay, _resendLatest);
     }
+  }
+
+  void _resendLatest() {
+    final latest = _latest;
+    if (!_running || latest == null) return;
+    // Best effort; the next change sends it again.
+    _port.update(latest).catchError((_) {});
   }
 
   @override
   Future<void> stop() async {
+    _resend?.cancel();
     _running = false;
     await _port.stopForeground();
   }
