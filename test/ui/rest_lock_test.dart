@@ -22,6 +22,8 @@ class _Alarm implements RestAlarmScheduler {
       calls.add('schedule');
   @override
   Future<void> cancel() async => calls.add('cancel');
+  @override
+  Future<void> clearShown() async {}
 }
 
 class _Service implements WorkoutService {

@@ -18,11 +18,14 @@ import 'package:record_to_fit/ui/workout/workout_tab.dart';
 
 class FakeAlarm implements RestAlarmScheduler {
   final calls = <String>[];
+  var cleared = 0;
   @override
   Future<void> scheduleAt(DateTime at, {required String exerciseName}) async =>
       calls.add('schedule $exerciseName');
   @override
   Future<void> cancel() async => calls.add('cancel');
+  @override
+  Future<void> clearShown() async => cleared++;
 }
 
 class FakeService implements WorkoutService {
@@ -126,6 +129,7 @@ void main() {
     final rows = await t.runAsync(() => db.select(db.workoutSets).get());
     expect(rows, hasLength(1));
     expect(alarm.calls, ['schedule Bench Press']);
+    expect(alarm.cleared, 1, reason: 'previous Rest over cleared first');
     expect(find.text('Bench Press — set 2 of 3'), findsOneWidget);
     expect(find.byKey(const Key('rest-panel')), findsOneWidget);
 

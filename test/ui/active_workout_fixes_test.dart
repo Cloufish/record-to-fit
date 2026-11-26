@@ -16,6 +16,8 @@ class _ThrowingAlarm implements RestAlarmScheduler {
       throw StateError('alarm boom');
   @override
   Future<void> cancel() async {}
+  @override
+  Future<void> clearShown() async {}
 }
 
 class _Service implements WorkoutService {
@@ -31,6 +33,8 @@ class _Alarm implements RestAlarmScheduler {
   Future<void> scheduleAt(DateTime at, {required String exerciseName}) async {}
   @override
   Future<void> cancel() async {}
+  @override
+  Future<void> clearShown() async {}
 }
 
 class _Granted implements PermissionChecker {

@@ -7,5 +7,6 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         WorkoutNotificationChannel(applicationContext).register(flutterEngine)
+        RestAlertChannel(applicationContext).register(flutterEngine)
     }
 }

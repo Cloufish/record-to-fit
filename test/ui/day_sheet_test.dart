@@ -29,6 +29,8 @@ class _NoopAlarm implements RestAlarmScheduler {
   Future<void> scheduleAt(DateTime at, {required String exerciseName}) async {}
   @override
   Future<void> cancel() async {}
+  @override
+  Future<void> clearShown() async {}
 }
 
 class _NoopService implements WorkoutService {

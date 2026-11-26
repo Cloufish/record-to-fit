@@ -50,6 +50,11 @@ To see the big rest/workout timer on the lock screen, set Settings -> Notificati
 -> Lock screen notifications to show the full content (on ColorOS also check
 Settings -> Apps -> Record to Fit -> Notifications -> Lock screen).
 
+The rest-end alarm is scheduled as an alarm clock so it fires on time even in
+Doze; an alarm-clock icon shows in the status bar while a rest is running.
+With the phone unlocked and the app open, the rest end also vibrates and plays
+a short alarm sound.
+
 ## Update the exercise library
 
 ```

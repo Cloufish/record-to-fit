@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,7 @@ import '../../data/providers.dart';
 import '../../domain/rest_timer.dart';
 import '../../domain/workout_session.dart';
 import '../../platform/rest_alarm.dart';
+import '../../platform/rest_end_alert.dart';
 
 /// Snapshot of the rest timer, published so widgets (and later the live
 /// notification) rebuild on changes. Remaining time is read from the
@@ -44,6 +46,12 @@ class RestController extends Notifier<RestState> {
 
   RestAlarmScheduler get _alarm => ref.read(restAlarmProvider);
 
+  /// A rest that ended longer ago than this is not buzzed for (the app was
+  /// in the background; the notification already did the job).
+  RestEndAlert get _endAlert => ref.read(restEndAlertProvider);
+
+  static const _alertGrace = Duration(seconds: 10);
+
   void _publish() => state = RestState(
     endsAt: _timer.endsAt,
     pausedRemaining: _timer.isPaused ? _timer.remaining : null,
@@ -81,6 +89,8 @@ class RestController extends Notifier<RestState> {
     _timer.start(d);
     _publish();
     await _persist();
+    // Drop the previous "Rest over" so the new one pops up fresh.
+    await _alarm.clearShown();
     await _alarm.scheduleAt(_timer.endsAt!, exerciseName: exerciseName);
   }
 
@@ -114,15 +124,22 @@ class RestController extends Notifier<RestState> {
     _publish();
     await _persist();
     await _alarm.cancel();
+    await _alarm.clearShown();
   }
 
   /// Ends a rest whose time has passed (called on every tick and on app
-  /// resume). The alarm is left alone: it is ringing or has rung.
+  /// resume). The alarm is left alone: it is ringing or has rung. A rest
+  /// that ends while the app is running also buzzes in-app, once: the timer is
+  /// cleared first, so later ticks (and Skip) find no rest to end.
   Future<void> expireIfDue() async {
     final end = _timer.endsAt;
-    if (end == null || end.isAfter(ref.read(workoutClockProvider)())) return;
+    final now = ref.read(workoutClockProvider)();
+    if (end == null || end.isAfter(now)) return;
     _timer.cancel();
     _publish();
+    if (now.difference(end) <= _alertGrace) {
+      unawaited(_endAlert.fire().catchError((_) {}));
+    }
     await _persist();
   }
 

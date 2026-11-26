@@ -14,6 +14,7 @@ import 'milestone_dialog.dart';
 import '../../domain/prefill.dart';
 import '../../domain/units.dart';
 import '../../domain/workout_session.dart';
+import '../../platform/rest_alarm.dart';
 import '../../platform/screen_awake.dart';
 import '../routines/exercise_picker.dart';
 import 'rest_controller.dart';
@@ -165,6 +166,9 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
           await ref
               .read(restControllerProvider.notifier)
               .start(rest, exerciseName: name);
+        } else {
+          // No new rest: still remove the previous "Rest over" from the shade.
+          await ref.read(restAlarmProvider).clearShown();
         }
       } catch (e) {
         result = _Completed.savedAlarmFailed;

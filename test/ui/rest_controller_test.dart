@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:record_to_fit/data/db.dart';
 import 'package:record_to_fit/data/providers.dart';
 import 'package:record_to_fit/platform/rest_alarm.dart';
+import 'package:record_to_fit/platform/rest_end_alert.dart';
 import 'package:record_to_fit/ui/workout/rest_controller.dart';
 
 class FakeAlarm implements RestAlarmScheduler {
@@ -14,9 +15,18 @@ class FakeAlarm implements RestAlarmScheduler {
       calls.add('schedule ${at.toIso8601String()} $exerciseName');
   @override
   Future<void> cancel() async => calls.add('cancel');
+  @override
+  Future<void> clearShown() async => calls.add('clearShown');
+}
+
+class FakeAlert implements RestEndAlert {
+  var fired = 0;
+  @override
+  Future<void> fire() async => fired++;
 }
 
 void main() {
+  late FakeAlert alert;
   late FakeAlarm alarm;
   late DateTime now;
   late ProviderContainer c;
@@ -24,12 +34,14 @@ void main() {
 
   setUp(() {
     alarm = FakeAlarm();
+    alert = FakeAlert();
     db = AppDatabase.forTesting();
     now = DateTime(2026, 11, 22, 10);
     c = ProviderContainer(
       overrides: [
         databaseProvider.overrideWithValue(db),
         restAlarmProvider.overrideWithValue(alarm),
+        restEndAlertProvider.overrideWithValue(alert),
         workoutClockProvider.overrideWithValue(() => now),
       ],
     );
@@ -43,7 +55,7 @@ void main() {
   test('start schedules at endsAt', () async {
     final r = c.read(restControllerProvider.notifier);
     await r.start(const Duration(seconds: 60), exerciseName: 'Bench');
-    expect(alarm.calls, ['${at(60)} Bench']);
+    expect(alarm.calls, ['clearShown', '${at(60)} Bench']);
     expect(r.remaining, const Duration(seconds: 60));
   });
 
@@ -80,7 +92,7 @@ void main() {
     await r.start(const Duration(seconds: 60), exerciseName: 'Bench');
     alarm.calls.clear();
     await r.cancel();
-    expect(alarm.calls, ['cancel']);
+    expect(alarm.calls, ['cancel', 'clearShown']);
     expect(c.read(restControllerProvider).isActive, isFalse);
     expect(r.remaining, Duration.zero);
   });
@@ -89,6 +101,7 @@ void main() {
       overrides: [
         databaseProvider.overrideWithValue(db),
         restAlarmProvider.overrideWithValue(alarm),
+        restEndAlertProvider.overrideWithValue(alert),
         workoutClockProvider.overrideWithValue(() => now),
       ],
     );
@@ -230,5 +243,78 @@ void main() {
     expect(c2.read(restControllerProvider).isActive, isFalse);
     expect(await saved(), isNull);
     expect(alarm.calls, ['cancel']);
+  });
+
+  group('in-app rest-end alert', () {
+    Future<RestController> started() async {
+      final r = c.read(restControllerProvider.notifier);
+      await r.start(
+        const Duration(seconds: 60),
+        exerciseName: 'Bench',
+        workoutId: 7,
+      );
+      return r;
+    }
+
+    test('fires exactly once when the rest ends, not on later ticks', () async {
+      final r = await started();
+      now = now.add(const Duration(seconds: 59));
+      await r.expireIfDue();
+      expect(alert.fired, 0);
+      now = now.add(const Duration(seconds: 1));
+      await r.expireIfDue();
+      expect(alert.fired, 1);
+      now = now.add(const Duration(seconds: 1));
+      await r.expireIfDue();
+      await r.expireIfDue();
+      expect(alert.fired, 1);
+    });
+
+    test('fires again for the next rest', () async {
+      final r = await started();
+      now = now.add(const Duration(seconds: 60));
+      await r.expireIfDue();
+      await r.start(
+        const Duration(seconds: 30),
+        exerciseName: 'Bench',
+        workoutId: 7,
+      );
+      now = now.add(const Duration(seconds: 30));
+      await r.expireIfDue();
+      expect(alert.fired, 2);
+    });
+
+    test('does not fire after Skip or while paused', () async {
+      final r = await started();
+      await r.pause();
+      now = now.add(const Duration(minutes: 5));
+      await r.expireIfDue();
+      await r.resume();
+      await r.cancel();
+      now = now.add(const Duration(minutes: 5));
+      await r.expireIfDue();
+      expect(alert.fired, 0);
+    });
+
+    test(
+      'does not fire for a rest that ended long ago (app resumed late)',
+      () async {
+        final r = await started();
+        now = now.add(const Duration(minutes: 10));
+        await r.expireIfDue();
+        expect(alert.fired, 0);
+        expect(c.read(restControllerProvider).isActive, isFalse);
+      },
+    );
+
+    test('does not fire on restore of an already ended rest', () async {
+      await started();
+      now = now.add(const Duration(seconds: 61));
+      final c2 = fresh();
+      final r2 = c2.read(restControllerProvider.notifier);
+      await r2.restore(7);
+      await r2.expireIfDue();
+      expect(alert.fired, 0);
+    });
   });
 }
