@@ -95,26 +95,24 @@ abstract class WorkoutService {
   Future<void> stop();
 }
 
-/// Foreground service of `flutter_local_notifications`, whose notification
-/// supports the system chronometer (so it ticks while the app is frozen).
-class LocalNotificationsWorkoutService implements WorkoutService {
+/// The platform calls behind [LocalNotificationsWorkoutService]. Faked in tests.
+abstract class WorkoutNotificationPort {
+  /// Starts the foreground service with the notification. Android refuses
+  /// this from the background, so it is only used for the first notice.
+  Future<void> startForeground(NotificationContent content);
+
+  /// Replaces the notification of the running service (allowed from the
+  /// background).
+  Future<void> update(NotificationContent content);
+
+  Future<void> stopForeground();
+}
+
+class PluginWorkoutNotificationPort implements WorkoutNotificationPort {
   static const channelId = 'workout_service';
 
-  @override
-  Future<void> show(WorkoutNotice notice) async {
-    final content = contentFor(notice);
-    final android = await androidNotifications();
-    if (android == null) return;
-    await android.startForegroundService(
-      id: workoutServiceNotificationId,
-      title: content.title,
-      body: content.body,
-      payload: openWorkoutPayload,
-      startType: AndroidServiceStartType.startNotSticky,
-      foregroundServiceTypes: {
-        AndroidServiceForegroundType.foregroundServiceTypeSpecialUse,
-      },
-      notificationDetails: AndroidNotificationDetails(
+  AndroidNotificationDetails _details(NotificationContent c) =>
+      AndroidNotificationDetails(
         channelId,
         'Workout in progress',
         channelDescription: 'Shown while a workout is active',
@@ -122,18 +120,73 @@ class LocalNotificationsWorkoutService implements WorkoutService {
         priority: Priority.low,
         ongoing: true,
         onlyAlertOnce: true,
-        showWhen: content.usesChronometer,
-        when: content.whenEpochMs,
-        usesChronometer: content.usesChronometer,
-        chronometerCountDown: content.countDown,
-      ),
+        showWhen: c.usesChronometer,
+        when: c.whenEpochMs,
+        usesChronometer: c.usesChronometer,
+        chronometerCountDown: c.countDown,
+      );
+
+  @override
+  Future<void> startForeground(NotificationContent c) async {
+    final android = await androidNotifications();
+    await android?.startForegroundService(
+      id: workoutServiceNotificationId,
+      title: c.title,
+      body: c.body,
+      payload: openWorkoutPayload,
+      startType: AndroidServiceStartType.startNotSticky,
+      foregroundServiceTypes: {
+        AndroidServiceForegroundType.foregroundServiceTypeSpecialUse,
+      },
+      notificationDetails: _details(c),
     );
   }
 
   @override
-  Future<void> stop() async {
+  Future<void> update(NotificationContent c) async {
+    final android = await androidNotifications();
+    await android?.show(
+      id: workoutServiceNotificationId,
+      title: c.title,
+      body: c.body,
+      payload: openWorkoutPayload,
+      notificationDetails: _details(c),
+    );
+  }
+
+  @override
+  Future<void> stopForeground() async {
     final android = await androidNotifications();
     await android?.stopForegroundService();
+  }
+}
+
+/// Foreground service of `flutter_local_notifications`, whose notification
+/// supports the system chronometer (so it ticks while the app is frozen).
+/// The first notice starts the service (while the app is in the foreground);
+/// later ones just replace the notification.
+class LocalNotificationsWorkoutService implements WorkoutService {
+  LocalNotificationsWorkoutService([WorkoutNotificationPort? port])
+    : _port = port ?? PluginWorkoutNotificationPort();
+
+  final WorkoutNotificationPort _port;
+  bool _running = false;
+
+  @override
+  Future<void> show(WorkoutNotice notice) async {
+    final content = contentFor(notice);
+    if (_running) {
+      await _port.update(content);
+    } else {
+      await _port.startForeground(content);
+      _running = true;
+    }
+  }
+
+  @override
+  Future<void> stop() async {
+    _running = false;
+    await _port.stopForeground();
   }
 }
 

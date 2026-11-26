@@ -145,10 +145,10 @@ class RestController extends Notifier<RestState> {
         _publish();
         _workoutId = null;
         // The other workout's rest may still have its alarm armed.
-        if (json['workoutId'] != workoutId &&
-            paused == null &&
-            endsAt != null &&
-            endsAt.isAfter(now)) {
+        final otherWorkout = json['workoutId'] != workoutId;
+        final stillRunning =
+            paused == null && endsAt != null && endsAt.isAfter(now);
+        if (otherWorkout && stillRunning) {
           await _alarm.cancel();
         }
         await ref.read(settingsRepoProvider).clearRestCurrent();

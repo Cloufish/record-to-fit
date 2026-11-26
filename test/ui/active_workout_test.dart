@@ -62,19 +62,21 @@ void main() {
     alarm = FakeAlarm();
     service = FakeService();
     db = AppDatabase.forTesting();
-    await db.into(db.exercises).insert(
-      ExercisesCompanion.insert(
-        id: 'a',
-        name: 'Bench Press',
-        category: 'strength',
-        primaryMuscles: const ['chest'],
-        secondaryMuscles: const [],
-        instructions: const [],
-        images: const [],
-        setType: SetType.weightReps,
-        isCustom: false,
-      ),
-    );
+    await db
+        .into(db.exercises)
+        .insert(
+          ExercisesCompanion.insert(
+            id: 'a',
+            name: 'Bench Press',
+            category: 'strength',
+            primaryMuscles: const ['chest'],
+            secondaryMuscles: const [],
+            instructions: const [],
+            images: const [],
+            setType: SetType.weightReps,
+            isCustom: false,
+          ),
+        );
     final routines = RoutineRepo(db);
     final id = await routines.create('Push Day');
     await routines.addExercise(id, 'a');
@@ -113,7 +115,8 @@ void main() {
     await settle(t);
 
     expect(find.text('Bench Press — set 1 of 3'), findsOneWidget);
-    expect(service.calls, ['show']);
+    // The first sync stops any service left from a previous launch.
+    expect(service.calls, ['stop', 'show']);
 
     // Two presses in the same frame (before any rebuild): one set only.
     final done = t.widget<FilledButton>(find.byKey(const Key('set-done')));
@@ -154,9 +157,11 @@ void main() {
 
   testWidgets('unfinished workout shows a resume card', (t) async {
     await t.runAsync(
-      () => db.into(db.workouts).insert(
-        WorkoutsCompanion.insert(startedAt: DateTime(2026, 3, 1, 10)),
-      ),
+      () => db
+          .into(db.workouts)
+          .insert(
+            WorkoutsCompanion.insert(startedAt: DateTime(2026, 3, 1, 10)),
+          ),
     );
     await pumpTab(t);
     expect(find.byKey(const Key('resume-card')), findsOneWidget);
@@ -167,12 +172,14 @@ void main() {
     t,
   ) async {
     await t.runAsync(
-      () => db.into(db.workouts).insert(
-        WorkoutsCompanion.insert(
-          startedAt: DateTime(2026, 3, 1, 10),
-          routineName: const Value('Push Day'),
-        ),
-      ),
+      () => db
+          .into(db.workouts)
+          .insert(
+            WorkoutsCompanion.insert(
+              startedAt: DateTime(2026, 3, 1, 10),
+              routineName: const Value('Push Day'),
+            ),
+          ),
     );
     await t.pumpWidget(
       ProviderScope(
@@ -190,6 +197,8 @@ void main() {
     await t.tap(find.text('Discard'));
     await settle(t);
     expect(find.textContaining('Resume workout from'), findsNothing);
+    // First sync stop, then the explicit stop for the leftover workout.
+    expect(service.calls, ['stop', 'stop']);
     expect(await t.runAsync(() => db.select(db.workouts).get()), isEmpty);
     await teardown(t);
   });
@@ -228,23 +237,27 @@ void main() {
 
   testWidgets('history set count updates after deleting a set', (t) async {
     await t.runAsync(() async {
-      final wid = await db.into(db.workouts).insert(
-        WorkoutsCompanion.insert(
-          startedAt: DateTime(2026, 3, 1, 10),
-          finishedAt: Value(DateTime(2026, 3, 1, 11)),
-        ),
-      );
+      final wid = await db
+          .into(db.workouts)
+          .insert(
+            WorkoutsCompanion.insert(
+              startedAt: DateTime(2026, 3, 1, 10),
+              finishedAt: Value(DateTime(2026, 3, 1, 11)),
+            ),
+          );
       for (var i = 0; i < 2; i++) {
-        await db.into(db.workoutSets).insert(
-          WorkoutSetsCompanion.insert(
-            workoutId: wid,
-            exerciseId: 'a',
-            exerciseOrder: 0,
-            setIndex: i,
-            setType: SetType.weightReps,
-            completedAt: DateTime(2026, 3, 1, 10),
-          ),
-        );
+        await db
+            .into(db.workoutSets)
+            .insert(
+              WorkoutSetsCompanion.insert(
+                workoutId: wid,
+                exerciseId: 'a',
+                exerciseOrder: 0,
+                setIndex: i,
+                setType: SetType.weightReps,
+                completedAt: DateTime(2026, 3, 1, 10),
+              ),
+            );
       }
     });
     await t.pumpWidget(

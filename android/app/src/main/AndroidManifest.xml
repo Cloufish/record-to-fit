@@ -45,7 +45,6 @@
         </receiver>
         <service
             android:name="com.dexterous.flutterlocalnotifications.ForegroundService"
-            android:stopWithTask="false"
             android:foregroundServiceType="specialUse"
             android:exported="false">
             <property

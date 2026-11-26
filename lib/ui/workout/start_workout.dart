@@ -5,6 +5,7 @@ import '../../data/providers.dart';
 import '../../domain/workout_session.dart';
 import '../../platform/reminder_scheduler.dart';
 import '../../platform/permissions.dart';
+import '../../platform/workout_service.dart';
 import 'active_workout_screen.dart';
 import 'permission_checklist_screen.dart';
 import 'rest_controller.dart';
@@ -58,7 +59,8 @@ Future<bool> _prepareAndStart(
     );
     if (ok != true || !context.mounted) return false;
   }
-  // The notification follows the session from here on.
+  // AppShell keeps this alive; reading it here too covers a start from
+  // anywhere else, before the session exists.
   ref.read(workoutNoticeSyncProvider);
   final session = ref.read(workoutSessionProvider.notifier);
   if (routineId == null) {
@@ -95,5 +97,7 @@ Future<void> discardUnfinished(WidgetRef ref, int workoutId) async {
     ref.invalidate(unfinishedWorkoutProvider);
     requestReminderRebuildFromUi(ref);
   }
+  // A leftover workout's service may still be running from a previous launch.
+  await ref.read(workoutServiceProvider).stop();
   await ref.read(restControllerProvider.notifier).cancel();
 }

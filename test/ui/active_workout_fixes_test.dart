@@ -135,7 +135,8 @@ void main() {
     await settle(t);
 
     expect(find.byType(AppShell), findsOneWidget);
-    expect(service.calls.where((c) => c == 'stop'), hasLength(1));
+    // One stop on the first sync, one when the workout finishes.
+    expect(service.calls.where((c) => c == 'stop'), hasLength(2));
     final rows = await t.runAsync(() => db.select(db.workouts).get());
     expect(rows!.single.finishedAt, isNotNull);
     await teardown(t);

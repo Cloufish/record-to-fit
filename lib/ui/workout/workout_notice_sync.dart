@@ -41,10 +41,11 @@ final workoutNoticeSyncProvider = Provider<void>((ref) {
   final service = ref.read(workoutServiceProvider);
   NotificationContent? shown;
   var active = false;
+  var first = true;
   var queue = Future<void>.value();
 
-  void enqueue(Future<void> Function() call) {
-    queue = queue.then((_) => call()).catchError((_) {});
+  void enqueue(Future<void> Function() call, {void Function()? onError}) {
+    queue = queue.then((_) => call()).catchError((_) => onError?.call());
   }
 
   void sync() {
@@ -54,18 +55,28 @@ final workoutNoticeSyncProvider = Provider<void>((ref) {
       ref.read(workoutClockProvider)(),
     );
     if (notice == null) {
-      if (active) {
+      // The first sync also stops: a service left over from a previous engine
+      // (it survives swipe-away) would otherwise keep ticking.
+      if (active || first) {
         active = false;
         shown = null;
         enqueue(service.stop);
       }
+      first = false;
       return;
     }
     final content = contentFor(notice);
     if (active && content == shown) return;
+    first = false;
     active = true;
     shown = content;
-    enqueue(() => service.show(notice));
+    // A failed show must not block re-sending the same content.
+    enqueue(
+      () => service.show(notice),
+      onError: () {
+        if (shown == content) shown = null;
+      },
+    );
   }
 
   ref.listen(workoutSessionProvider, (_, _) => sync(), fireImmediately: true);

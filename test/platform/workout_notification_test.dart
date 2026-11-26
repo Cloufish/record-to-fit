@@ -19,11 +19,28 @@ class _Alarm implements RestAlarmScheduler {
   Future<void> cancel() async {}
 }
 
+class _Port implements WorkoutNotificationPort {
+  final events = <String>[];
+  @override
+  Future<void> startForeground(NotificationContent c) async =>
+      events.add('start ${c.body}');
+  @override
+  Future<void> update(NotificationContent c) async =>
+      events.add('update ${c.body}');
+  @override
+  Future<void> stopForeground() async => events.add('stop');
+}
+
 class _Service implements WorkoutService {
   final shown = <WorkoutNotice>[];
   final events = <String>[];
+  var failShows = 0;
   @override
   Future<void> show(WorkoutNotice notice) async {
+    if (failShows > 0) {
+      failShows--;
+      throw StateError('refused');
+    }
     shown.add(notice);
     events.add('show');
   }
@@ -85,6 +102,43 @@ void main() {
         contentFor(RestCountdown(endsAt: end, nextLabel: 'A')),
         contentFor(RestCountdown(endsAt: end, nextLabel: 'A')),
       );
+    });
+  });
+
+  group('service', () {
+    test(
+      'first notice starts the foreground service, later ones only update',
+      () async {
+        final port = _Port();
+        final s = LocalNotificationsWorkoutService(port);
+        final end = DateTime.utc(2026, 11, 26, 10);
+        await s.show(WorkoutClock(startedAt: end, label: 'A'));
+        await s.show(RestCountdown(endsAt: end, nextLabel: 'B'));
+        await s.show(WorkoutClock(startedAt: end, label: 'C'));
+        expect(port.events, ['start A', 'update Next: B', 'update C']);
+      },
+    );
+
+    test('after stop the next notice starts the service again', () async {
+      final port = _Port();
+      final s = LocalNotificationsWorkoutService(port);
+      final t = DateTime.utc(2026, 11, 26, 10);
+      await s.show(WorkoutClock(startedAt: t, label: 'A'));
+      await s.stop();
+      await s.show(WorkoutClock(startedAt: t, label: 'B'));
+      expect(port.events, ['start A', 'stop', 'start B']);
+    });
+
+    test('a failed start is retried as a start', () async {
+      final port = _FailingStartPort();
+      final s = LocalNotificationsWorkoutService(port);
+      final t = DateTime.utc(2026, 11, 26, 10);
+      await expectLater(
+        s.show(WorkoutClock(startedAt: t, label: 'A')),
+        throwsStateError,
+      );
+      await s.show(WorkoutClock(startedAt: t, label: 'A'));
+      expect(port.events, ['start A']);
     });
   });
 
@@ -201,7 +255,8 @@ void main() {
         await c.read(workoutSessionProvider.notifier).finish();
         await settle();
         expect(service.events.last, 'stop');
-        expect(service.events.where((e) => e == 'stop'), hasLength(1));
+        // One stop on the first sync (no workout yet), one when it ends.
+        expect(service.events.where((e) => e == 'stop'), hasLength(2));
       },
     );
 
@@ -222,5 +277,35 @@ void main() {
       final n = service.shown.last as WorkoutClock;
       expect(n.label, 'Bench Press');
     });
+    test('a failed show is retried with the same notice', () async {
+      service.failShows = 1;
+      await c.read(workoutSessionProvider.notifier).startFromRoutine(routineId);
+      await settle();
+      expect(service.shown, isEmpty);
+      // Any later change that yields the same content sends it again.
+      await c.read(restControllerProvider.notifier).cancel();
+      await settle();
+      expect(service.shown.single, isA<WorkoutClock>());
+    });
+
+    test('with no workout, the first sync sends one stop', () async {
+      await settle();
+      expect(service.events, ['stop']);
+      await c.read(restControllerProvider.notifier).cancel();
+      await settle();
+      expect(service.events, ['stop']);
+    });
   });
+}
+
+class _FailingStartPort extends _Port {
+  var _first = true;
+  @override
+  Future<void> startForeground(NotificationContent c) async {
+    if (_first) {
+      _first = false;
+      throw StateError('refused');
+    }
+    await super.startForeground(c);
+  }
 }
