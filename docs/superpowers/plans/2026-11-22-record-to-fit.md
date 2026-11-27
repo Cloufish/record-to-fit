@@ -1111,3 +1111,15 @@ test('needs respected and recent ids avoided', () {
 - [ ] **Step 1 failing tests:** rest_alarm schedules with `AndroidScheduleMode.alarmClock` and `timeoutAfter` 120000 (inspect details via a plugin seam/fake); starting a rest calls `clearShown()` before `scheduleAt`; logging a set calls `clearShown()`; skip calls `cancel()` (existing) and `clearShown()`; when the rest ends while the app process runs (expireIfDue/tick) the in-app `RestEndAlert.fire()` is called exactly once per rest (not again on later ticks, not on restore of an already-ended rest, not after Skip); the alert port is never called in tests unless faked.
 - [ ] **Step 2–4:** RED → implement (Kotlin compiles in `flutter build apk --debug`; keep the VIBRATE permission; no new permissions) → GREEN; full suite.
 - [ ] **Step 5:** README note (alarm-clock icon shows during rest); checklist lines (unlocked rest end → buzz + short sound; locked → notification buzz only; Rest over arrives on time; second rest's Rest over pops up fresh). Commit `fix: on-time rest-end alarm with in-app vibration and sound`.
+
+---
+
+# Addendum 12 — Time-based cardio (owner request, approved 2026-11-27)
+
+**Intent:** cardio exercises were defaulting to weight × reps (rule: everything not plank/hold/assisted/body-only). Log cardio by time; make long durations easy to enter and read. No distance.
+
+### Task 32: Cardio → timed, min/sec entry, duration formatting, migration
+
+**Files:** `lib/domain/set_type.dart` (`defaultSetTypeFor({name, equipment, category})`: category `cardio` → timed, checked first), `lib/data/seed.dart` (pass category), a one-time migration (settings flag `migration.cardioTimed.v1`; library exercises with category cardio AND setType weightReps → timed; never touches custom exercises or other set types), `lib/ui/workout/set_entry.dart` (timed: two fields min / sec + ±30 s; validation 0–59 sec, total > 0), `lib/domain/units.dart` or new `lib/domain/duration_format.dart` (`String formatDuration(int seconds)` → "45 s" below 60, "m:ss" from 60, "h:mm:ss" from 3600), all timed displays (last-time text, history/detail, best-set label "60 s"→ formatDuration, routine summary, queue Next text, notification set text if it shows seconds), routine editor timed target entry (min/sec), `lib/data/routine_repo.dart` addExercise default for cardio: targetSets 1, targetSeconds 600, restSeconds 60; `lib/domain/prefill.dart` progression: no hint for cardio category (planks keep +5 s).
+**Tests:** set_type (cardio → timed even with equipment machine), migration (cardio weightReps → timed; cardio bodyweightReps untouched; strength untouched; runs once), formatDuration cases (0? → "0 s", 45 → "45 s", 60 → "1:00", 605 → "10:05", 3725 → "1:02:05"), SetEntry timed min/sec input → seconds and invalid sec 75 rejected, routine add cardio defaults, progression no hint for cardio but hint for plank, display strings updated (existing tests expecting "60 s"-style labels for ≥60 s values updated — list them in the report).
+- [ ] RED → implement → GREEN; full suite; debug build; checklist line; commit `feat: time-based cardio with min/sec entry`.
