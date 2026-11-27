@@ -5,6 +5,7 @@ import 'package:record_to_fit/app_shell.dart';
 import 'package:record_to_fit/data/db.dart';
 import 'package:record_to_fit/data/providers.dart';
 import 'package:record_to_fit/data/routine_repo.dart';
+import 'package:record_to_fit/domain/routine_colors.dart';
 import 'package:record_to_fit/domain/set_type.dart';
 import 'package:record_to_fit/platform/permissions.dart';
 import 'package:record_to_fit/platform/rest_alarm.dart';
@@ -213,6 +214,17 @@ void main() {
     await settle(t);
     expect(find.byKey(const Key('queue-sheet')), findsNothing);
     expect(find.text('Bench Press — all 3 sets done'), findsOneWidget);
+    await teardown(t);
+  });
+
+  testWidgets('strip shows the routine colour dot on both cards', (t) async {
+    await pumpShell(t);
+    for (final key in ['queue-now-dot', 'queue-next-dot']) {
+      final dot = t.widget<Container>(
+        find.descendant(of: find.byKey(Key(key)), matching: find.byType(Container)),
+      );
+      expect((dot.decoration! as BoxDecoration).color, routineColors[0]);
+    }
     await teardown(t);
   });
 }

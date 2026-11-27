@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/db.dart';
 import '../../data/providers.dart';
 import '../../domain/best_set.dart';
+import '../../domain/duration_format.dart';
 import '../../domain/set_type.dart';
 import '../../domain/units.dart';
 import '../workout/workout_providers.dart';
@@ -49,7 +50,7 @@ class _ExerciseProgressChartState extends ConsumerState<ExerciseProgressChart> {
           : 'Est. 1RM (${unit.name})',
     SetType.bodyweightReps => 'Most reps',
     SetType.assisted => 'Assistance (${unit.name}) - lower is better',
-    SetType.timed => 'Longest hold (s)',
+    SetType.timed => 'Longest time',
   };
 
   @override
@@ -120,6 +121,7 @@ class _ExerciseProgressChartState extends ConsumerState<ExerciseProgressChart> {
                     child: _Line(
                       points: points,
                       color: theme.colorScheme.primary,
+                      timed: type == SetType.timed,
                     ),
                   ),
               ],
@@ -132,10 +134,13 @@ class _ExerciseProgressChartState extends ConsumerState<ExerciseProgressChart> {
 }
 
 class _Line extends StatelessWidget {
-  const _Line({required this.points, required this.color});
+  const _Line({required this.points, required this.color, this.timed = false});
 
   final List<SessionBest> points;
   final Color color;
+
+  /// Seconds: y-axis ticks read as durations (45 s, 1:30).
+  final bool timed;
 
   @override
   Widget build(BuildContext context) {
@@ -156,8 +161,26 @@ class _Line extends StatelessWidget {
         titlesData: FlTitlesData(
           topTitles: const AxisTitles(),
           rightTitles: const AxisTitles(),
-          leftTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: true, reservedSize: 40),
+          leftTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: timed ? 48 : 40,
+              getTitlesWidget: timed
+                  ? (v, meta) => SideTitleWidget(
+                      meta: meta,
+                      child: Text(
+                        formatDuration(v.round()),
+                        style: const TextStyle(fontSize: 10),
+                      ),
+                    )
+                  : (v, meta) => SideTitleWidget(
+                      meta: meta,
+                      child: Text(
+                        meta.formattedValue,
+                        style: const TextStyle(fontSize: 10),
+                      ),
+                    ),
+            ),
           ),
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(

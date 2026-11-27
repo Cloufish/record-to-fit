@@ -151,3 +151,8 @@ final usageCountsProvider = StreamProvider<Map<String, int>>((ref) {
 final librarySortProvider = StreamProvider<LibrarySort>(
   (ref) => ref.watch(settingsRepoProvider).watchLibrarySort(),
 );
+
+/// Palette index per routine id (see `domain/routine_colors.dart`).
+final routineColorsProvider = StreamProvider<Map<int, int>>(
+  (ref) => ref.watch(settingsRepoProvider).watchRoutineColors(),
+);

@@ -1,9 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/plan_repo.dart' show MonthData;
 import '../../data/providers.dart';
 import '../../domain/plan.dart';
+import '../../domain/routine_colors.dart';
 import '../../domain/streak.dart';
+import '../routines/color_swatch_row.dart';
 import '../routines/routines_screen.dart';
 import 'day_sheet.dart';
 import 'start_workout.dart';
@@ -73,6 +76,24 @@ class _State extends ConsumerState<CalendarSection> {
     final data = ref.watch(calendarMonthProvider(_month)).value;
     final routines = ref.watch(routinesProvider).value ?? const [];
     final names = {for (final r in routines) r.routine.id: r.routine.name};
+    final colorIndexes = ref.watch(routineColorsProvider).value ?? const {};
+    Color? colorOf(int? id) {
+      final i = id == null ? null : colorIndexes[id];
+      return i == null ? null : routineColorAt(i);
+    }
+
+    // Routines shown in this month, in routine order, for the legend.
+    final inMonth = <int>{
+      for (final d in data?.days ?? <DayPlan>[])
+        if (d.planned && d.routineId != null) d.routineId!,
+      for (final id in data?.routineByDay.values ?? <int?>[])
+        ?id,
+    };
+    final legend = [
+      for (final r in routines)
+        if (inMonth.contains(r.routine.id) && colorOf(r.routine.id) != null)
+          (r.routine.name, colorOf(r.routine.id)!),
+    ];
 
     final byDate = {for (final d in data?.days ?? <DayPlan>[]) d.date: d};
     final lead = _month.weekday - 1;
@@ -85,8 +106,9 @@ class _State extends ConsumerState<CalendarSection> {
           DateTime(_month.year, _month.month, n),
           today,
           byDate,
-          data?.marks,
+          data,
           names,
+          colorOf,
         ),
     ];
     while (cells.length % 7 != 0) {
@@ -162,6 +184,29 @@ class _State extends ConsumerState<CalendarSection> {
                   for (final c in cells.sublist(r, r + 7)) Expanded(child: c),
                 ],
               ),
+            if (legend.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Wrap(
+                  key: const Key('calendar-legend'),
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    for (final (name, color) in legend)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          RoutineColorDot(color: color),
+                          const SizedBox(width: 4),
+                          Text(
+                            name,
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
             if (streak?.atRisk ?? false)
               const Padding(
                 padding: EdgeInsets.only(top: 6),
@@ -190,19 +235,56 @@ class _State extends ConsumerState<CalendarSection> {
     DateTime date,
     DateTime today,
     Map<DateTime, DayPlan> byDate,
-    Map<DateTime, DayMark>? marks,
+    MonthData? data,
     Map<int, String> names,
+    Color? Function(int?) colorOf,
   ) {
     final scheme = Theme.of(context).colorScheme;
     final plan = byDate[date] ?? DayPlan(date: date, planned: false);
-    final (glyph, color) = switch (marks?[date]) {
-      DayMark.trained => ('✓', Colors.green),
-      DayMark.missed || DayMark.skippedMissed => ('✗', scheme.error),
-      DayMark.pending => ('●', scheme.primary),
-      DayMark.plannedFuture => ('○', scheme.primary),
-      DayMark.skippedFree => (plan.moved ? 'moved' : 'skip', scheme.outline),
-      _ => ('', scheme.outline),
+    final mark = data?.marks[date];
+    final planColor = colorOf(plan.planned ? plan.routineId : null);
+    // The day's own first workout wins; a day matched by grace falls back to
+    // its planned routine.
+    final trainedId = (data?.routineByDay.containsKey(date) ?? false)
+        ? data!.routineByDay[date]
+        : plan.routineId;
+    final trainedColor = colorOf(trainedId) ?? neutralMarkColor;
+    // (glyph, glyph colour, fill, outline) of the circle; null fill and
+    // outline mean no circle (free skips and moves stay plain text).
+    final (
+      String glyph,
+      Color glyphColor,
+      Color? fill,
+      Color? outline,
+    ) = switch (mark) {
+      DayMark.trained => ('✓', Colors.white, trainedColor, null),
+      DayMark.missed || DayMark.skippedMissed => (
+        '✗',
+        scheme.error,
+        null,
+        planColor ?? scheme.outline,
+      ),
+      DayMark.pending => (
+        '●',
+        planColor ?? scheme.primary,
+        null,
+        planColor ?? scheme.primary,
+      ),
+      DayMark.plannedFuture => (
+        '',
+        scheme.primary,
+        null,
+        planColor ?? scheme.primary,
+      ),
+      DayMark.skippedFree => (
+        plan.moved ? 'moved' : 'skip',
+        scheme.outline,
+        null,
+        null,
+      ),
+      _ => ('', scheme.outline, null, null),
     };
+    final circled = fill != null || outline != null;
     final isToday = date == today;
     final label = plan.planned ? (names[plan.routineId] ?? 'Workout') : null;
     return InkWell(
@@ -221,13 +303,37 @@ class _State extends ConsumerState<CalendarSection> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text('${date.day}', style: Theme.of(context).textTheme.labelMedium),
-            Text(
-              glyph,
-              style: TextStyle(
-                color: color,
-                fontSize: glyph.length > 1 && glyph != '✓' ? 10 : 14,
-              ),
-            ),
+            circled
+                ? Container(
+                    key: Key('mark-${date.day}'),
+                    width: 24,
+                    height: 24,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: fill,
+                      shape: BoxShape.circle,
+                      border: outline == null
+                          ? null
+                          : Border.all(color: outline, width: 2),
+                    ),
+                    child: Text(
+                      glyph,
+                      style: TextStyle(
+                        color: glyphColor,
+                        fontSize: 13,
+                        height: 1,
+                      ),
+                    ),
+                  )
+                : SizedBox(
+                    height: 24,
+                    child: Center(
+                      child: Text(
+                        glyph,
+                        style: TextStyle(color: glyphColor, fontSize: 10),
+                      ),
+                    ),
+                  ),
             Text(
               label ?? '',
               maxLines: 1,

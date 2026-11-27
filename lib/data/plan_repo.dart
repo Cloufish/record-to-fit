@@ -218,10 +218,17 @@ Future<StreakResult> loadStreak(
 
 /// One calendar month: its plan and the mark for every day.
 class MonthData {
-  const MonthData({required this.days, required this.marks});
+  const MonthData({
+    required this.days,
+    required this.marks,
+    this.routineByDay = const {},
+  });
 
   final List<DayPlan> days;
   final Map<DateTime, DayMark> marks;
+
+  /// Routine of the first trained workout per day (null: no routine).
+  final Map<DateTime, int?> routineByDay;
 }
 
 /// Plan and marks for the month starting at [month] (first of the month).
@@ -241,7 +248,9 @@ Future<MonthData> loadMonth(
   final days = await planRepo.planBetween(from, to);
   final trained = await workouts.trainedDayCounts(from, to);
   final result = computeStreak(days: days, trainedCounts: trained, asOf: t);
+  final routineByDay = await workouts.trainedDayRoutineIds(start, end);
   return MonthData(
+    routineByDay: routineByDay,
     days: [
       for (final d in days)
         if (!d.date.isBefore(start) && !d.date.isAfter(end)) d,

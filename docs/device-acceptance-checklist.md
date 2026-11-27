@@ -67,5 +67,8 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 ## Time-based cardio
 - [ ] Open a cardio exercise (e.g. Rowing Machine): the set entry shows Min and Sec fields with -30 s / +30 s buttons; entering 10 min 0 sec logs "10:00", sec 75 disables Done; adding it to a routine defaults to 1 set x 10:00 with 1:00 rest.
 
+## Routine colours
+- [ ] Each routine has a colour dot in Routines and in the workout "Now / Next" strip; the editor's swatch row changes it. In the calendar, trained days are filled circles in the routine colour with a white tick, missed days are outlined with a red cross, planned days are outlined (today with a dot), an empty workout is grey, and the legend under the month lists only the routines in that month. Colours stay readable in both light and dark themes.
+
 ## Finish
 - [ ] Everything above passes; tag the release `v1.0.0`.

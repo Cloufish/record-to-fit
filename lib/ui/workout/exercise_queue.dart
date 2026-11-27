@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/providers.dart';
+import '../../domain/routine_colors.dart';
 import '../../domain/workout_session.dart';
 import '../common/exercise_image.dart';
+import '../routines/color_swatch_row.dart';
 import '../routines/routine_editor_screen.dart' show routineTargetSummary;
 
 /// "Now / Next" strip at the top of the workout screen; the expand button
@@ -20,6 +23,10 @@ class ExerciseQueue extends ConsumerWidget {
     final nextOrder = nextUnfinishedAfter(session);
     final next = nextOrder == null ? null : session.exercises[nextOrder];
     final goTo = ref.read(workoutSessionProvider.notifier).goToExercise;
+    final colorIndex = session.routineId == null
+        ? null
+        : ref.watch(routineColorsProvider).value?[session.routineId];
+    final dot = colorIndex == null ? null : routineColorAt(colorIndex);
 
     return Row(
       children: [
@@ -27,6 +34,7 @@ class ExerciseQueue extends ConsumerWidget {
           child: _QueueCard(
             key: const Key('queue-now'),
             label: 'Now',
+            dotColor: dot,
             exercise: cur,
             detail: cur.isFinished
                 ? 'all ${cur.plannedSets} sets done'
@@ -40,6 +48,7 @@ class ExerciseQueue extends ConsumerWidget {
               : _QueueCard(
                   key: const Key('queue-next'),
                   label: 'Next',
+                  dotColor: dot,
                   exercise: next,
                   detail: _target(next),
                   onTap: () => goTo(next.order),
@@ -100,12 +109,14 @@ class _QueueCard extends StatelessWidget {
     required this.exercise,
     required this.detail,
     this.onTap,
+    this.dotColor,
   });
 
   final String label;
   final SessionExercise exercise;
   final String detail;
   final VoidCallback? onTap;
+  final Color? dotColor;
 
   @override
   Widget build(BuildContext context) {
@@ -124,7 +135,23 @@ class _QueueCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(label, style: theme.textTheme.labelSmall),
+                    Row(
+                      children: [
+                        if (dotColor != null) ...[
+                          RoutineColorDot(
+                            key: Key(
+                              label == 'Now'
+                                  ? 'queue-now-dot'
+                                  : 'queue-next-dot',
+                            ),
+                            color: dotColor!,
+                            size: 8,
+                          ),
+                          const SizedBox(width: 4),
+                        ],
+                        Text(label, style: theme.textTheme.labelSmall),
+                      ],
+                    ),
                     Text(
                       exercise.exercise.name,
                       maxLines: 1,

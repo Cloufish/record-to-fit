@@ -1,7 +1,9 @@
 import 'package:drift/drift.dart';
 
+import '../domain/routine_colors.dart';
 import '../domain/set_type.dart';
 import 'db.dart';
+import 'settings_repo.dart' show SettingsRepo;
 
 class RoutineWithItems {
   const RoutineWithItems(this.routine, this.items);
@@ -28,6 +30,7 @@ class RoutineRepo {
     final routines = await (_db.select(
       _db.routines,
     )..orderBy([(r) => OrderingTerm.asc(r.sortOrder)])).get();
+    await _ensureColors([for (final r in routines) r.id]);
     return [for (final r in routines) await _load(r)];
   }
 
@@ -58,9 +61,48 @@ class RoutineRepo {
       _db.routines,
     )..addColumns([maxOrder])).getSingle();
     final next = (row.read(maxOrder) ?? -1) + 1;
-    return _db
+    final id = await _db
         .into(_db.routines)
         .insert(RoutinesCompanion.insert(name: name, sortOrder: next));
+    await _ensureColors();
+    return id;
+  }
+
+  /// Gives every routine without a stored colour the lowest unused palette
+  /// index, in id order. Already-coloured routines are never touched.
+  Future<void> _ensureColors([List<int>? ids]) async {
+    final stored = {
+      for (final row in await (_db.select(
+        _db.settings,
+      )..where((s) => s.key.like('routine.color.%'))).get())
+        row.key: int.tryParse(row.value),
+    };
+    final all = List<int>.of(
+      ids ?? [for (final r in await _db.select(_db.routines).get()) r.id],
+    )..sort();
+    final missing = [
+      for (final id in all)
+        if (stored[SettingsRepo.routineColorKey(id)] == null) id,
+    ];
+    if (missing.isEmpty) return;
+    final used = {
+      for (final id in all)
+        ?stored[SettingsRepo.routineColorKey(id)],
+    };
+    await _db.batch((b) {
+      for (final id in missing) {
+        final index = autoColorIndex(used);
+        used.add(index);
+        b.insert(
+          _db.settings,
+          SettingsCompanion.insert(
+            key: SettingsRepo.routineColorKey(id),
+            value: '$index',
+          ),
+          mode: InsertMode.insertOrReplace,
+        );
+      }
+    });
   }
 
   Future<void> rename(int id, String name) => (_db.update(
@@ -131,6 +173,10 @@ class RoutineRepo {
         }
       });
 
-  Future<void> delete(int id) =>
-      (_db.delete(_db.routines)..where((r) => r.id.equals(id))).go();
+  Future<void> delete(int id) => _db.transaction(() async {
+    await (_db.delete(_db.routines)..where((r) => r.id.equals(id))).go();
+    await (_db.delete(
+      _db.settings,
+    )..where((s) => s.key.equals(SettingsRepo.routineColorKey(id)))).go();
+  });
 }

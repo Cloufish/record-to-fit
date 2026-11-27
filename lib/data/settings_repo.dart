@@ -127,9 +127,8 @@ class SettingsRepo {
 
   Future<void> setRestCurrent(String json) => _put(_restKey, json);
 
-  Future<void> clearRestCurrent() => (_db.delete(
-    _db.settings,
-  )..where((s) => s.key.equals(_restKey))).go();
+  Future<void> clearRestCurrent() =>
+      (_db.delete(_db.settings)..where((s) => s.key.equals(_restKey))).go();
 
   Future<WeightUnit> weightUnit() async => _unitFrom(await _all());
 
@@ -274,8 +273,7 @@ class SettingsRepo {
       .map((rows) => _autoBackupFrom(_toMap(rows)))
       .distinct();
 
-  Future<void> setAutoBackupEnabled(bool on) =>
-      _put(_abEnabledKey, '$on');
+  Future<void> setAutoBackupEnabled(bool on) => _put(_abEnabledKey, '$on');
 
   /// Choosing a (new) folder also clears the previous failure.
   Future<void> setAutoBackupFolder(String treeUri) =>
@@ -325,6 +323,37 @@ class SettingsRepo {
       .watch()
       .map((rows) => _progressionFrom(_toMap(rows)))
       .distinct();
+
+  static const _routineColorPrefix = 'routine.color.';
+
+  /// Settings key holding the palette index of routine [id].
+  static String routineColorKey(int id) => '$_routineColorPrefix$id';
+
+  static Map<int, int> _routineColorsFrom(Map<String, String> m) {
+    final out = <int, int>{};
+    for (final e in m.entries) {
+      if (!e.key.startsWith(_routineColorPrefix)) continue;
+      final id = int.tryParse(e.key.substring(_routineColorPrefix.length));
+      final index = int.tryParse(e.value);
+      if (id != null && index != null) out[id] = index;
+    }
+    return out;
+  }
+
+  Future<int?> routineColorIndex(int routineId) async {
+    final raw = (await _all())[routineColorKey(routineId)];
+    return raw == null ? null : int.tryParse(raw);
+  }
+
+  Future<void> setRoutineColorIndex(int routineId, int index) =>
+      _put(routineColorKey(routineId), '$index');
+
+  /// Palette index per routine id.
+  Stream<Map<int, int>> watchRoutineColors() => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => _routineColorsFrom(_toMap(rows)))
+      .distinct(mapEquals);
 
   static const _librarySortKey = 'library.sort';
 

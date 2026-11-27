@@ -9,6 +9,7 @@ import '../../domain/set_type.dart';
 import '../../domain/units.dart';
 import '../common/volume_panel.dart';
 import '../progress/volume_providers.dart';
+import 'color_swatch_row.dart';
 import 'exercise_picker.dart';
 import 'routines_screen.dart';
 
@@ -130,6 +131,16 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
                   final name = v.trim();
                   if (name.isNotEmpty) repo.rename(routine.id, name);
                 },
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ColorSwatchRow(
+                  selected: ref.watch(routineColorsProvider).value?[routine.id] ?? -1,
+                  onChanged: (i) => ref
+                      .read(settingsRepoProvider)
+                      .setRoutineColorIndex(routine.id, i),
+                ),
               ),
               const SizedBox(height: 8),
               Row(

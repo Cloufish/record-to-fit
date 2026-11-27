@@ -48,6 +48,7 @@ class SessionExercise {
 class WorkoutSessionState {
   const WorkoutSessionState({
     this.workoutId,
+    this.routineId,
     this.startedAt,
     this.exercises = const [],
     this.currentOrder = 0,
@@ -55,6 +56,9 @@ class WorkoutSessionState {
 
   /// Null until a workout has been started or resumed.
   final int? workoutId;
+
+  /// The routine this workout was started from, if any.
+  final int? routineId;
 
   /// When the workout began (stored), for the workout clock.
   final DateTime? startedAt;
@@ -86,6 +90,7 @@ class WorkoutSessionState {
     int? currentOrder,
   }) => WorkoutSessionState(
     workoutId: workoutId,
+    routineId: routineId,
     startedAt: startedAt,
     exercises: exercises ?? this.exercises,
     currentOrder: currentOrder ?? this.currentOrder,
@@ -117,6 +122,7 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     requestReminderRebuild(ref);
     state = WorkoutSessionState(
       workoutId: workoutId,
+      routineId: id,
       startedAt: await _startedAt(workoutId),
       exercises: [
         for (var i = 0; i < routine.items.length; i++)
@@ -181,6 +187,7 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     final first = exercises.indexWhere((e) => !e.isFinished);
     state = WorkoutSessionState(
       workoutId: workoutId,
+      routineId: workout.routineId,
       startedAt: workout.startedAt,
       exercises: exercises,
       currentOrder: first < 0 ? 0 : first,

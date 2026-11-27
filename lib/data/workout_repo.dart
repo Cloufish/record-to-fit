@@ -215,10 +215,9 @@ class WorkoutRepo {
         .get();
   }
 
-  /// Number of "trained" workouts (>= 1 non-warm-up set) per local start date
-  /// in [from]..[to] inclusive. Keys are local midnights. In-progress workouts
-  /// count. [excludeWorkoutId] leaves one workout out.
-  Future<Map<DateTime, int>> trainedDayCounts(
+  /// Workouts started in [from]..[to] inclusive with >= 1 non-warm-up set,
+  /// oldest first. [excludeWorkoutId] leaves one workout out.
+  Future<List<Workout>> _trainedWorkouts(
     DateTime from,
     DateTime to, {
     int? excludeWorkoutId,
@@ -226,17 +225,19 @@ class WorkoutRepo {
     final start = dayOf(from);
     final end = addDays(dayOf(to), 1);
     final workouts =
-        await (_db.select(_db.workouts)..where(
-              (w) =>
-                  w.startedAt.isBiggerOrEqualValue(start) &
-                  w.startedAt.isSmallerThanValue(end),
-            ))
+        await (_db.select(_db.workouts)
+              ..where(
+                (w) =>
+                    w.startedAt.isBiggerOrEqualValue(start) &
+                    w.startedAt.isSmallerThanValue(end),
+              )
+              ..orderBy([(w) => OrderingTerm.asc(w.startedAt)]))
             .get();
     final ids = [
       for (final w in workouts)
         if (w.id != excludeWorkoutId) w.id,
     ];
-    if (ids.isEmpty) return {};
+    if (ids.isEmpty) return const [];
     final q = _db.selectOnly(_db.workoutSets, distinct: true)
       ..addColumns([_db.workoutSets.workoutId])
       ..where(
@@ -246,11 +247,41 @@ class WorkoutRepo {
     final trained = {
       for (final row in await q.get()) row.read(_db.workoutSets.workoutId)!,
     };
+    return [
+      for (final w in workouts)
+        if (w.id != excludeWorkoutId && trained.contains(w.id)) w,
+    ];
+  }
+
+  /// Number of "trained" workouts (>= 1 non-warm-up set) per local start date
+  /// in [from]..[to] inclusive. Keys are local midnights. In-progress workouts
+  /// count. [excludeWorkoutId] leaves one workout out.
+  Future<Map<DateTime, int>> trainedDayCounts(
+    DateTime from,
+    DateTime to, {
+    int? excludeWorkoutId,
+  }) async {
     final out = <DateTime, int>{};
-    for (final w in workouts) {
-      if (!trained.contains(w.id)) continue;
+    for (final w in await _trainedWorkouts(
+      from,
+      to,
+      excludeWorkoutId: excludeWorkoutId,
+    )) {
       final k = dayOf(w.startedAt);
       out[k] = (out[k] ?? 0) + 1;
+    }
+    return out;
+  }
+
+  /// Routine id of the first trained workout on each local date in
+  /// [from]..[to]; null for a day whose first workout had no routine.
+  Future<Map<DateTime, int?>> trainedDayRoutineIds(
+    DateTime from,
+    DateTime to,
+  ) async {
+    final out = <DateTime, int?>{};
+    for (final w in await _trainedWorkouts(from, to)) {
+      out.putIfAbsent(dayOf(w.startedAt), () => w.routineId);
     }
     return out;
   }

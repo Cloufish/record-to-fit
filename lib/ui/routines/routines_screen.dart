@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import '../../data/routine_repo.dart';
+import '../../domain/routine_colors.dart';
 import '../workout/start_workout.dart';
+import 'color_swatch_row.dart';
 import 'routine_editor_screen.dart';
 import 'routine_name_dialog.dart';
 
@@ -64,9 +66,17 @@ class _RoutineCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final r = data.routine;
     final n = data.items.length;
+    final colorIndex = ref.watch(routineColorsProvider).value?[r.id];
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: ListTile(
+        leading: colorIndex == null
+            ? null
+            : RoutineColorDot(
+                key: Key('routine-dot-${r.id}'),
+                color: routineColorAt(colorIndex),
+                size: 14,
+              ),
         title: Text(r.name),
         subtitle: Text(
           '$n ${n == 1 ? 'exercise' : 'exercises'} · ${r.timesPerWeek}x per week',
