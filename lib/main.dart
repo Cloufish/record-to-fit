@@ -15,6 +15,7 @@ import 'data/providers.dart';
 import 'data/cardio_migration.dart';
 import 'data/routine_repo.dart';
 import 'data/seed.dart';
+import 'data/startup.dart';
 import 'platform/reminder_scheduler.dart';
 
 Future<void> main() async {
@@ -30,8 +31,10 @@ Future<void> main() async {
     db,
     await rootBundle.loadString('assets/exercises/exercises.json'),
   );
-  await migrateCardioTimed(db);
-  await RoutineRepo(db).ensureRoutineColors();
+  // Best effort: the cardio migration retries next launch (its flag is unset
+  // on failure) and colours are assigned again on the next Routines load.
+  await bestEffort(() => migrateCardioTimed(db));
+  await bestEffort(() => RoutineRepo(db).ensureRoutineColors());
   runApp(
     AppRestart(
       child: ProviderScope(
