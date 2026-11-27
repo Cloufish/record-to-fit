@@ -35,6 +35,13 @@ void main() {
     expect(formatRest(5), '0:05');
   });
 
+  test('timed summary uses m:ss from 60 s', () {
+    expect(
+      routineItemSummary(_item(sets: 1, secs: 600, rest: 60), _ex(SetType.timed)),
+      '1 × 10:00 · rest 1:00',
+    );
+  });
+
   test('summary lines', () {
     expect(
       routineItemSummary(_item(reps: 8), _ex(SetType.weightReps)),

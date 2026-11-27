@@ -95,6 +95,7 @@ class RoutineRepo {
             .getSingle();
     final next = (row.read(maxPos) ?? -1) + 1;
     final timed = ex.setType == SetType.timed;
+    final cardio = timed && ex.category == 'cardio';
     return _db
         .into(_db.routineExercises)
         .insert(
@@ -102,10 +103,10 @@ class RoutineRepo {
             routineId: routineId,
             exerciseId: exerciseId,
             position: next,
-            targetSets: 3,
+            targetSets: cardio ? 1 : 3,
             targetReps: Value(timed ? null : 10),
-            targetSeconds: Value(timed ? 30 : null),
-            restSeconds: 90,
+            targetSeconds: Value(cardio ? 600 : (timed ? 30 : null)),
+            restSeconds: cardio ? 60 : 90,
           ),
         );
   }

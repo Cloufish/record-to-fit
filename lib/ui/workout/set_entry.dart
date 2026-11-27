@@ -48,6 +48,7 @@ class SetEntry extends StatefulWidget {
 class SetEntryState extends State<SetEntry> {
   late final TextEditingController _weight;
   late final TextEditingController _reps;
+  late final TextEditingController _minutes;
   late final TextEditingController _seconds;
   late final String _seededWeight;
   bool _warmup = false;
@@ -61,6 +62,24 @@ class SetEntryState extends State<SetEntry> {
     return text.isNotEmpty && _parse(text) == null;
   }
 
+  /// Total typed duration, or null when sec is above 59 or the total is 0.
+  int? get _timedTotal {
+    final m = int.tryParse(_minutes.text.trim()) ?? 0;
+    final s = int.tryParse(_seconds.text.trim()) ?? 0;
+    if (s > 59 || m * 60 + s <= 0) return null;
+    return m * 60 + s;
+  }
+
+  bool get _timedInvalid => widget.type == SetType.timed && _timedTotal == null;
+
+  void _stepSeconds(int delta) {
+    final m = int.tryParse(_minutes.text.trim()) ?? 0;
+    final s = int.tryParse(_seconds.text.trim()) ?? 0;
+    final next = (m * 60 + s + delta).clamp(0, 99 * 3600);
+    _minutes.text = '${next ~/ 60}';
+    _seconds.text = '${next % 60}';
+  }
+
   bool get _hasWeight => widget.type != SetType.timed;
   bool get _hasReps => widget.type != SetType.timed;
 
@@ -72,15 +91,20 @@ class SetEntryState extends State<SetEntry> {
     _weight = TextEditingController(text: _seededWeight)
       ..addListener(() => setState(() {}));
     _reps = TextEditingController(text: widget.initial.reps?.toString() ?? '');
+    final initialSeconds = widget.initial.seconds;
+    _minutes = TextEditingController(
+      text: initialSeconds == null ? '' : '${initialSeconds ~/ 60}',
+    )..addListener(() => setState(() {}));
     _seconds = TextEditingController(
-      text: widget.initial.seconds?.toString() ?? '',
-    );
+      text: initialSeconds == null ? '' : '${initialSeconds % 60}',
+    )..addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
     _weight.dispose();
     _reps.dispose();
+    _minutes.dispose();
     _seconds.dispose();
     super.dispose();
   }
@@ -115,9 +139,9 @@ class SetEntryState extends State<SetEntry> {
   /// What Done would submit right now, or null while the fields are invalid.
   /// The controller's Complete set uses this so it logs exactly the same.
   ({SetValues values, bool warmup})? get pending {
-    if (_weightInvalid) return null;
+    if (_weightInvalid || _timedInvalid) return null;
     final values = widget.type == SetType.timed
-        ? SetValues(seconds: int.tryParse(_seconds.text.trim()))
+        ? SetValues(seconds: _timedTotal)
         : SetValues(
             weightKg: _weightKg(),
             reps: int.tryParse(_reps.text.trim()),
@@ -186,14 +210,51 @@ class SetEntryState extends State<SetEntry> {
           ),
         ],
         if (widget.type == SetType.timed)
-          TextField(
-            key: const Key('seconds-field'),
-            enabled: !widget.locked,
-            controller: _seconds,
-            textAlign: TextAlign.center,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(labelText: 'Seconds'),
+          Row(
+            children: [
+              IconButton.filledTonal(
+                key: const Key('seconds-minus'),
+                tooltip: 'Minus 30 s',
+                onPressed: widget.locked ? null : () => _stepSeconds(-30),
+                icon: const Icon(Icons.remove),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  key: const Key('minutes-field'),
+                  enabled: !widget.locked,
+                  controller: _minutes,
+                  textAlign: TextAlign.center,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(labelText: 'Min'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  key: const Key('seconds-field'),
+                  enabled: !widget.locked,
+                  controller: _seconds,
+                  textAlign: TextAlign.center,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(
+                    labelText: 'Sec',
+                    errorText: (int.tryParse(_seconds.text.trim()) ?? 0) > 59
+                        ? '0-59'
+                        : null,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                key: const Key('seconds-plus'),
+                tooltip: 'Plus 30 s',
+                onPressed: widget.locked ? null : () => _stepSeconds(30),
+                icon: const Icon(Icons.add),
+              ),
+            ],
           ),
         const SizedBox(height: 12),
         Row(
@@ -211,7 +272,9 @@ class SetEntryState extends State<SetEntry> {
             if (!widget.locked)
               FilledButton(
                 key: const Key('set-done'),
-                onPressed: widget.busy || _weightInvalid ? null : _done,
+                onPressed: widget.busy || _weightInvalid || _timedInvalid
+                    ? null
+                    : _done,
                 child: Text(widget.doneLabel),
               ),
           ],

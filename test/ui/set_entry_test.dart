@@ -65,6 +65,61 @@ void main() {
     expect(find.text('95'), findsOneWidget);
   });
 
+  testWidgets('timed splits into min/sec and returns total seconds', (t) async {
+    SetValues? got;
+    await t.pumpWidget(wrap(SetEntry(
+      type: SetType.timed,
+      initial: const SetValues(seconds: 605),
+      unit: WeightUnit.kg,
+      onDone: (v, {warmup = false}) => got = v,
+    )));
+    expect(find.widgetWithText(TextField, '10'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '5'), findsOneWidget);
+    await t.enterText(find.byKey(const Key('minutes-field')), '2');
+    await t.enterText(find.byKey(const Key('seconds-field')), '30');
+    await t.tap(find.byKey(const Key('set-done')));
+    expect(got!.seconds, 150);
+  });
+
+  testWidgets('timed rejects sec above 59 and zero total', (t) async {
+    SetValues? got;
+    await t.pumpWidget(wrap(SetEntry(
+      type: SetType.timed,
+      initial: const SetValues(seconds: 60),
+      unit: WeightUnit.kg,
+      onDone: (v, {warmup = false}) => got = v,
+    )));
+    await t.enterText(find.byKey(const Key('seconds-field')), '75');
+    await t.pump();
+    await t.tap(find.byKey(const Key('set-done')));
+    expect(got, isNull);
+    final state = t.state<SetEntryState>(find.byType(SetEntry));
+    expect(state.pending, isNull);
+    await t.enterText(find.byKey(const Key('minutes-field')), '0');
+    await t.enterText(find.byKey(const Key('seconds-field')), '0');
+    await t.pump();
+    expect(state.pending, isNull);
+  });
+
+  testWidgets('timed plus/minus 30 s carries across the minute', (t) async {
+    SetValues? got;
+    await t.pumpWidget(wrap(SetEntry(
+      type: SetType.timed,
+      initial: const SetValues(seconds: 45),
+      unit: WeightUnit.kg,
+      onDone: (v, {warmup = false}) => got = v,
+    )));
+    await t.tap(find.byKey(const Key('seconds-plus')));
+    await t.pump();
+    await t.tap(find.byKey(const Key('set-done')));
+    expect(got!.seconds, 75);
+    await t.tap(find.byKey(const Key('seconds-minus')));
+    await t.tap(find.byKey(const Key('seconds-minus')));
+    await t.pump();
+    await t.tap(find.byKey(const Key('set-done')));
+    expect(got!.seconds, 15);
+  });
+
   testWidgets('timed shows seconds only', (t) async {
     SetValues? got;
     await t.pumpWidget(wrap(SetEntry(
@@ -76,6 +131,7 @@ void main() {
     expect(find.byKey(const Key('weight-field')), findsNothing);
     expect(find.byKey(const Key('reps-field')), findsNothing);
     expect(find.text('45'), findsOneWidget);
+    expect(find.byKey(const Key('minutes-field')), findsOneWidget);
     await t.tap(find.byKey(const Key('set-done')));
     expect(got!.seconds, 45);
     expect(got!.weightKg, isNull);

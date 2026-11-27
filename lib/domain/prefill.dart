@@ -1,4 +1,5 @@
 import '../data/db.dart';
+import 'duration_format.dart';
 import 'set_type.dart';
 import 'units.dart';
 
@@ -92,6 +93,7 @@ class ProgressionHint {
   required SetType type,
   required ProgressionSettings settings,
   required WeightUnit unit,
+  String? category,
 }) {
   final base = prefillFor(
     setIndex: setIndex,
@@ -100,7 +102,10 @@ class ProgressionHint {
   );
   ({SetValues values, ProgressionHint? hint}) plain() =>
       (values: base, hint: null);
-  if (!settings.enabled || target == null) return plain();
+  // Cardio sessions have no meaningful "+5 s" step.
+  if (!settings.enabled || target == null || category == 'cardio') {
+    return plain();
+  }
 
   final timed = type == SetType.timed;
   final goal = timed ? target.targetSeconds : target.targetReps;
@@ -113,7 +118,7 @@ class ProgressionHint {
   }
 
   final hit = timed
-      ? '${target.targetSets} × $goal s'
+      ? '${target.targetSets} × ${formatDuration(goal)}'
       : '${target.targetSets} × $goal';
   final step = settings.weightStepKg;
   switch (type) {

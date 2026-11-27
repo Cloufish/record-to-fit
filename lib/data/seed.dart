@@ -19,20 +19,25 @@ Future<int> seedLibrary(AppDatabase db, String json) async {
       if (existing.contains(e['id'])) continue;
       final name = e['name'] as String;
       final equipment = e['equipment'] as String?;
+      final category = e['category'] as String;
       await db
           .into(db.exercises)
           .insert(
             ExercisesCompanion.insert(
               id: e['id'] as String,
               name: name,
-              category: e['category'] as String,
+              category: category,
               equipment: Value(equipment),
               level: Value(e['level'] as String?),
               primaryMuscles: strs(e['primaryMuscles']),
               secondaryMuscles: strs(e['secondaryMuscles']),
               instructions: strs(e['instructions']),
               images: strs(e['images']),
-              setType: defaultSetTypeFor(name: name, equipment: equipment),
+              setType: defaultSetTypeFor(
+                name: name,
+                equipment: equipment,
+                category: category,
+              ),
               isCustom: false,
             ),
             mode: InsertMode.insertOrIgnore,

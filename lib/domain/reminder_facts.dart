@@ -10,6 +10,7 @@ import '../data/routine_repo.dart';
 import '../data/settings_repo.dart';
 import '../data/workout_repo.dart';
 import 'best_set.dart';
+import 'duration_format.dart';
 import 'muscles.dart';
 import 'plan.dart';
 import 'reminder_messages.dart';
@@ -61,7 +62,7 @@ String? phraseBestSet(
       '$name ${formatWeight(top.weightKg!, unit)} × ${top.reps ?? 0}',
     SetType.assisted =>
       '$name assisted ${formatWeight(top.weightKg!, unit)} × ${top.reps ?? 0}',
-    SetType.timed => '$name ${top.seconds} s',
+    SetType.timed => '$name ${formatDuration(top.seconds!)}',
     SetType.bodyweightReps =>
       (top.weightKg ?? 0) > 0
           ? '$name +${formatWeight(top.weightKg!, unit)} × ${top.reps}'

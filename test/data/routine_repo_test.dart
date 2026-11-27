@@ -52,6 +52,29 @@ void main() {
     expect(t.position, 1);
   });
 
+  test('addExercise for a cardio exercise defaults to one 10 min set', () async {
+    await db.into(db.exercises).insert(
+          ExercisesCompanion.insert(
+            id: 'row',
+            name: 'Rowing',
+            category: 'cardio',
+            primaryMuscles: const ['quadriceps'],
+            secondaryMuscles: const [],
+            instructions: const [],
+            images: const [],
+            setType: SetType.timed,
+            isCustom: false,
+          ),
+        );
+    final r = await repo.create('Cardio');
+    await repo.addExercise(r, 'row');
+    final i = (await repo.get(r)).items.single.$1;
+    expect(i.targetSets, 1);
+    expect(i.targetSeconds, 600);
+    expect(i.restSeconds, 60);
+    expect(i.targetReps, isNull);
+  });
+
   test('create assigns increasing sortOrder', () async {
     final r1 = await repo.create('One');
     final r2 = await repo.create('Two');

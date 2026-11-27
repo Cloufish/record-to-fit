@@ -56,7 +56,7 @@ void main() {
           _set(seconds: 45),
           _set(seconds: 60),
         ], WeightUnit.kg),
-        'Plank 60 s',
+        'Plank 1:00',
       );
       expect(phraseBestSet('Plank', SetType.timed, [], WeightUnit.kg), isNull);
     });

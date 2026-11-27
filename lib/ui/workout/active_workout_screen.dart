@@ -11,6 +11,7 @@ import 'controller_input.dart';
 import 'exercise_queue.dart';
 import 'how_to_card.dart';
 import 'milestone_dialog.dart';
+import '../../domain/duration_format.dart';
 import '../../domain/prefill.dart';
 import '../../domain/units.dart';
 import '../../domain/workout_session.dart';
@@ -46,7 +47,7 @@ String lastTimeText(List<WorkoutSet> sets, WeightUnit unit) {
     final amount = s.reps != null
         ? '${s.reps}'
         : s.seconds != null
-        ? '${s.seconds} s'
+        ? formatDuration(s.seconds!)
         : '';
     if (s.weightKg == null) {
       parts.add(amount);
@@ -458,6 +459,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
                 lastSession: sets,
                 target: cur.target,
                 type: cur.exercise.setType,
+                category: cur.exercise.category,
                 settings: progression,
                 unit: unit,
               );

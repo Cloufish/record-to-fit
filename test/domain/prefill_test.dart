@@ -77,7 +77,9 @@ void main() {
       ProgressionSettings settings = on,
       WeightUnit unit = WeightUnit.kg,
       int setIndex = 0,
+      String? category,
     }) => prefillWithProgression(
+      category: category,
       setIndex: setIndex,
       lastSession: last,
       target: target,
@@ -182,6 +184,25 @@ void main() {
         ).hint,
         isNull,
       );
+    });
+
+    test('no hint for cardio even when the target was met; long goals use m:ss', () {
+      final met = [ts(0, 600), ts(1, 600), ts(2, 600)];
+      final r = run(
+        met,
+        t(seconds: 600),
+        type: SetType.timed,
+        category: 'cardio',
+      );
+      expect(r.hint, isNull);
+      expect(r.values.seconds, 600);
+      final plank = run(
+        [ts(0, 90), ts(1, 90), ts(2, 90)],
+        t(seconds: 90),
+        type: SetType.timed,
+        category: 'strength',
+      );
+      expect(plank.hint!.text, '↑ +5 s — you hit 3 × 1:30 last time');
     });
 
     test('assisted lowers the assistance and floors at 0', () {

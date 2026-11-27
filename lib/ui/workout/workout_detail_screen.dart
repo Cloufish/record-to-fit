@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/db.dart';
 import '../../data/providers.dart';
+import '../../domain/duration_format.dart';
 import '../../domain/prefill.dart';
 import '../../domain/set_type.dart';
 import '../../domain/units.dart';
@@ -13,7 +14,7 @@ import 'set_entry.dart';
 
 String describeSet(WorkoutSet s, WeightUnit unit) {
   final text = switch (s.setType) {
-    SetType.timed => '${s.seconds ?? 0} s',
+    SetType.timed => formatDuration(s.seconds ?? 0),
     SetType.weightReps =>
       '${s.weightKg == null ? '-' : formatWeight(s.weightKg!, unit)} × ${s.reps ?? 0}',
     SetType.bodyweightReps =>

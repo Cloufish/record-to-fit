@@ -1,4 +1,5 @@
 import '../data/db.dart' show WorkoutSet;
+import 'duration_format.dart';
 import 'set_type.dart';
 import 'units.dart';
 
@@ -88,7 +89,7 @@ List<SessionBest> bestPerSession(
           best = SessionBest(
             date: date,
             value: top.seconds!.toDouble(),
-            label: '${top.seconds} s',
+            label: formatDuration(top.seconds!),
           );
         }
     }

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/db.dart';
 import '../../data/providers.dart';
+import '../../domain/duration_format.dart';
 import '../../domain/set_type.dart';
 import '../../domain/units.dart';
 import '../common/volume_panel.dart';
@@ -18,7 +19,7 @@ String formatRest(int seconds) =>
 /// "4 sets × 8", "3 × 30 s" or "4 sets".
 String routineTargetSummary(RoutineExercise item, Exercise exercise) {
   if (exercise.setType == SetType.timed) {
-    return '${item.targetSets} × ${item.targetSeconds ?? 30} s';
+    return '${item.targetSets} × ${formatDuration(item.targetSeconds ?? 30)}';
   }
   if (item.targetReps != null) {
     return '${item.targetSets} sets × ${item.targetReps}';
@@ -260,8 +261,15 @@ class _ItemEditSheetState extends ConsumerState<_ItemEditSheet> {
   late final _reps = TextEditingController(
     text: '${widget.item.targetReps ?? ''}',
   );
+  late final _minutes = TextEditingController(
+    text: widget.item.targetSeconds == null
+        ? ''
+        : '${widget.item.targetSeconds! ~/ 60}',
+  );
   late final _seconds = TextEditingController(
-    text: '${widget.item.targetSeconds ?? ''}',
+    text: widget.item.targetSeconds == null
+        ? ''
+        : '${widget.item.targetSeconds! % 60}',
   );
   late final _rest = TextEditingController(text: '${widget.item.restSeconds}');
   late final String _initialWeightText = () {
@@ -279,7 +287,7 @@ class _ItemEditSheetState extends ConsumerState<_ItemEditSheet> {
 
   @override
   void dispose() {
-    for (final c in [_sets, _reps, _seconds, _rest, _weight]) {
+    for (final c in [_sets, _reps, _minutes, _seconds, _rest, _weight]) {
       c.dispose();
     }
     super.dispose();
@@ -290,7 +298,13 @@ class _ItemEditSheetState extends ConsumerState<_ItemEditSheet> {
     final sets = int.tryParse(_sets.text.trim());
     final rest = int.tryParse(_rest.text.trim());
     final reps = int.tryParse(_reps.text.trim());
-    final seconds = int.tryParse(_seconds.text.trim());
+    final mins = int.tryParse(_minutes.text.trim()) ?? 0;
+    final secs = int.tryParse(_seconds.text.trim()) ?? 0;
+    final total = mins * 60 + secs;
+    // An out-of-range or empty duration keeps what was stored.
+    final seconds = secs <= 59 && total > 0
+        ? total
+        : (widget.item.targetSeconds ?? 30);
     final weight = double.tryParse(_weight.text.trim().replaceAll(',', '.'));
     final timed = _type == SetType.timed;
     await ref
@@ -305,7 +319,7 @@ class _ItemEditSheetState extends ConsumerState<_ItemEditSheet> {
               rest != null && rest >= 0 ? rest : widget.item.restSeconds,
             ),
             targetReps: Value(timed ? null : reps),
-            targetSeconds: Value(timed ? (seconds ?? 30) : null),
+            targetSeconds: Value(timed ? seconds : null),
             // Only rewrite the weight if the user changed the text, so a
             // plain re-save never drifts the stored kg value.
             targetWeightKg: !_hasWeight
@@ -350,7 +364,13 @@ class _ItemEditSheetState extends ConsumerState<_ItemEditSheet> {
               const SizedBox(height: 12),
               _field(_sets, 'Sets'),
               if (_type == SetType.timed)
-                _field(_seconds, 'Seconds per set')
+                Row(
+                  children: [
+                    Expanded(child: _field(_minutes, 'Minutes per set')),
+                    const SizedBox(width: 12),
+                    Expanded(child: _field(_seconds, 'Seconds (0-59)')),
+                  ],
+                )
               else
                 _field(_reps, 'Target reps (optional)'),
               if (_hasWeight)

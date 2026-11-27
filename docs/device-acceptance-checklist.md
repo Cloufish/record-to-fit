@@ -64,5 +64,8 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 - [ ] Settings > Automatic backup: turn it on and choose a Google Drive / OneDrive synced folder; open the app again after a few seconds and a record-to-fit-auto-YYYY-MM-DD.zip file appears in that folder and Settings shows Last backup: today.
 - [ ] Revoke the folder (remove it or its access in system settings) and reopen the app after 7 days (or clear Last backup); a failure banner with Fix shows in Settings, plus a snackbar on the next app open; Fix re-picks the folder and clears it.
 
+## Time-based cardio
+- [ ] Open a cardio exercise (e.g. Rowing Machine): the set entry shows Min and Sec fields with -30 s / +30 s buttons; entering 10 min 0 sec logs "10:00", sec 75 disables Done; adding it to a routine defaults to 1 set x 10:00 with 1:00 rest.
+
 ## Finish
 - [ ] Everything above passes; tag the release `v1.0.0`.

@@ -66,7 +66,7 @@ void main() {
       bestPerSession(SetType.timed, [
         (d1, [sec(45), sec(60)]),
       ]).single.label,
-      '60 s',
+      '1:00',
     );
   });
 

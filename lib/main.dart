@@ -12,6 +12,7 @@ import 'data/auto_backup.dart';
 import 'data/backup.dart';
 import 'data/db.dart';
 import 'data/providers.dart';
+import 'data/cardio_migration.dart';
 import 'data/seed.dart';
 import 'platform/reminder_scheduler.dart';
 
@@ -28,6 +29,7 @@ Future<void> main() async {
     db,
     await rootBundle.loadString('assets/exercises/exercises.json'),
   );
+  await migrateCardioTimed(db);
   runApp(
     AppRestart(
       child: ProviderScope(
