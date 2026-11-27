@@ -86,8 +86,7 @@ class _State extends ConsumerState<CalendarSection> {
     final inMonth = <int>{
       for (final d in data?.days ?? <DayPlan>[])
         if (d.planned && d.routineId != null) d.routineId!,
-      for (final id in data?.routineByDay.values ?? <int?>[])
-        ?id,
+      for (final id in data?.routineByDay.values ?? <int?>[]) ?id,
     };
     final legend = [
       for (final r in routines)
@@ -248,7 +247,7 @@ class _State extends ConsumerState<CalendarSection> {
     final trainedId = (data?.routineByDay.containsKey(date) ?? false)
         ? data!.routineByDay[date]
         : plan.routineId;
-    final trainedColor = colorOf(trainedId) ?? neutralMarkColor;
+    final trainedColor = colorOf(trainedId) ?? trainedFallbackColor;
     // (glyph, glyph colour, fill, outline) of the circle; null fill and
     // outline mean no circle (free skips and moves stay plain text).
     final (

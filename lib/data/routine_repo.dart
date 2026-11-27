@@ -30,7 +30,7 @@ class RoutineRepo {
     final routines = await (_db.select(
       _db.routines,
     )..orderBy([(r) => OrderingTerm.asc(r.sortOrder)])).get();
-    await _ensureColors();
+    await ensureRoutineColors();
     return [for (final r in routines) await _load(r)];
   }
 
@@ -64,14 +64,14 @@ class RoutineRepo {
     final id = await _db
         .into(_db.routines)
         .insert(RoutinesCompanion.insert(name: name, sortOrder: next));
-    await _ensureColors();
+    await ensureRoutineColors();
     return id;
   }
 
   /// Gives every existing routine without a stored colour the lowest unused
   /// palette index, in id order. Runs in one transaction and never replaces a
   /// stored colour, so a concurrent swatch choice always wins.
-  Future<void> _ensureColors() => _db.transaction(() async {
+  Future<void> ensureRoutineColors() => _db.transaction(() async {
     final stored = {
       for (final row in await (_db.select(
         _db.settings,

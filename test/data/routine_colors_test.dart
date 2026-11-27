@@ -114,6 +114,23 @@ void main() {
     },
   );
 
+  test(
+    'ensureRoutineColors fills only missing colours, idempotently',
+    () async {
+      final a = await db
+          .into(db.routines)
+          .insert(RoutinesCompanion.insert(name: 'Old A', sortOrder: 0));
+      final b = await db
+          .into(db.routines)
+          .insert(RoutinesCompanion.insert(name: 'Old B', sortOrder: 1));
+      await settings.setRoutineColorIndex(a, 5);
+      await routines.ensureRoutineColors();
+      await routines.ensureRoutineColors();
+      expect(await settings.routineColorIndex(a), 5);
+      expect(await settings.routineColorIndex(b), 0);
+    },
+  );
+
   test('a list reload keeps a manually chosen colour', () async {
     final a = await routines.create('Push');
     final b = await routines.create('Pull');

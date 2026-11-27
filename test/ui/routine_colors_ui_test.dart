@@ -143,8 +143,8 @@ void main() {
         ),
       );
       expect(cross.style?.color, ThemeData().colorScheme.error);
-      // Empty workout: neutral grey fill.
-      expect(_deco(tester, 'mark-7').color, neutralMarkColor);
+      // Empty workout: green success fill, never grey.
+      expect(_deco(tester, 'mark-7').color, trainedFallbackColor);
       // Today planned: outline in the routine colour plus a dot.
       final todayMark = _deco(tester, 'mark-11');
       expect(todayMark.color, isNull);
@@ -175,6 +175,35 @@ void main() {
       await _close(tester, db);
     },
   );
+
+  testWidgets('trained day of a pre-colour routine shows its auto colour', (
+    tester,
+  ) async {
+    final db = AppDatabase.forTesting();
+    final today = DateTime(2026, 11, 11, 10);
+    await tester.runAsync(() async {
+      await _addExercise(db);
+      final id = await db
+          .into(db.routines)
+          .insert(RoutinesCompanion.insert(name: 'Old', sortOrder: 0));
+      await _train(db, DateTime(2026, 11, 2, 18), id);
+      await RoutineRepo(db).ensureRoutineColors(); // what main() does
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          workoutClockProvider.overrideWithValue(() => today),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: SingleChildScrollView(child: CalendarSection())),
+        ),
+      ),
+    );
+    await _settle(tester);
+    expect(_deco(tester, 'mark-2').color, routineColors[0]);
+    await _close(tester, db);
+  });
 
   testWidgets('editor swatch change persists; routines list shows the dot', (
     tester,

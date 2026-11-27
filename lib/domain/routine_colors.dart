@@ -15,8 +15,10 @@ const routineColors = <Color>[
   Color(0xFF3949AB), // indigo
 ];
 
-/// Fill for trained days that used no routine (an empty workout).
-const neutralMarkColor = Color(0xFF757575);
+/// Fill for trained days with no routine colour (an empty workout or a deleted
+/// routine): a success green (Material green 800) that keeps a white tick
+/// readable on light and dark surfaces and differs from the palette greens.
+const trainedFallbackColor = Color(0xFF2E7D32);
 
 /// The colour at palette [index], wrapping out-of-range values.
 Color routineColorAt(int index) => routineColors[index % routineColors.length];

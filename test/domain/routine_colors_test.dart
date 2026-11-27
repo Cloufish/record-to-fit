@@ -18,6 +18,12 @@ void main() {
     expect(autoColorIndex({0, 1, 2, 3, 4, 5, 6, 7}), 0);
   });
 
+  test('trained fallback is green and legible under a white tick', () {
+    expect(trainedFallbackColor.g, greaterThan(trainedFallbackColor.r));
+    expect(trainedFallbackColor.g, greaterThan(trainedFallbackColor.b));
+    expect(trainedFallbackColor.computeLuminance(), lessThan(0.25));
+  });
+
   test('routineColorAt wraps out-of-range indexes', () {
     expect(routineColorAt(8), routineColors[0]);
     expect(routineColorAt(-1), routineColors[7]);
