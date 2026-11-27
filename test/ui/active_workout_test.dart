@@ -159,6 +159,32 @@ void main() {
     await teardown(t);
   });
 
+  testWidgets('the last set of a workout starts no rest but clears the shown '
+      'Rest over', (t) async {
+    await pumpTab(t);
+    await t.tap(find.text('Start'));
+    await settle(t);
+    Future<void> done() async {
+      await t.tap(find.byKey(const Key('set-done')));
+      await settle(t);
+    }
+
+    for (var i = 0; i < 2; i++) {
+      await done();
+      await t.tap(find.byKey(const Key('rest-skip')));
+      await settle(t);
+    }
+    final before = alarm.cleared;
+    int schedules() =>
+        alarm.calls.where((c) => c.startsWith('schedule')).length;
+    final scheduled = schedules();
+    await done();
+    expect(find.byKey(const Key('rest-panel')), findsNothing);
+    expect(alarm.cleared, before + 1);
+    expect(schedules(), scheduled);
+    await teardown(t);
+  });
+
   testWidgets('unfinished workout shows a resume card', (t) async {
     await t.runAsync(
       () => db

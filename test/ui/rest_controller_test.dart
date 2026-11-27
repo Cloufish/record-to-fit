@@ -284,6 +284,21 @@ void main() {
       expect(alert.fired, 2);
     });
 
+    test('grace window: fires 10 s after the end, not 11 s', () async {
+      final r = await started();
+      now = now.add(const Duration(seconds: 70));
+      await r.expireIfDue();
+      expect(alert.fired, 1);
+      await r.start(
+        const Duration(seconds: 60),
+        exerciseName: 'Bench',
+        workoutId: 7,
+      );
+      now = now.add(const Duration(seconds: 71));
+      await r.expireIfDue();
+      expect(alert.fired, 1);
+    });
+
     test('does not fire after Skip or while paused', () async {
       final r = await started();
       await r.pause();

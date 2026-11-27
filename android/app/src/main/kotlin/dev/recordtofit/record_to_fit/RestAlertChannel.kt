@@ -32,7 +32,7 @@ class RestAlertChannel(private val context: Context) {
             try {
                 alert()
                 result.success(null)
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 result.error("alert_failed", e.message, null)
             }
         }
@@ -70,14 +70,18 @@ class RestAlertChannel(private val context: Context) {
 
     private fun playSound() {
         ringtone?.stop()
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-        val tone = RingtoneManager.getRingtone(context, uri) ?: return
+        val tone = listOf(
+            RingtoneManager.TYPE_ALARM,
+            RingtoneManager.TYPE_NOTIFICATION,
+            RingtoneManager.TYPE_RINGTONE,
+        ).firstNotNullOfOrNull { type ->
+            RingtoneManager.getDefaultUri(type)?.let { RingtoneManager.getRingtone(context, it) }
+        } ?: return
         tone.audioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
-        tone.isLooping = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) tone.isLooping = false
         tone.play()
         ringtone = tone
         handler.removeCallbacksAndMessages(null)

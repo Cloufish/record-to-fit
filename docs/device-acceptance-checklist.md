@@ -56,8 +56,9 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 - [ ] The How-to card is open on set 1 of each exercise and collapsed afterwards; Search on YouTube from it opens YouTube.
 - [ ] Log a set, switch to YouTube and pull down the shade: the "Rest" notification shows a large timer (about 30sp collapsed, bigger when expanded) counting down by itself, with "Rest · Next: <exercise> · set N of M" under it, and the same full content shows on the lock screen (needs Settings -> Notifications -> Lock screen -> show content). +30 s in the app moves it, Pause turns the timer into static "m:ss paused", Skip/rest end turns it into a static "GO · Set N of M" (just "GO" for an ad-hoc exercise) with the exercise name under it, no workout clock.
 - [ ] Tapping the workout notification opens the app where you left off (Workout tab after a cold start); Finish or Discard removes it. Force-stopping mid-workout leaves no stale notification.
-- [ ] Rest end with the phone unlocked and the app open: strong vibration plus a short (under 3 s) alarm sound; with the screen locked: only the notification buzz, no extra in-app sound. An alarm-clock icon shows in the status bar during a rest.
+- [ ] Rest end with the phone unlocked (app open or in the background, e.g. YouTube): strong vibration plus a short (under 3 s) alarm sound; with the screen locked: only the notification buzz, no extra in-app sound. An alarm-clock icon shows in the status bar during a rest.
 - [ ] "Rest over" arrives on time (screen off, app in background, several minutes of rest). Starting the next rest after leaving "Rest over" unswiped makes a fresh "Rest over" pop up again; an untouched one disappears by itself after about 2 minutes.
+- [ ] Known limitation: tapping the alarm-clock icon or the "next alarm" chip during a rest shows "Rest over" early; just do not tap it.
 
 ## Automatic backup
 - [ ] Settings > Automatic backup: turn it on and choose a Google Drive / OneDrive synced folder; open the app again after a few seconds and a record-to-fit-auto-YYYY-MM-DD.zip file appears in that folder and Settings shows Last backup: today.

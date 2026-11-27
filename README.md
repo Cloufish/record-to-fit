@@ -52,8 +52,10 @@ Settings -> Apps -> Record to Fit -> Notifications -> Lock screen).
 
 The rest-end alarm is scheduled as an alarm clock so it fires on time even in
 Doze; an alarm-clock icon shows in the status bar while a rest is running.
-With the phone unlocked and the app open, the rest end also vibrates and plays
-a short alarm sound.
+Whenever the phone is unlocked, including with the app in the background (for
+example in YouTube), the rest end also vibrates and plays
+a short alarm sound. Do not tap the alarm-clock icon or the "next alarm" chip
+during a rest: that shows "Rest over" early (a plugin limitation).
 
 ## Update the exercise library
 
