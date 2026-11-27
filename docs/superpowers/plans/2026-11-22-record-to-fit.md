@@ -1135,3 +1135,14 @@ test('needs respected and recent ids avoided', () {
 **Files:** Create `lib/domain/routine_colors.dart` (palette, `int autoColorIndex(Set<int> used)`), `lib/ui/routines/color_swatch_row.dart`; Modify `lib/data/settings_repo.dart` (`routineColorIndex(id)`, `setRoutineColorIndex`, `watchRoutineColors()` → Map<int,int>), `lib/data/routine_repo.dart` (assign colour on create), `lib/ui/workout/calendar_section.dart`, `lib/ui/routines/routines_screen.dart`, `lib/ui/routines/routine_editor_screen.dart`, `lib/ui/workout/exercise_queue.dart`, providers. Calendar needs to know which routine each trained day used — use the workout's routineId (via trainedDayCounts or a small query returning routine ids per day; if several workouts in a day, use the first by start time).
 **Tests:** autoColorIndex (lowest unused; wrap); create routine persists a colour; editor swatch change persists; calendar cell for trained day uses routine colour, missed shows red ✗ with routine-colour outline, empty-workout day is grey; legend lists only routines in the month; contrast sanity: palette has 8 unique colours.
 - [ ] RED → implement → GREEN; full suite; debug build; checklist line; commit `feat: routine colours in the calendar`.
+
+---
+
+# Addendum 14 — Green completed days (owner request, 2026-11-27)
+
+### Task 34: Completed workouts never grey; colours assigned at startup
+
+**Root cause (controller investigation):** `calendar_section.dart:251` falls back to `neutralMarkColor` (grey) when the trained day's routine has no colour. Colours for pre-existing routines are only auto-assigned in `RoutineRepo._loadAll` (`watchAll`), i.e. when the Routines tab first loads — so on the Workout tab (default) routines created before Task 33 have no colour and their trained days render grey. Empty (routine-less) workouts are grey by design.
+**Change:** (1) call the colour auto-assignment once at app start (main.dart after migrations; idempotent, transactional, insertOrIgnore — reuse `_ensureColors` via a public `ensureRoutineColors()`); (2) trained days with no routine colour (empty workouts, deleted routines) use a green success colour (e.g. Material green 600, `trainedFallbackColor`) instead of grey; keep the legend unchanged (empty workouts not listed). Planned/missed fallbacks unchanged.
+**Tests:** startup ensure assigns colours to routines lacking them without touching existing; calendar trained cell for an empty workout uses the green fallback; trained cell for a routine created before colours existed shows its auto colour without visiting the Routines screen.
+- [ ] RED → implement → GREEN; full suite; commit `fix: completed calendar days are green, colours assigned at startup`.
