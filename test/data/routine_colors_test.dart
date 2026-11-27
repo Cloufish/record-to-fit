@@ -113,4 +113,13 @@ void main() {
       expect(map, {DateTime(2026, 11, 3): r1, DateTime(2026, 11, 4): null});
     },
   );
+
+  test('a list reload keeps a manually chosen colour', () async {
+    final a = await routines.create('Push');
+    final b = await routines.create('Pull');
+    await settings.setRoutineColorIndex(a, 6);
+    await routines.watchAll().first;
+    expect(await settings.routineColorIndex(a), 6);
+    expect(await settings.routineColorIndex(b), 1);
+  });
 }

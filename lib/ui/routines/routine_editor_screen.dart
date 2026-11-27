@@ -136,7 +136,8 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: ColorSwatchRow(
-                  selected: ref.watch(routineColorsProvider).value?[routine.id] ?? -1,
+                  selected:
+                      ref.watch(routineColorsProvider).value?[routine.id] ?? -1,
                   onChanged: (i) => ref
                       .read(settingsRepoProvider)
                       .setRoutineColorIndex(routine.id, i),

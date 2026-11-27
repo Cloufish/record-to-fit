@@ -30,7 +30,7 @@ class RoutineRepo {
     final routines = await (_db.select(
       _db.routines,
     )..orderBy([(r) => OrderingTerm.asc(r.sortOrder)])).get();
-    await _ensureColors([for (final r in routines) r.id]);
+    await _ensureColors();
     return [for (final r in routines) await _load(r)];
   }
 
@@ -68,42 +68,44 @@ class RoutineRepo {
     return id;
   }
 
-  /// Gives every routine without a stored colour the lowest unused palette
-  /// index, in id order. Already-coloured routines are never touched.
-  Future<void> _ensureColors([List<int>? ids]) async {
+  /// Gives every existing routine without a stored colour the lowest unused
+  /// palette index, in id order. Runs in one transaction and never replaces a
+  /// stored colour, so a concurrent swatch choice always wins.
+  Future<void> _ensureColors() => _db.transaction(() async {
     final stored = {
       for (final row in await (_db.select(
         _db.settings,
       )..where((s) => s.key.like('routine.color.%'))).get())
         row.key: int.tryParse(row.value),
     };
-    final all = List<int>.of(
-      ids ?? [for (final r in await _db.select(_db.routines).get()) r.id],
-    )..sort();
+    final all = [
+      for (final r in await (_db.select(
+        _db.routines,
+      )..orderBy([(r) => OrderingTerm.asc(r.id)])).get())
+        r.id,
+    ];
     final missing = [
       for (final id in all)
         if (stored[SettingsRepo.routineColorKey(id)] == null) id,
     ];
     if (missing.isEmpty) return;
     final used = {
-      for (final id in all)
-        ?stored[SettingsRepo.routineColorKey(id)],
+      for (final id in all) ?stored[SettingsRepo.routineColorKey(id)],
     };
-    await _db.batch((b) {
-      for (final id in missing) {
-        final index = autoColorIndex(used);
-        used.add(index);
-        b.insert(
-          _db.settings,
-          SettingsCompanion.insert(
-            key: SettingsRepo.routineColorKey(id),
-            value: '$index',
-          ),
-          mode: InsertMode.insertOrReplace,
-        );
-      }
-    });
-  }
+    for (final id in missing) {
+      final index = autoColorIndex(used);
+      used.add(index);
+      await _db
+          .into(_db.settings)
+          .insert(
+            SettingsCompanion.insert(
+              key: SettingsRepo.routineColorKey(id),
+              value: '$index',
+            ),
+            mode: InsertMode.insertOrIgnore,
+          );
+    }
+  });
 
   Future<void> rename(int id, String name) => (_db.update(
     _db.routines,
@@ -118,7 +120,9 @@ class RoutineRepo {
     final row =
         await (_db.select(_db.routineExercises)
               ..where(
-                (i) => i.routineId.equals(routineId) & i.exerciseId.equals(exerciseId),
+                (i) =>
+                    i.routineId.equals(routineId) &
+                    i.exerciseId.equals(exerciseId),
               )
               ..limit(1))
             .getSingleOrNull();
