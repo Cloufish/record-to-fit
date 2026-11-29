@@ -16,6 +16,8 @@ class FitnessProfile {
 /// Sets are fetched this far back: a lapsed component anchors at its last
 /// qualifying set (its level reaches 0 after about 154 days) and then looks
 /// 118 days further back.
+/// Beyond this limit a lapsed component finds no windows, so its label turns
+/// into "Not enough data yet" even though its level is already 0.
 const _historyDays = 400;
 
 final fitnessProfileProvider = FutureProvider.autoDispose<FitnessProfile>((

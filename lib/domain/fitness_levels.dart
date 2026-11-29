@@ -89,7 +89,7 @@ const _baseStart = 90;
 const _baseEnd = 118;
 const _graceDays = 14;
 const _pointsPerWeek = 5;
-const _holdMinutesPerRepSet = 30;
+const _secondsPerUntimedStretchSet = 30;
 
 int _dayNumber(DateTime d) =>
     DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 86400000;
@@ -171,9 +171,9 @@ Map<FitnessComponent, ComponentLevel> computeLevels({
       past,
       isStretch,
       (now, base) => _perWeek(now, base, isStretch, (s) {
-        return s.setType == SetType.timed && s.seconds != null
-            ? s.seconds!
-            : _holdMinutesPerRepSet;
+        return s.setType == SetType.timed
+            ? (s.seconds ?? 0)
+            : _secondsPerUntimedStretchSet;
       }),
     ),
     FitnessComponent.bodyFat: _bodyFat(today, bodyFat),

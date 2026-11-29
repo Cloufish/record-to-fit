@@ -300,6 +300,34 @@ void main() {
     });
   });
 
+  group('window edges', () {
+    LoggedSetFull cardio(int daysAgo) =>
+        timed('row', daysAgo, 600, category: 'cardio');
+
+    test('now window covers days 0..27 only', () {
+      final inside = run([cardio(100), cardio(3), cardio(27)]);
+      expect(level(inside, FitnessComponent.cardio), 100);
+      final outside = run([cardio(100), cardio(3), cardio(28)]);
+      expect(level(outside, FitnessComponent.cardio), 50);
+    });
+
+    test('base window covers days 90..117 only', () {
+      for (final (day, counts) in [
+        (89, false),
+        (90, true),
+        (117, true),
+        (118, false),
+      ]) {
+        final r = run([cardio(day), cardio(3), cardio(2)]);
+        expect(
+          level(r, FitnessComponent.cardio),
+          counts ? 100 : isNull,
+          reason: 'base set $day days ago',
+        );
+      }
+    });
+  });
+
   group('flexibility', () {
     test('stretching, cool-down tagged and rep sets at 30 s', () {
       final r = run(
@@ -324,6 +352,24 @@ void main() {
       // base 120 s, now 150 s: +25 % -> 62.5 rounds to 63
       expect(f.level, 63);
       expect(f.nowValue, closeTo(2.5 / 4, 1e-9));
+    });
+
+    test('a timed stretch set without seconds counts 0, a rep set 30 s', () {
+      LoggedSetFull stretch(int day, SetType type, {int? seconds}) =>
+          LoggedSetFull(
+            exerciseId: 'st',
+            category: 'stretching',
+            setType: type,
+            seconds: seconds,
+            completedAt: ago(day),
+          );
+      final r = run([
+        stretch(100, SetType.timed, seconds: 60),
+        stretch(3, SetType.timed), // adds 0
+        stretch(2, SetType.bodyweightReps), // adds 30 s
+        stretch(1, SetType.bodyweightReps), // adds 30 s
+      ]);
+      expect(level(r, FitnessComponent.flexibility), 50); // 60 s vs 60 s
     });
 
     test('warm-up flagged stretching counts', () {

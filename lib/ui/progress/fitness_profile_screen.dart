@@ -96,7 +96,14 @@ class _Radar extends StatelessWidget {
       borderWidth: width,
       entryRadius: radius,
     );
-    double at(Levels l, FitnessComponent c) => (l[c]!.level ?? 0).toDouble();
+    // Axes without data sit at a neutral 50 so a new user does not see a
+    // collapsed polygon; their tile shows "—".
+    double now(FitnessComponent c) => (profile.now[c]!.level ?? 50).toDouble();
+    // A missing outline axis follows the current polygon, so that segment
+    // carries no information; with no outline data at all it is omitted.
+    final showOutline = comps.any((c) => profile.monthAgo[c]!.level != null);
+    double before(FitnessComponent c) =>
+        (profile.monthAgo[c]!.level ?? now(c)).toDouble();
     return Padding(
       padding: const EdgeInsets.all(16),
       child: RadarChart(
@@ -121,15 +128,16 @@ class _Radar extends StatelessWidget {
               radius: 0,
             ),
             set([for (final _ in comps) 0], clear, clear, width: 0, radius: 0),
+            if (showOutline)
+              set(
+                [for (final c in comps) before(c)],
+                clear,
+                scheme.outline.withValues(alpha: 0.6),
+                width: 1.5,
+                radius: 0,
+              ),
             set(
-              [for (final c in comps) at(profile.monthAgo, c)],
-              clear,
-              scheme.outline.withValues(alpha: 0.6),
-              width: 1.5,
-              radius: 0,
-            ),
-            set(
-              [for (final c in comps) at(profile.now, c)],
+              [for (final c in comps) now(c)],
               scheme.primary.withValues(alpha: 0.25),
               scheme.primary,
             ),

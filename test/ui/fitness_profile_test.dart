@@ -82,13 +82,40 @@ void main() {
     final chart = t.widget<RadarChart>(find.byType(RadarChart));
     final shown = chart.data.dataSets.last;
     expect(shown.dataEntries.length, 5);
-    expect(shown.dataEntries.map((e) => e.value), [62, 0, 40, 0, 55]);
+    expect(shown.dataEntries.map((e) => e.value), [62, 50, 40, 50, 55]);
     expect(find.text('62'), findsOneWidget);
     expect(find.text('—'), findsNWidgets(2));
     expect(find.text('Not enough data yet'), findsNWidgets(2));
     expect(find.text('⏳ 21 days'), findsOneWidget);
     expect(find.text('⏳ measure again'), findsOneWidget);
     expect(find.text('Set up body profile'), findsNothing);
+  });
+
+  testWidgets('a brand-new user sees a neutral polygon and no outline', (
+    t,
+  ) async {
+    final empty = {for (final c in FitnessComponent.values) c: none};
+    await _pumpWith(
+      t,
+      profile: FitnessProfile(now: empty, monthAgo: empty),
+      body: _full,
+    );
+    final sets = t.widget<RadarChart>(find.byType(RadarChart)).data.dataSets;
+    expect(sets.length, 3); // two scale sets + current polygon, no outline
+    expect(sets.last.dataEntries.map((e) => e.value), everyElement(50));
+    expect(find.text('—'), findsNWidgets(5));
+  });
+
+  testWidgets('a missing outline axis follows the current polygon', (t) async {
+    final before = {...levels, FitnessComponent.strength: none};
+    await _pumpWith(
+      t,
+      profile: FitnessProfile(now: levels, monthAgo: before),
+      body: _full,
+    );
+    final sets = t.widget<RadarChart>(find.byType(RadarChart)).data.dataSets;
+    expect(sets.length, 4);
+    expect(sets[2].dataEntries.first.value, 62);
   });
 
   testWidgets('tapping an axis shows what counts and now vs before', (t) async {
