@@ -40,7 +40,33 @@ ThemeData buildTheme(
       surfaceContainerHighest: const Color(0xFF191919),
     );
   }
-  return ThemeData(colorScheme: scheme);
+  final base = ThemeData(colorScheme: scheme);
+  if (appearance.mode != AppearanceMode.black ||
+      brightness != Brightness.dark) {
+    return base;
+  }
+  // Near-black containers vanish on #000, so outline them thinly.
+  final edge = BorderSide(color: scheme.outlineVariant);
+  return base.copyWith(
+    cardTheme: CardThemeData(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: edge,
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(28),
+        side: edge,
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        side: edge,
+      ),
+    ),
+  );
 }
 
 /// The app root: watches the appearance and rebuilds the theme live.
@@ -69,19 +95,17 @@ class MyAppView extends ConsumerWidget {
   }
 }
 
-/// [MyAppView] fed with the OS wallpaper colours when the user opted in. The
-/// platform is only queried then, so nothing touches it otherwise.
-class ThemedApp extends ConsumerWidget {
-  const ThemedApp({super.key});
+/// [MyAppView] fed with the OS wallpaper colours (ignored unless the user
+/// opted in). The tree shape never depends on the setting, so toggling it keeps
+/// the navigator, open routes and tab state.
+class ThemedApp extends StatelessWidget {
+  const ThemedApp({super.key, this.home = const AppShell()});
+
+  final Widget home;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final wallpaper =
-        ref.watch(appearanceProvider.select((a) => a.value?.dynamic)) ?? false;
-    if (!wallpaper) return const MyAppView();
-    return DynamicColorBuilder(
-      builder: (light, dark) =>
-          MyAppView(lightWallpaper: light, darkWallpaper: dark),
-    );
-  }
+  Widget build(BuildContext context) => DynamicColorBuilder(
+    builder: (light, dark) =>
+        MyAppView(home: home, lightWallpaper: light, darkWallpaper: dark),
+  );
 }

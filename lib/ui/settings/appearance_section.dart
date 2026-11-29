@@ -46,23 +46,32 @@ class AppearanceSection extends ConsumerWidget {
                   child: InkResponse(
                     key: Key('accent-${c.name}'),
                     onTap: () => repo.setAppAccent(c),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: c.color,
-                        shape: BoxShape.circle,
-                        border: c == a.accent
-                            ? Border.all(color: scheme.onSurface, width: 3)
+                    child: Opacity(
+                      opacity: a.dynamic ? 0.4 : 1,
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: c.color,
+                          shape: BoxShape.circle,
+                          border: !a.dynamic && c == a.accent
+                              ? Border.all(color: scheme.onSurface, width: 3)
+                              : null,
+                        ),
+                        child: !a.dynamic && c == a.accent
+                            ? Icon(
+                                Icons.check,
+                                size: 18,
+                                color:
+                                    ThemeData.estimateBrightnessForColor(
+                                          c.color,
+                                        ) ==
+                                        Brightness.dark
+                                    ? Colors.white
+                                    : Colors.black,
+                              )
                             : null,
                       ),
-                      child: c == a.accent
-                          ? const Icon(
-                              Icons.check,
-                              size: 18,
-                              color: Colors.white,
-                            )
-                          : null,
                     ),
                   ),
                 ),

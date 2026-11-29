@@ -170,4 +170,58 @@ void main() {
     await t.pump(const Duration(milliseconds: 1));
     await t.runAsync(db.close);
   });
+
+  test('black mode outlines cards and dialogs; other modes do not', () {
+    const black = Appearance(
+      mode: AppearanceMode.black,
+      accent: AppAccent.teal,
+      dynamic: false,
+    );
+    final t = buildTheme(black, Brightness.dark);
+    final shape = t.cardTheme.shape! as RoundedRectangleBorder;
+    expect(shape.side.color, t.colorScheme.outlineVariant);
+    expect(t.dialogTheme.shape, isNotNull);
+    expect(
+      buildTheme(Appearance.defaults, Brightness.dark).cardTheme.shape,
+      isNull,
+    );
+  });
+
+  testWidgets('toggling wallpaper colours keeps the navigator and routes', (
+    t,
+  ) async {
+    final db = AppDatabase.forTesting();
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: ThemedApp(
+          home: Builder(
+            builder: (c) => TextButton(
+              onPressed: () => Navigator.of(c).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const Scaffold(body: Text('pushed')),
+                ),
+              ),
+              child: const Text('go'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(t);
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    expect(find.text('pushed'), findsOneWidget);
+    final repo = ProviderScope.containerOf(t.element(find.text('pushed')))
+        .read(settingsRepoProvider);
+    await t.runAsync(() => repo.setDynamicColor(true));
+    await _settle(t);
+    expect(find.text('pushed'), findsOneWidget);
+    await t.runAsync(() => repo.setDynamicColor(false));
+    await _settle(t);
+    expect(find.text('pushed'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(milliseconds: 1));
+    await t.runAsync(db.close);
+  });
 }
