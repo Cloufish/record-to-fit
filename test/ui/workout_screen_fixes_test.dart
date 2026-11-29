@@ -263,4 +263,75 @@ void main() {
     expect(find.byKey(const Key('rest-panel')), findsOneWidget);
     await teardown(t);
   });
+
+  testWidgets('typed reps survive an edit of a previous set', (t) async {
+    await pumpShell(t);
+    await log(t, '80', '8');
+    final id = (await rows(t)).single.id;
+    await t.enterText(find.byKey(const Key('reps-field')), '12');
+    await openRow(t, id);
+    await t.enterText(dialogField('weight-field'), '85');
+    await t.tap(dialogField('set-done'));
+    await settle(t);
+    expect(weightText(t), '85');
+    expect(
+      t.widget<TextField>(find.byKey(const Key('reps-field'))).controller!.text,
+      '12',
+    );
+    await teardown(t);
+  });
+
+  testWidgets('a typed weight is not replaced by an edit of a previous set', (
+    t,
+  ) async {
+    await pumpShell(t);
+    await log(t, '80', '8');
+    final id = (await rows(t)).single.id;
+    await t.enterText(find.byKey(const Key('weight-field')), '90');
+    await openRow(t, id);
+    await t.enterText(dialogField('weight-field'), '85');
+    await t.tap(dialogField('set-done'));
+    await settle(t);
+    expect(weightText(t), '90');
+    await teardown(t);
+  });
+
+  testWidgets('turning a warm-up into a working set advances when finished', (
+    t,
+  ) async {
+    final routines = RoutineRepo(db);
+    await db
+        .into(db.exercises)
+        .insert(
+          ExercisesCompanion.insert(
+            id: 'b',
+            name: 'Squat',
+            category: 'strength',
+            primaryMuscles: const ['quadriceps'],
+            secondaryMuscles: const [],
+            instructions: const [],
+            images: const [],
+            setType: SetType.weightReps,
+            isCustom: false,
+          ),
+        );
+    await routines.addExercise(routineId, 'b');
+    final item = (await routines.get(routineId)).items.first.$1;
+    await routines.updateItem(
+      RoutineExercisesCompanion(id: Value(item.id), targetSets: const Value(1)),
+    );
+    await pumpShell(t);
+    await t.tap(find.byKey(const Key('warmup-toggle')));
+    await t.pump();
+    await log(t, '40', '10');
+    expect(find.text('Bench Press — set 1 of 1'), findsOneWidget);
+    final id = (await rows(t)).single.id;
+    await openRow(t, id);
+    await t.tap(dialogField('warmup-toggle'));
+    await t.pump();
+    await t.tap(dialogField('set-done'));
+    await settle(t);
+    expect(find.text('Squat — set 1 of 3'), findsOneWidget);
+    await teardown(t);
+  });
 }

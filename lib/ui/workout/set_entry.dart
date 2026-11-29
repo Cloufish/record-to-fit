@@ -52,7 +52,7 @@ class SetEntryState extends State<SetEntry> {
   late final TextEditingController _reps;
   late final TextEditingController _minutes;
   late final TextEditingController _seconds;
-  late final String _seededWeight;
+  late String _seededWeight;
   late bool _warmup = widget.initialWarmup;
 
   /// Parses a typed weight, accepting a decimal comma. Null when malformed.
@@ -100,6 +100,19 @@ class SetEntryState extends State<SetEntry> {
     _seconds = TextEditingController(
       text: initialSeconds == null ? '' : '${initialSeconds % 60}',
     )..addListener(() => setState(() {}));
+  }
+
+  @override
+  void didUpdateWidget(SetEntry old) {
+    super.didUpdateWidget(old);
+    // A new suggested weight (the previous set was edited) replaces the
+    // weight only while the user has not touched the field.
+    if (widget.initial.weightKg != old.initial.weightKg &&
+        _weight.text == _seededWeight) {
+      final kg = widget.initial.weightKg;
+      _seededWeight = kg == null ? '' : _fmt(toDisplay(kg, widget.unit));
+      _weight.text = _seededWeight;
+    }
   }
 
   @override

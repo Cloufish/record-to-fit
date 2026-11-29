@@ -286,13 +286,26 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     return true;
   }
 
+  /// Waits for a set still being logged, so edits never act on stale state.
+  Future<void> _settleInFlight() async {
+    final pending = _inFlight;
+    if (pending == null) return;
+    try {
+      await pending;
+    } catch (_) {
+      // A failed log has nothing to wait for.
+    }
+  }
+
   /// Saves new values (and warm-up flag) for an already logged set and
-  /// refreshes its exercise.
+  /// refreshes its exercise. A warm-up toggle can finish or unfinish the
+  /// current exercise, so the position is re-evaluated.
   Future<void> updateLoggedSet(
     WorkoutSet set,
     SetValues v, {
     required bool warmup,
   }) async {
+    await _settleInFlight();
     await ref
         .read(workoutRepoProvider)
         .updateSet(
@@ -305,29 +318,34 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
           ),
         );
     await _reloadExercise(set.exerciseOrder);
-    // A warm-up toggle changes whether the day counts as trained.
-    if (warmup != set.isWarmup) requestReminderRebuild(ref);
+    if (warmup != set.isWarmup) {
+      _reposition(set.exerciseOrder);
+      // A warm-up toggle changes whether the day counts as trained.
+      requestReminderRebuild(ref);
+    }
   }
 
-  /// Deletes a logged set, closes the gap in its exercise's set order and
-  /// refreshes it.
+  /// Deletes a logged set and closes the gap in its exercise's set order
+  /// (atomically), then refreshes it.
   Future<void> deleteLoggedSet(WorkoutSet set) async {
-    final repo = ref.read(workoutRepoProvider);
-    await repo.deleteSet(set.id);
-    final ex = state.exercises[set.exerciseOrder];
-    final rest = [
-      for (final s in ex.done)
-        if (s.id != set.id) s,
-    ];
-    for (var i = 0; i < rest.length; i++) {
-      if (rest[i].setIndex != i) {
-        await repo.updateSet(
-          WorkoutSetsCompanion(id: Value(rest[i].id), setIndex: Value(i)),
-        );
-      }
-    }
+    await _settleInFlight();
+    await ref
+        .read(workoutRepoProvider)
+        .deleteSetAndRenumber(set.workoutId, set.exerciseId, set.id);
     await _reloadExercise(set.exerciseOrder);
+    _reposition(set.exerciseOrder);
     requestReminderRebuild(ref);
+  }
+
+  /// After an edit: an unfinished current exercise stays current; a current
+  /// exercise that became finished advances like after a logged set.
+  void _reposition(int order) {
+    if (order != state.currentOrder) return;
+    final cur = state.current;
+    if (cur == null || !cur.isFinished) return;
+    state = state.copyWith(
+      currentOrder: nextUnfinishedAfter(state) ?? state.currentOrder,
+    );
   }
 
   Future<void> _reloadExercise(int order) async {

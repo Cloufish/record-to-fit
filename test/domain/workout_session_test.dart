@@ -256,4 +256,21 @@ void main() {
       expect(nextUnfinishedAfter(state([true, true], 0)), isNull);
     });
   });
+
+  test('deleting a set waits for a set being logged', () async {
+    final c = container();
+    final s = c.read(workoutSessionProvider.notifier);
+    await s.startFromRoutine(routineId);
+    await s.completeSet(v);
+    final first = c.read(workoutSessionProvider).current!.done.single;
+    final logging = s.completeSet(v);
+    await s.deleteLoggedSet(first);
+    await logging;
+    final done = c.read(workoutSessionProvider).current!.done;
+    expect(done, hasLength(1));
+    expect(done.single.setIndex, 0);
+    final stored = await WorkoutRepo(db)
+        .setsFor(c.read(workoutSessionProvider).workoutId!);
+    expect(stored.map((x) => x.setIndex), [0]);
+  });
 }

@@ -485,10 +485,10 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   SetEntry(
-                    // The carried weight is part of the key so editing the
-                    // previous set reseeds the fields.
+                    // A changed carried weight reaches an untouched weight field
+                    // via didUpdateWidget; typed values are never reseeded.
                     key: _entryKeyFor(
-                      '${cur.order}-${cur.done.length}-${unit.name}-${values.weightKg}',
+                      '${cur.order}-${cur.done.length}-${unit.name}',
                     ),
                     type: cur.exercise.setType,
                     unit: unit,

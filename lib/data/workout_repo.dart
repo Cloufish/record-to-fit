@@ -47,6 +47,37 @@ class WorkoutRepo {
   Future<void> deleteSet(int id) =>
       (_db.delete(_db.workoutSets)..where((s) => s.id.equals(id))).go();
 
+  /// Deletes a set and renumbers the exercise's remaining sets 0..n-1 in one
+  /// transaction, so a crash cannot leave gaps or duplicates.
+  Future<void> deleteSetAndRenumber(
+    int workoutId,
+    String exerciseId,
+    int setId,
+  ) => _db.transaction(() async {
+    final gone = await (_db.select(
+      _db.workoutSets,
+    )..where((s) => s.id.equals(setId))).getSingleOrNull();
+    if (gone == null) return;
+    await deleteSet(setId);
+    final rest =
+        await (_db.select(_db.workoutSets)
+              ..where(
+                (s) =>
+                    s.workoutId.equals(workoutId) &
+                    s.exerciseId.equals(exerciseId) &
+                    s.exerciseOrder.equals(gone.exerciseOrder),
+              )
+              ..orderBy([(s) => OrderingTerm.asc(s.setIndex)]))
+            .get();
+    for (var i = 0; i < rest.length; i++) {
+      if (rest[i].setIndex != i) {
+        await updateSet(
+          WorkoutSetsCompanion(id: Value(rest[i].id), setIndex: Value(i)),
+        );
+      }
+    }
+  });
+
   Future<void> finish(int workoutId) =>
       (_db.update(_db.workouts)..where((w) => w.id.equals(workoutId))).write(
         WorkoutsCompanion(finishedAt: Value(_now())),

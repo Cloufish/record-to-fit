@@ -195,4 +195,19 @@ void main() {
       await next;
     });
   });
+
+  test('deleteSetAndRenumber removes the set and closes the gap', () async {
+    final w = await repo.start();
+    final ids = <int>[];
+    for (var i = 0; i < 3; i++) {
+      ids.add(await repo.logSet(set(w, 'a', i, 50.0 + i, 5)));
+    }
+    final other = await repo.logSet(set(w, 'b', 0, 10, 5));
+    await repo.deleteSetAndRenumber(w, 'a', ids[0]);
+    final sets = await repo.setsFor(w);
+    final a = sets.where((s) => s.exerciseId == 'a').toList();
+    expect(a.map((s) => s.id), [ids[1], ids[2]]);
+    expect(a.map((s) => s.setIndex), [0, 1]);
+    expect(sets.firstWhere((s) => s.id == other).setIndex, 0);
+  });
 }
