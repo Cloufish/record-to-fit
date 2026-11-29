@@ -170,3 +170,7 @@ final routineColorsProvider = StreamProvider<Map<int, int>>(
 final setSecondsProvider = StreamProvider<int>(
   (ref) => ref.watch(settingsRepoProvider).watchSetSeconds(),
 );
+
+final restSoundProvider = StreamProvider<bool>(
+  (ref) => ref.watch(settingsRepoProvider).watchRestSoundEnabled(),
+);

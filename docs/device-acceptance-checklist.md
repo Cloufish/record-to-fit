@@ -79,3 +79,8 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 ## Finish
 - [ ] Everything above passes; tag the release `v1.0.0`.
 - [ ] Active workout: order is entry/Done, then "Sets done", then How-to; tapping a logged set during rest opens the edit dialog (edit, warm-up toggle, delete) on a real device.
+
+## Rest-end sound setting
+- [ ] Settings > "Sound at rest end" is off by default; with it off, a rest ending vibrates (in-app and via the notification) and plays no sound.
+- [ ] Turn it on with headphones connected; the rest-end sound plays through the headphones only, not the phone speaker. Without headphones it plays on the speaker.
+- [ ] After updating from an older build, the old "Rest timer" notification channel is gone and the new "Rest timer" channel appears in system settings.

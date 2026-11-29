@@ -16,8 +16,10 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * In-app rest-end alert: vibrates and plays the default alarm sound for a few
- * seconds. Skipped while the keyguard is locked (the notification buzzes then).
+ * In-app rest-end alert: always vibrates; plays the default notification sound
+ * for a few seconds only when the "sound" argument is true. The sound uses
+ * notification-event audio attributes so it follows connected headphones.
+ * Skipped while the keyguard is locked (the notification buzzes then).
  */
 class RestAlertChannel(private val context: Context) {
     private val handler = Handler(Looper.getMainLooper())
@@ -30,7 +32,7 @@ class RestAlertChannel(private val context: Context) {
                 return@setMethodCallHandler
             }
             try {
-                alert()
+                alert(call.argument<Boolean>("sound") == true)
                 result.success(null)
             } catch (e: Throwable) {
                 result.error("alert_failed", e.message, null)
@@ -38,11 +40,11 @@ class RestAlertChannel(private val context: Context) {
         }
     }
 
-    private fun alert() {
+    private fun alert(sound: Boolean) {
         val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         if (keyguard.isKeyguardLocked) return
         vibrate()
-        playSound()
+        if (sound) playSound()
     }
 
     private fun vibrate() {
@@ -71,14 +73,14 @@ class RestAlertChannel(private val context: Context) {
     private fun playSound() {
         ringtone?.stop()
         val tone = listOf(
-            RingtoneManager.TYPE_ALARM,
             RingtoneManager.TYPE_NOTIFICATION,
+            RingtoneManager.TYPE_ALARM,
             RingtoneManager.TYPE_RINGTONE,
         ).firstNotNullOfOrNull { type ->
             RingtoneManager.getDefaultUri(type)?.let { RingtoneManager.getRingtone(context, it) }
         } ?: return
         tone.audioAttributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) tone.isLooping = false

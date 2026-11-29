@@ -359,6 +359,22 @@ class SettingsRepo {
       .map((rows) => _routineColorsFrom(_toMap(rows)))
       .distinct(mapEquals);
 
+  static const _restSoundKey = 'rest.sound';
+
+  static bool _restSoundFrom(Map<String, String> m) =>
+      m[_restSoundKey] == 'true';
+
+  /// Whether a rest end plays a sound (default off; vibration is always on).
+  Future<bool> restSoundEnabled() async => _restSoundFrom(await _all());
+
+  Future<void> setRestSoundEnabled(bool on) => _put(_restSoundKey, '$on');
+
+  Stream<bool> watchRestSoundEnabled() => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => _restSoundFrom(_toMap(rows)))
+      .distinct();
+
   static const _setSecondsKey = 'estimate.setSeconds';
   static const defaultSetSeconds = 30;
   static const minSetSeconds = 5;

@@ -72,6 +72,16 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
           ),
+          SwitchListTile(
+            key: const Key('rest-sound'),
+            secondary: const Icon(Icons.volume_up_outlined),
+            title: const Text('Sound at rest end'),
+            subtitle: const Text(
+              'Vibration always on; sound follows headphones',
+            ),
+            value: ref.watch(restSoundProvider).value ?? false,
+            onChanged: repo.setRestSoundEnabled,
+          ),
           const _Header('Controller'),
           ListTile(
             leading: const Icon(Icons.sports_esports_outlined),

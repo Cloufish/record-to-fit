@@ -189,6 +189,8 @@ void main() {
       100,
       scrollable: find.byType(Scrollable).first,
     );
+    await t.ensureVisible(find.byKey(const Key('set-seconds')));
+    await t.pump();
     expect(find.text('30 s'), findsOneWidget);
     await t.tap(find.byKey(const Key('set-seconds')));
     await t.pumpAndSettle();

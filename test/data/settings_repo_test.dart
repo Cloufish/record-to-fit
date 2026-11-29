@@ -166,4 +166,18 @@ void main() {
       expect(await repo.setSeconds(), 300);
     },
   );
+
+  test('rest sound is off by default and persists', () async {
+    expect(await repo.restSoundEnabled(), isFalse);
+    final seen = expectLater(
+      repo.watchRestSoundEnabled(),
+      emitsInOrder([false, true]),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await repo.setRestSoundEnabled(true);
+    await seen;
+    expect(await repo.restSoundEnabled(), isTrue);
+    await repo.setRestSoundEnabled(false);
+    expect(await repo.restSoundEnabled(), isFalse);
+  });
 }

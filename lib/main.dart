@@ -19,6 +19,7 @@ import 'data/routine_repo.dart';
 import 'data/seed.dart';
 import 'data/startup.dart';
 import 'platform/reminder_scheduler.dart';
+import 'platform/rest_alarm.dart' show deleteLegacyRestChannel;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,6 +40,7 @@ Future<void> main() async {
   await bestEffort(() => RoutineRepo(db).ensureRoutineColors());
   await bestEffort(() => migrateBodyProfile(db));
   await bestEffort(() => migrateBodyFatType(db));
+  await bestEffort(deleteLegacyRestChannel);
   runApp(
     AppRestart(
       child: ProviderScope(
