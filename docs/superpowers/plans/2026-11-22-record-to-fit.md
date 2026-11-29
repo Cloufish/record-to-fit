@@ -1159,3 +1159,14 @@ test('needs respected and recent ids avoided', () {
 **Files:** `lib/ui/routines/routine_editor_screen.dart`, `lib/ui/routines/exercise_picker.dart`, `lib/ui/library/exercise_detail_screen.dart` (picker mode param), tests `test/ui/routine_editor_thumbnails_test.dart`, `test/ui/exercise_picker_preview_test.dart`; update existing picker tests that assumed tap = immediate add.
 **Tests:** editor row shows an `ExerciseImage` for each item; picker tap opens detail (instructions visible) and adds nothing; "Add to routine" adds one item and returns to the picker with the snackbar; duplicate confirm Cancel adds nothing / Add again adds a second; adding two exercises in a row then back → routine has both; generic routine-chooser button absent in picker mode.
 - [ ] RED → implement → GREEN; full suite; commit `feat: routine editor thumbnails and exercise preview before adding`.
+
+---
+
+# Addendum 16 — Estimated routine duration (owner request, 2026-11-29)
+
+### Task 36: "≈ 42 min" routine estimate
+
+**Rule:** per routine item: work = targetSets × (timed ? targetSeconds : setSeconds) where setSeconds = Settings "Time per set" (default 30 s, key `estimate.setSeconds`, range 5–300 s); rest = targetSets × restSeconds, except the last set of the last item has no rest. Total rounded to nearest minute; format "≈ 42 min", "≈ 1 h 05 min"; 0 items → no estimate. Warm-ups not counted (routines have none).
+**Files:** Create `lib/domain/routine_estimate.dart` (`int estimateRoutineSeconds(List<EstimateItem> items, {required int setSeconds})`, `String formatEstimate(int seconds)`); Modify `lib/data/settings_repo.dart` (setSeconds get/set/watch), routine editor header ("≈ 42 min · 6 exercises · 20 sets", live), routines list subtitle, calendar day sheet planned line ("Push Day · ≈ 42 min"), Settings screen (Time per set: dialog in seconds, validated 5–300).
+**Tests:** estimate: example Bench 4×8 rest 120 as only item = 4×30 + 3×120 = 480 s → "≈ 8 min"; two items (4×8 r120, 3×10 r90) = (120+480)+(90+180) = 870 → "≈ 15 min" (rounding 14.5→15); timed 1×600 r60 single = 600; custom setSeconds 45; empty → null; format 3900 s → "≈ 1 h 05 min"; editor header updates when sets change; routines list shows estimate; settings validation.
+- [ ] RED → implement → GREEN; full suite; commit `feat: estimated routine duration`.
