@@ -7,6 +7,7 @@ import '../../data/providers.dart';
 import '../../domain/duration_format.dart';
 import '../../domain/set_type.dart';
 import '../../domain/units.dart';
+import '../common/exercise_image.dart';
 import '../common/volume_panel.dart';
 import '../progress/volume_providers.dart';
 import 'color_swatch_row.dart';
@@ -53,11 +54,11 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
 
   Future<void> _addExercise() async {
     ref.invalidate(pickerFilterProvider);
-    final id = await Navigator.of(context).push<String>(
-      MaterialPageRoute<String>(builder: (_) => const ExercisePicker()),
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ExercisePicker(addToRoutineId: widget.routineId),
+      ),
     );
-    if (id == null) return;
-    await ref.read(routineRepoProvider).addExercise(widget.routineId, id);
   }
 
   Future<void> _delete() async {
@@ -220,6 +221,21 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
           final (item, exercise) = data.items[i];
           return ListTile(
             key: ValueKey(item.id),
+            leading: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox(
+                width: 56,
+                height: 56,
+                child: exercise.images.isEmpty
+                    ? const Icon(Icons.fitness_center)
+                    : ExerciseImage(
+                        exercise.images.first,
+                        width: 56,
+                        height: 56,
+                        cacheWidth: 168,
+                      ),
+              ),
+            ),
             title: Text(exercise.name),
             subtitle: Text(routineItemSummary(item, exercise)),
             onTap: () async {

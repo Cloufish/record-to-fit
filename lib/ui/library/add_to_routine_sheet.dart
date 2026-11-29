@@ -6,6 +6,32 @@ import '../../data/providers.dart';
 import '../routines/routine_editor_screen.dart';
 import '../routines/routine_name_dialog.dart';
 
+/// Asks whether to add an exercise that is already in the routine.
+Future<bool> confirmAddAgain(
+  BuildContext context,
+  String exerciseName,
+  String routineName,
+) async {
+  final again = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Already in routine'),
+      content: Text('$exerciseName is already in $routineName. Add again?'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Add again'),
+        ),
+      ],
+    ),
+  );
+  return again == true;
+}
+
 /// Lets the user pick (or create) a routine and appends [exercise] to it.
 Future<void> showAddToRoutineSheet(
   BuildContext context,
@@ -60,26 +86,7 @@ Future<void> showAddToRoutineSheet(
         .name;
     if (await repo.containsExercise(routineId, exercise.id)) {
       if (!context.mounted) return;
-      final again = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Already in routine'),
-          content: Text(
-            '${exercise.name} is already in $routineName. Add again?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Add again'),
-            ),
-          ],
-        ),
-      );
-      if (again != true) return;
+      if (!await confirmAddAgain(context, exercise.name, routineName)) return;
     }
   }
 

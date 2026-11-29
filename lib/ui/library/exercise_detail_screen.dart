@@ -15,9 +15,17 @@ final exerciseProvider = FutureProvider.autoDispose.family<Exercise, String>(
 );
 
 class ExerciseDetailScreen extends ConsumerWidget {
-  const ExerciseDetailScreen({required this.exerciseId, super.key});
+  const ExerciseDetailScreen({
+    required this.exerciseId,
+    this.addToRoutineId,
+    super.key,
+  });
 
   final String exerciseId;
+
+  /// Picker mode: the routine being edited. The page then offers a single
+  /// bottom "Add to routine" action that adds to this routine and pops.
+  final int? addToRoutineId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -26,7 +34,8 @@ class ExerciseDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(async.value?.name ?? 'Exercise'),
         actions: [
-          if (async.value case final e? when !e.archived)
+          if (async.value case final e?
+              when addToRoutineId == null && !e.archived)
             IconButton(
               tooltip: 'Add to routine',
               icon: const Icon(Icons.playlist_add),
@@ -43,9 +52,43 @@ class ExerciseDetailScreen extends ConsumerWidget {
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
-        data: (e) => _Body(exercise: e),
+        data: (e) =>
+            _Body(exercise: e, showAddToRoutine: addToRoutineId == null),
       ),
+      bottomNavigationBar: addToRoutineId != null && async.value != null
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.playlist_add),
+                  label: const Text('Add to routine'),
+                  onPressed: () => _addToRoutine(context, ref, async.value!),
+                ),
+              ),
+            )
+          : null,
     );
+  }
+
+  Future<void> _addToRoutine(
+    BuildContext context,
+    WidgetRef ref,
+    Exercise exercise,
+  ) async {
+    final routineId = addToRoutineId!;
+    final repo = ref.read(routineRepoProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    if (await repo.containsExercise(routineId, exercise.id)) {
+      final name = (await repo.get(routineId)).routine.name;
+      if (!context.mounted) return;
+      if (!await confirmAddAgain(context, exercise.name, name)) return;
+    }
+    await repo.addExercise(routineId, exercise.id);
+    navigator.pop();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('Added ${exercise.name}')));
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
@@ -76,9 +119,10 @@ class ExerciseDetailScreen extends ConsumerWidget {
 }
 
 class _Body extends ConsumerWidget {
-  const _Body({required this.exercise});
+  const _Body({required this.exercise, required this.showAddToRoutine});
 
   final Exercise exercise;
+  final bool showAddToRoutine;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -97,14 +141,18 @@ class _Body extends ConsumerWidget {
                     padding: const EdgeInsets.only(right: 8),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: ExerciseImage(img, height: 220, fit: BoxFit.contain),
+                      child: ExerciseImage(
+                        img,
+                        height: 220,
+                        fit: BoxFit.contain,
+                      ),
                     ),
                   ),
               ],
             ),
           ),
         const SizedBox(height: 16),
-        if (!exercise.archived) ...[
+        if (showAddToRoutine && !exercise.archived) ...[
           Align(
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
@@ -124,10 +172,17 @@ class _Body extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 8),
-        _kv(theme, 'Primary', exercise.primaryMuscles.map(capitalize).join(', ')),
+        _kv(
+          theme,
+          'Primary',
+          exercise.primaryMuscles.map(capitalize).join(', '),
+        ),
         if (exercise.secondaryMuscles.isNotEmpty)
-          _kv(theme, 'Secondary',
-              exercise.secondaryMuscles.map(capitalize).join(', ')),
+          _kv(
+            theme,
+            'Secondary',
+            exercise.secondaryMuscles.map(capitalize).join(', '),
+          ),
         _kv(theme, 'Equipment', capitalize(exercise.equipment ?? 'other')),
         _kv(theme, 'Category', capitalize(exercise.category)),
         const SizedBox(height: 8),
@@ -167,10 +222,14 @@ class _Body extends ConsumerWidget {
   }
 
   Widget _kv(ThemeData theme, String k, String v) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Text.rich(TextSpan(children: [
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: Text.rich(
+      TextSpan(
+        children: [
           TextSpan(text: '$k: ', style: theme.textTheme.labelLarge),
           TextSpan(text: v),
-        ])),
-      );
+        ],
+      ),
+    ),
+  );
 }
