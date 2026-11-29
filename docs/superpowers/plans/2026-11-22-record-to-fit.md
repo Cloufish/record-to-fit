@@ -1146,3 +1146,16 @@ test('needs respected and recent ids avoided', () {
 **Change:** (1) call the colour auto-assignment once at app start (main.dart after migrations; idempotent, transactional, insertOrIgnore — reuse `_ensureColors` via a public `ensureRoutineColors()`); (2) trained days with no routine colour (empty workouts, deleted routines) use a green success colour (e.g. Material green 600, `trainedFallbackColor`) instead of grey; keep the legend unchanged (empty workouts not listed). Planned/missed fallbacks unchanged.
 **Tests:** startup ensure assigns colours to routines lacking them without touching existing; calendar trained cell for an empty workout uses the green fallback; trained cell for a routine created before colours existed shows its auto colour without visiting the Routines screen.
 - [ ] RED → implement → GREEN; full suite; commit `fix: completed calendar days are green, colours assigned at startup`.
+
+---
+
+# Addendum 15 — Routine editor thumbnails & picker preview (owner request, 2026-11-29)
+
+### Task 35: Thumbnails in Edit routine; picker opens the exercise page with "Add to routine"
+
+**Change:**
+1. Routine editor item rows show the exercise's first image as a leading thumbnail (same size/style as the Library rows, `ExerciseImage` with small cacheWidth; placeholder icon if no image).
+2. Exercise picker (routine editor "Add exercise"): tapping a row opens the exercise detail page (reuse the Library `ExerciseDetailScreen` content: images, muscles, equipment, instructions, Search on YouTube, progress chart) in a picker mode whose primary action is a bottom "Add to routine" button that adds to the routine being edited via `RoutineRepo.addExercise` (same defaults). Duplicate in this routine → existing confirm "<Exercise> is already in <Routine>. Add again?". After adding: pop back to the picker list (picker stays open) with snackbar "Added <Exercise>"; the picker's back/close returns to the editor. In picker mode the detail's own generic "Add to routine" (routine chooser sheet) is hidden so there is exactly one add action.
+**Files:** `lib/ui/routines/routine_editor_screen.dart`, `lib/ui/routines/exercise_picker.dart`, `lib/ui/library/exercise_detail_screen.dart` (picker mode param), tests `test/ui/routine_editor_thumbnails_test.dart`, `test/ui/exercise_picker_preview_test.dart`; update existing picker tests that assumed tap = immediate add.
+**Tests:** editor row shows an `ExerciseImage` for each item; picker tap opens detail (instructions visible) and adds nothing; "Add to routine" adds one item and returns to the picker with the snackbar; duplicate confirm Cancel adds nothing / Add again adds a second; adding two exercises in a row then back → routine has both; generic routine-chooser button absent in picker mode.
+- [ ] RED → implement → GREEN; full suite; commit `feat: routine editor thumbnails and exercise preview before adding`.
