@@ -47,12 +47,16 @@ LoggedSetFull timed(
 Map<FitnessComponent, ComponentLevel> run(
   List<LoggedSetFull> sets, {
   List<(DateTime, double)> bodyFat = const [],
+  List<BodyFatSeries> sources = const [],
   Map<String, Set<RoutinePhase>> tags = const {},
   DateTime? at,
 }) => computeLevels(
   asOf: at ?? asOf,
   sets: sets,
-  bodyFat: bodyFat,
+  bodyFat: [
+    if (bodyFat.isNotEmpty) BodyFatSeries(BodyFatSource.tape, bodyFat),
+    ...sources,
+  ],
   phaseTags: tags,
 );
 
@@ -433,6 +437,91 @@ void main() {
     test('entries after asOf are ignored', () {
       final r = run([], bodyFat: [(d(100), 20.0), (d(-2), 10.0)]);
       expect(level(r, FitnessComponent.bodyFat), isNull);
+    });
+
+    group('sources', () {
+      BodyFatSeries entered(List<(DateTime, double)> p) =>
+          BodyFatSeries(BodyFatSource.entered, p);
+      BodyFatSeries tape(List<(DateTime, double)> p) =>
+          BodyFatSeries(BodyFatSource.tape, p);
+      BodyFatSeries waist(List<(DateTime, double)> p) =>
+          BodyFatSeries(BodyFatSource.waist, p);
+
+      test('entered % wins over tape and waist, whatever the list order', () {
+        final r = run(
+          [],
+          sources: [
+            waist([(d(100), 90.0), (d(2), 80.0)]),
+            tape([(d(100), 20.0), (d(2), 10.0)]),
+            entered([(d(100), 20.0), (d(2), 18.0)]),
+          ],
+        );
+        final b = r[FitnessComponent.bodyFat]!;
+        expect(b.level, 55);
+        expect(b.source, BodyFatSource.entered);
+      });
+
+      test('entered only now falls back to the tape estimate for both', () {
+        final r = run(
+          [],
+          sources: [
+            entered([(d(2), 15.0)]),
+            tape([(d(100), 20.0), (d(3), 18.0)]),
+          ],
+        );
+        final b = r[FitnessComponent.bodyFat]!;
+        expect(b.source, BodyFatSource.tape);
+        expect(b.nowValue, 18.0);
+        expect(b.baseValue, 20.0);
+        expect(b.level, 55);
+      });
+
+      test('waist-only proxy: lower waist raises the level', () {
+        final r = run(
+          [],
+          sources: [
+            waist([(d(100), 100.0), (d(5), 90.0)]),
+          ],
+        );
+        final b = r[FitnessComponent.bodyFat]!;
+        expect(b.level, 55);
+        expect(b.source, BodyFatSource.waist);
+        expect(b.nowValue, 90.0);
+      });
+
+      test('stale is judged on the chosen source only', () {
+        final r = run(
+          [],
+          sources: [
+            entered([(d(100), 20.0), (d(20), 18.0)]),
+            waist([(d(100), 90.0), (d(1), 89.0)]),
+          ],
+        );
+        final b = r[FitnessComponent.bodyFat]!;
+        expect(b.source, BodyFatSource.entered);
+        expect(b.stale, isTrue);
+        expect(b.daysSinceActivity, 20);
+      });
+
+      test('no source with both windows is not enough data', () {
+        final r = run(
+          [],
+          sources: [
+            entered([(d(2), 18.0)]),
+            tape([(d(100), 20.0)]),
+          ],
+        );
+        final b = r[FitnessComponent.bodyFat]!;
+        expect(b.level, isNull);
+        expect(b.reason, notEnoughData);
+        expect(b.source, isNull);
+      });
+
+      test('labels name the source', () {
+        expect(BodyFatSource.entered.label, 'from body fat %');
+        expect(BodyFatSource.tape.label, 'from tape estimate');
+        expect(BodyFatSource.waist.label, 'from waist size');
+      });
     });
   });
 }

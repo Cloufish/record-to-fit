@@ -13,6 +13,7 @@ import 'data/backup.dart';
 import 'data/db.dart';
 import 'data/providers.dart';
 import 'data/body_profile_migration.dart';
+import 'data/body_fat_migration.dart';
 import 'data/cardio_migration.dart';
 import 'data/routine_repo.dart';
 import 'data/seed.dart';
@@ -37,6 +38,7 @@ Future<void> main() async {
   await bestEffort(() => migrateCardioTimed(db));
   await bestEffort(() => RoutineRepo(db).ensureRoutineColors());
   await bestEffort(() => migrateBodyProfile(db));
+  await bestEffort(() => migrateBodyFatType(db));
   runApp(
     AppRestart(
       child: ProviderScope(

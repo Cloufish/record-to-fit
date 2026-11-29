@@ -162,6 +162,31 @@ class MeasurementRepo {
         (_) => bodyFatSeries(sex: sex, heightCm: heightCm, roles: roles),
       );
 
+  /// The latest value of [typeId] per local day, oldest first. Empty for a
+  /// null type.
+  Future<List<(DateTime day, double value)>> valueSeries(int? typeId) async {
+    if (typeId == null) return const [];
+    final rows =
+        await (_db.select(_db.measurements)
+              ..where((m) => m.typeId.equals(typeId))
+              ..orderBy([
+                (m) => OrderingTerm.asc(m.takenAt),
+                (m) => OrderingTerm.asc(m.id),
+              ]))
+            .get();
+    final byDay = <DateTime, double>{};
+    for (final m in rows) {
+      final t = m.takenAt.toLocal();
+      byDay[DateTime(t.year, t.month, t.day)] = m.value;
+    }
+    return [for (final e in byDay.entries) (e.key, e.value)]
+      ..sort((a, b) => a.$1.compareTo(b.$1));
+  }
+
+  /// Emits (immediately, then) whenever any measurement changes.
+  Stream<void> watchChanges() =>
+      _db.customSelect('SELECT 1', readsFrom: {_db.measurements}).watch();
+
   /// Emits whenever any measurement changes.
   Stream<Map<int, Measurement?>> watchLatestPerType() => _db
       .customSelect(

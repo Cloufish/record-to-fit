@@ -2,24 +2,26 @@ import 'dart:math';
 
 enum Sex { male, female }
 
-/// Which measurement type plays each role in the body fat estimate. A null
-/// role is unassigned.
+/// Which measurement type plays each role in the body fat axis. A null role
+/// is unassigned. [bodyFat] is a directly entered body fat %.
 class MeasurementRoles {
-  const MeasurementRoles({this.waist, this.hips, this.neck});
+  const MeasurementRoles({this.waist, this.hips, this.neck, this.bodyFat});
 
   final int? waist;
   final int? hips;
   final int? neck;
+  final int? bodyFat;
 
   @override
   bool operator ==(Object other) =>
       other is MeasurementRoles &&
       other.waist == waist &&
       other.hips == hips &&
-      other.neck == neck;
+      other.neck == neck &&
+      other.bodyFat == bodyFat;
 
   @override
-  int get hashCode => Object.hash(waist, hips, neck);
+  int get hashCode => Object.hash(waist, hips, neck, bodyFat);
 }
 
 const _cmPerInch = 2.54;

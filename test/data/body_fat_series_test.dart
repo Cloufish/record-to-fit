@@ -109,4 +109,19 @@ void main() {
       DateTime(2026, 5, 2),
     ]);
   });
+
+  test(
+    'valueSeries gives the latest value per local day, oldest first',
+    () async {
+      await repo.record(waist, 90, DateTime(2026, 5, 2, 8));
+      await repo.record(waist, 88, DateTime(2026, 5, 1, 8));
+      await repo.record(waist, 86, DateTime(2026, 5, 1, 20));
+      await repo.record(neck, 38, DateTime(2026, 5, 1, 9));
+      expect(await repo.valueSeries(waist), [
+        (DateTime(2026, 5, 1), 86.0),
+        (DateTime(2026, 5, 2), 90.0),
+      ]);
+      expect(await repo.valueSeries(null), isEmpty);
+    },
+  );
 }

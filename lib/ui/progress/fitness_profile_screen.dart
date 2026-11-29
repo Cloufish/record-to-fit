@@ -30,8 +30,8 @@ const _whatCounts = {
       'Minutes of stretching and cool-down exercises per week over the last '
       '4 weeks (a set without a timer counts as 30 s).',
   FitnessComponent.bodyFat:
-      'Your estimated body fat from waist and neck (and hip) measurements. '
-      'Lower is better.',
+      'Your body fat %: the value you enter, else an estimate from waist and '
+      'neck (and hip) measurements, else your waist size. Lower is better.',
 };
 
 /// Radar of the five fitness components against your own past.
@@ -42,8 +42,13 @@ class FitnessProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(fitnessProfileProvider);
     final body = ref.watch(bodyProfileProvider).value;
+    final sources = ref.watch(bodyFatSourcesProvider).value;
+    // Entered % or a waist series work without a body profile.
     final needsBodyProfile =
-        body != null && (body.sex == null || body.heightCm == null);
+        body != null &&
+        (body.sex == null || body.heightCm == null) &&
+        (sources == null ||
+            !sources.any((s) => s.source != BodyFatSource.tape));
     return Scaffold(
       appBar: AppBar(title: const Text('Fitness profile')),
       body: profile.when(
@@ -162,10 +167,12 @@ class _AxisTile extends StatelessWidget {
   String? get _subtitle {
     if (needsBodyProfile) return 'Set up body profile';
     if (level.level == null) return level.reason ?? notEnoughData;
-    if (!level.stale) return null;
-    return component == FitnessComponent.bodyFat
-        ? '⏳ measure again'
-        : '⏳ ${level.daysSinceActivity} days';
+    final source = level.source?.label;
+    if (!level.stale) return source;
+    if (component != FitnessComponent.bodyFat) {
+      return '⏳ ${level.daysSinceActivity} days';
+    }
+    return source == null ? '⏳ measure again' : '⏳ measure again · $source';
   }
 
   @override
@@ -194,7 +201,8 @@ class _AxisTile extends StatelessWidget {
   void _showDetail(BuildContext context) {
     final unit = switch (component) {
       FitnessComponent.cardio || FitnessComponent.flexibility => ' min/week',
-      FitnessComponent.bodyFat => ' %',
+      FitnessComponent.bodyFat =>
+        level.source == BodyFatSource.waist ? ' cm' : ' %',
       _ => '',
     };
     String fmt(double v) => '${v.toStringAsFixed(1)}$unit';
@@ -214,6 +222,7 @@ class _AxisTile extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(_whatCounts[component]!),
+              if (level.source != null) Text(level.source!.label),
               const SizedBox(height: 12),
               if (level.nowValue != null && level.baseValue != null) ...[
                 Text('Now: ${fmt(level.nowValue!)}'),

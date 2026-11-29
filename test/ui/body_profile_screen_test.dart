@@ -86,4 +86,23 @@ void main() {
     expect(roles.waist, chest);
     await tearDownScreen(t);
   });
+
+  testWidgets('body fat % role can be picked and saved', (t) async {
+    await pumpScreen(t);
+    final key = find.byKey(const Key('role-bodyfat'));
+    await t.ensureVisible(key);
+    await t.tap(key);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(find.text('Chest').last);
+    await t.pump();
+    await t.tap(find.text('Save'));
+    await settle(t);
+    final chest = (await t.runAsync(
+      () => db.select(db.measurementTypes).get(),
+    ))!.firstWhere((m) => m.name == 'Chest').id;
+    final roles = await t.runAsync(() => repoOf(t).measurementRoles());
+    expect(roles.bodyFat, chest);
+    await tearDownScreen(t);
+  });
 }

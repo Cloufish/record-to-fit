@@ -32,6 +32,7 @@ Future<void> _pumpWith(
   WidgetTester t, {
   required FitnessProfile profile,
   required BodyProfile body,
+  List<BodyFatSeries> sources = const [],
 }) async {
   await _tall(t);
   await t.pumpWidget(
@@ -39,6 +40,7 @@ Future<void> _pumpWith(
       overrides: [
         fitnessProfileProvider.overrideWith((ref) async => profile),
         bodyProfileProvider.overrideWith((ref) => Stream.value(body)),
+        bodyFatSourcesProvider.overrideWith((ref) => Stream.value(sources)),
       ],
       child: const MaterialApp(home: FitnessProfileScreen()),
     ),
@@ -131,6 +133,41 @@ void main() {
   testWidgets('body profile prompt when sex or height is missing', (t) async {
     await _pumpWith(t, profile: profile, body: const BodyProfile());
     expect(find.text('Set up body profile'), findsOneWidget);
+  });
+
+  testWidgets('body fat tile and detail name the source', (t) async {
+    final withSource = {
+      ...levels,
+      FitnessComponent.bodyFat: const ComponentLevel(
+        level: 55,
+        daysSinceActivity: 2,
+        nowValue: 90,
+        baseValue: 100,
+        source: BodyFatSource.waist,
+      ),
+    };
+    await _pumpWith(
+      t,
+      profile: FitnessProfile(now: withSource, monthAgo: withSource),
+      body: _full,
+    );
+    expect(find.text('from waist size'), findsOneWidget);
+    await t.tap(find.byKey(const Key('axis-bodyFat')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('Now: 90.0 cm'), findsOneWidget);
+  });
+
+  testWidgets('no body profile prompt when a waist series exists', (t) async {
+    await _pumpWith(
+      t,
+      profile: profile,
+      body: const BodyProfile(),
+      sources: [
+        BodyFatSeries(BodyFatSource.waist, [(DateTime(2026, 11, 1), 90.0)]),
+      ],
+    );
+    expect(find.text('Set up body profile'), findsNothing);
   });
 
   testWidgets('real data path: empty history shows not enough data', (t) async {

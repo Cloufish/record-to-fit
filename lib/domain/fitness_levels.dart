@@ -17,6 +17,23 @@ enum FitnessComponent {
 
 const notEnoughData = 'Not enough data yet';
 
+/// Where a body fat reading comes from, best first.
+enum BodyFatSource {
+  entered('from body fat %'),
+  tape('from tape estimate'),
+  waist('from waist size');
+
+  const BodyFatSource(this.label);
+  final String label;
+}
+
+/// One source's readings per day (a lower value is better for all of them).
+class BodyFatSeries {
+  const BodyFatSeries(this.source, this.points);
+  final BodyFatSource source;
+  final List<(DateTime, double)> points;
+}
+
 /// A logged set together with what the levels need to know about its
 /// exercise.
 class LoggedSetFull {
@@ -61,6 +78,7 @@ class ComponentLevel {
     this.nowValue,
     this.baseValue,
     this.changePct,
+    this.source,
   });
 
   /// 0-100 (50 = same as 3 months ago); null when there is not enough data.
@@ -82,6 +100,9 @@ class ComponentLevel {
 
   /// Relative change of the metric versus 3 months ago, in percent.
   final double? changePct;
+
+  /// Body fat only: the source the level was computed from.
+  final BodyFatSource? source;
 }
 
 const _nowDays = 28;
@@ -109,12 +130,13 @@ int _levelFromChange(double change) => (50 + 50 * change).clamp(0, 100).round();
 
 /// Levels of all components as of [asOf]: pure and deterministic.
 ///
-/// [sets] are every logged set (warm-ups included), [bodyFat] the estimated
-/// body fat % per day, [phaseTags] the bundled cool-down tags.
+/// [sets] are every logged set (warm-ups included), [bodyFat] the readings of
+/// each body fat source (the best source with data in both windows is used),
+/// [phaseTags] the bundled cool-down tags.
 Map<FitnessComponent, ComponentLevel> computeLevels({
   required DateTime asOf,
   required List<LoggedSetFull> sets,
-  required List<(DateTime, double)> bodyFat,
+  required List<BodyFatSeries> bodyFat,
   required Map<String, Set<RoutinePhase>> phaseTags,
 }) {
   final today = _dayNumber(asOf);
@@ -330,39 +352,58 @@ _Metric? _perWeek(
   return _Metric((n - b) / b, now: n, base: b);
 }
 
-ComponentLevel _bodyFat(int today, List<(DateTime, double)> series) {
-  (int, double)? latest, nowPick, basePick;
-  for (final (date, pct) in series) {
+/// The most recent reading in the "now" and base windows of one source.
+class _Picks {
+  (int, double)? latest, now, base;
+}
+
+_Picks _pick(int today, List<(DateTime, double)> series) {
+  final p = _Picks();
+  for (final (date, v) in series) {
     final d = _dayNumber(date);
     final ago = today - d;
     if (ago < 0) continue;
-    if (latest == null || d > latest.$1) latest = (d, pct);
-    if (ago < _nowDays && (nowPick == null || d > nowPick.$1)) {
-      nowPick = (d, pct);
-    }
+    if (p.latest == null || d > p.latest!.$1) p.latest = (d, v);
+    if (ago < _nowDays && (p.now == null || d > p.now!.$1)) p.now = (d, v);
     if (ago >= _baseStart &&
         ago < _baseEnd &&
-        (basePick == null || d > basePick.$1)) {
-      basePick = (d, pct);
+        (p.base == null || d > p.base!.$1)) {
+      p.base = (d, v);
     }
   }
-  if (latest == null) return const ComponentLevel(reason: notEnoughData);
-  final since = today - latest.$1;
-  final stale = since > _graceDays;
-  if (nowPick == null || basePick == null || basePick.$2 <= 0) {
+  return p;
+}
+
+ComponentLevel _bodyFat(int today, List<BodyFatSeries> all) {
+  final bySource = {for (final s in all) s.source: _pick(today, s.points)};
+  for (final source in BodyFatSource.values) {
+    final p = bySource[source];
+    if (p == null || p.now == null || p.base == null || p.base!.$2 <= 0) {
+      continue;
+    }
+    final since = today - p.latest!.$1;
+    final change = (p.base!.$2 - p.now!.$2) / p.base!.$2;
     return ComponentLevel(
+      level: _levelFromChange(change),
       daysSinceActivity: since,
-      stale: stale,
-      reason: notEnoughData,
+      stale: since > _graceDays,
+      nowValue: p.now!.$2,
+      baseValue: p.base!.$2,
+      changePct: (p.now!.$2 - p.base!.$2) / p.base!.$2 * 100,
+      source: source,
     );
   }
-  final change = (basePick.$2 - nowPick.$2) / basePick.$2;
+  // No source has both windows: report staleness from the freshest reading.
+  int? latest;
+  for (final p in bySource.values) {
+    final d = p.latest?.$1;
+    if (d != null && (latest == null || d > latest)) latest = d;
+  }
+  if (latest == null) return const ComponentLevel(reason: notEnoughData);
+  final since = today - latest;
   return ComponentLevel(
-    level: _levelFromChange(change),
     daysSinceActivity: since,
-    stale: stale,
-    nowValue: nowPick.$2,
-    baseValue: basePick.$2,
-    changePct: (nowPick.$2 - basePick.$2) / basePick.$2 * 100,
+    stale: since > _graceDays,
+    reason: notEnoughData,
   );
 }

@@ -25,7 +25,7 @@ final fitnessProfileProvider = FutureProvider.autoDispose<FitnessProfile>((
 ) async {
   final asOf = ref.watch(workoutClockProvider)();
   final tags = await ref.watch(routinePhaseTagsProvider.future);
-  final bodyFat = await ref.watch(bodyFatSeriesProvider.future);
+  final bodyFat = await ref.watch(bodyFatSourcesProvider.future);
   final raw = await ref
       .watch(workoutRepoProvider)
       .setsBetween(

@@ -394,6 +394,7 @@ class SettingsRepo {
   static const _roleWaistKey = 'measurement.role.waist';
   static const _roleHipsKey = 'measurement.role.hips';
   static const _roleNeckKey = 'measurement.role.neck';
+  static const _roleBodyFatKey = 'measurement.role.bodyfat';
 
   static BodyProfile _bodyProfileFrom(Map<String, String> m) {
     Sex? sex;
@@ -410,6 +411,7 @@ class SettingsRepo {
     waist: int.tryParse(m[_roleWaistKey] ?? ''),
     hips: int.tryParse(m[_roleHipsKey] ?? ''),
     neck: int.tryParse(m[_roleNeckKey] ?? ''),
+    bodyFat: int.tryParse(m[_roleBodyFatKey] ?? ''),
   );
 
   Future<BodyProfile> bodyProfile() async => _bodyProfileFrom(await _all());
@@ -428,13 +430,14 @@ class SettingsRepo {
 
   Future<MeasurementRoles> measurementRoles() async => _rolesFrom(await _all());
 
-  /// Writes all three roles; an unassigned one is removed.
+  /// Writes all four roles; an unassigned one is removed.
   Future<void> setMeasurementRoles(MeasurementRoles r) =>
       _db.transaction(() async {
         for (final e in {
           _roleWaistKey: r.waist,
           _roleHipsKey: r.hips,
           _roleNeckKey: r.neck,
+          _roleBodyFatKey: r.bodyFat,
         }.entries) {
           if (e.value == null) {
             await (_db.delete(

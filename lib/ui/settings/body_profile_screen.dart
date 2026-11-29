@@ -19,7 +19,7 @@ class _BodyProfileScreenState extends ConsumerState<BodyProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   final _height = TextEditingController();
   Sex? _sex;
-  int? _waist, _hips, _neck;
+  int? _waist, _hips, _neck, _bodyFat;
   bool _loaded = false;
 
   @override
@@ -44,7 +44,12 @@ class _BodyProfileScreenState extends ConsumerState<BodyProfileScreen> {
       heightCm: text.isEmpty ? null : double.parse(text),
     );
     await repo.setMeasurementRoles(
-      MeasurementRoles(waist: _waist, hips: _hips, neck: _neck),
+      MeasurementRoles(
+        waist: _waist,
+        hips: _hips,
+        neck: _neck,
+        bodyFat: _bodyFat,
+      ),
     );
     if (mounted) Navigator.of(context).pop();
   }
@@ -69,6 +74,7 @@ class _BodyProfileScreenState extends ConsumerState<BodyProfileScreen> {
       _waist = r.waist;
       _hips = r.hips;
       _neck = r.neck;
+      _bodyFat = r.bodyFat;
     }
     return Scaffold(
       appBar: AppBar(
@@ -81,8 +87,9 @@ class _BodyProfileScreenState extends ConsumerState<BodyProfileScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             const Text(
-              'Used to estimate body fat (US Navy method) from your waist, '
-              'neck and, for women, hip measurements.',
+              'Body fat uses your entered body fat %, else an estimate (US Navy '
+              'method) from your waist, '
+              'neck and, for women, hip measurements, else your waist size.',
             ),
             const SizedBox(height: 16),
             SegmentedButton<Sex>(
@@ -134,6 +141,13 @@ class _BodyProfileScreenState extends ConsumerState<BodyProfileScreen> {
               types,
               _neck,
               (v) => _neck = v,
+            ),
+            _rolePicker(
+              const Key('role-bodyfat'),
+              'Body fat %',
+              types,
+              _bodyFat,
+              (v) => _bodyFat = v,
             ),
           ],
         ),

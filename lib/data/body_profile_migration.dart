@@ -47,6 +47,7 @@ Future<void> migrateBodyProfile(AppDatabase db) => db.transaction(() async {
       waist: current.waist ?? idNamed('waist'),
       hips: current.hips ?? idNamed('hips'),
       neck: current.neck ?? neck,
+      bodyFat: current.bodyFat,
     ),
   );
   await db
