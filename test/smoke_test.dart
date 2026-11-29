@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:record_to_fit/data/db.dart';
 import 'package:record_to_fit/data/providers.dart';
 import 'package:record_to_fit/data/seed.dart';
-import 'package:record_to_fit/main.dart';
+import 'package:record_to_fit/ui/app_theme.dart';
 
 void main() {
   testWidgets('app shell shows the five tabs and the seeded library',
@@ -21,7 +21,7 @@ void main() {
         databaseProvider.overrideWithValue(db),
         appDocsDirProvider.overrideWithValue(Directory.systemTemp),
       ],
-      child: const MyApp(),
+      child: const ThemedApp(),
     ));
     for (var i = 0; i < 5; i++) {
       await tester.runAsync(() => Future<void>.delayed(

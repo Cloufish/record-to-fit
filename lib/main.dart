@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app_restart.dart';
-import 'app_shell.dart';
 import 'data/auto_backup.dart';
 import 'data/backup.dart';
 import 'data/db.dart';
@@ -19,6 +18,7 @@ import 'data/routine_repo.dart';
 import 'data/seed.dart';
 import 'data/startup.dart';
 import 'platform/reminder_scheduler.dart';
+import 'ui/app_theme.dart';
 import 'platform/rest_alarm.dart' show deleteLegacyRestChannel;
 
 Future<void> main() async {
@@ -58,29 +58,8 @@ Future<void> main() async {
             },
           ),
         ],
-        child: const MyApp(),
+        child: const ThemedApp(),
       ),
     ),
   );
-}
-
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Record to Fit',
-      theme: ThemeData(
-        colorSchemeSeed: Colors.teal,
-        brightness: Brightness.light,
-      ),
-      darkTheme: ThemeData(
-        colorSchemeSeed: Colors.teal,
-        brightness: Brightness.dark,
-      ),
-      themeMode: ThemeMode.system,
-      home: const AppShell(),
-    );
-  }
 }

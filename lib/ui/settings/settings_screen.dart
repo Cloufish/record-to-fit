@@ -6,6 +6,7 @@ import '../../data/settings_repo.dart';
 import '../../domain/muscles.dart';
 import '../../domain/units.dart';
 import '../workout/permission_checklist_screen.dart';
+import 'appearance_section.dart';
 import 'auto_backup_section.dart';
 import 'body_profile_screen.dart';
 import 'backup_actions.dart';
@@ -37,6 +38,8 @@ class SettingsScreen extends ConsumerWidget {
       body: ListView(
         padding: withBottomInset(context, EdgeInsets.zero),
         children: [
+          const _Header('Appearance'),
+          const AppearanceSection(),
           const _Header('Weight unit'),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),

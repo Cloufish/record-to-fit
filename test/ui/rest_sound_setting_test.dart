@@ -37,6 +37,8 @@ void main() {
     );
     expect(find.text('Sound at rest end'), findsOneWidget);
     expect(t.widget<SwitchListTile>(tile).value, isFalse);
+    await t.ensureVisible(tile);
+    await t.pump();
     await t.tap(tile);
     await _settle(t);
     expect(await t.runAsync(repo.restSoundEnabled), isTrue);

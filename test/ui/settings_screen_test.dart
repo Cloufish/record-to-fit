@@ -81,6 +81,13 @@ void main() {
     final repo = ProviderScope.containerOf(
       t.element(find.byType(SettingsScreen)),
     ).read(settingsRepoProvider);
+    await t.scrollUntilVisible(
+      find.text('Chest'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.ensureVisible(find.text('Chest'));
+    await t.pump();
     await t.tap(find.text('Chest'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), '0');
@@ -106,6 +113,8 @@ void main() {
       100,
       scrollable: find.byType(Scrollable).first,
     );
+    await t.ensureVisible(find.text('Reset to defaults'));
+    await t.pump();
     await t.tap(find.text('Reset to defaults'));
     await settle(t);
     expect(await t.runAsync(repo.thresholds), defaultThresholds);

@@ -94,3 +94,5 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 - [ ] While locked, Finish and Discard workout ask for fingerprint first; after finishing, the phone is no longer pinned.
 - [ ] Cold start and workout start show no odd status-bar colour or flash during the splash after the AppCompat theme change, in light and dark mode.
 - [ ] On a phone with no screen lock set, Finish and Discard do not get stuck on an auth prompt (the lock is then unprotected; the setup sheet says a screen lock is needed).
+- [ ] Settings > Appearance: Light, Dark and Black switch the theme immediately; Black shows pure black backgrounds on every screen (no grey panels or unreadable text). System default follows the phone's dark mode.
+- [ ] Choosing an accent recolours buttons, tabs and highlights live, while routine colours, calendar trained ticks, missed/error red and PR gold stay the same. "Wallpaper colours" on Android 12+ takes colours from the wallpaper (and follows a wallpaper change); on older Android it falls back to the chosen accent.

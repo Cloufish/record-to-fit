@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show StringExpressionOperators;
 import 'package:flutter/foundation.dart' show listEquals, mapEquals, setEquals;
 
+import '../domain/appearance.dart';
 import '../domain/body_fat.dart';
 import '../domain/controller_actions.dart';
 import '../domain/muscles.dart';
@@ -373,6 +374,36 @@ class SettingsRepo {
       .select(_db.settings)
       .watch()
       .map((rows) => _restSoundFrom(_toMap(rows)))
+      .distinct();
+
+  static const _modeKey = 'appearance.mode';
+  static const _accentKey = 'appearance.accent';
+  static const _dynamicKey = 'appearance.dynamic';
+
+  static Appearance _appearanceFrom(Map<String, String> m) => Appearance(
+    mode: AppearanceMode.values.firstWhere(
+      (v) => v.name == m[_modeKey],
+      orElse: () => Appearance.defaults.mode,
+    ),
+    accent: AppAccent.values.firstWhere(
+      (v) => v.name == m[_accentKey],
+      orElse: () => Appearance.defaults.accent,
+    ),
+    dynamic: m[_dynamicKey] == 'true',
+  );
+
+  Future<Appearance> appearance() async => _appearanceFrom(await _all());
+
+  Future<void> setAppearanceMode(AppearanceMode m) => _put(_modeKey, m.name);
+
+  Future<void> setAppAccent(AppAccent a) => _put(_accentKey, a.name);
+
+  Future<void> setDynamicColor(bool on) => _put(_dynamicKey, '$on');
+
+  Stream<Appearance> watchAppearance() => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => _appearanceFrom(_toMap(rows)))
       .distinct();
 
   static const _lockKey = 'lock.enabled';

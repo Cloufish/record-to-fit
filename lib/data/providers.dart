@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show rootBundle;
 
 import 'package:drift/drift.dart' show TableUpdateQuery;
 
+import '../domain/appearance.dart';
 import '../domain/popularity.dart';
 import '../domain/routine_phase.dart';
 import '../domain/streak.dart';
@@ -177,4 +178,8 @@ final workoutLockEnabledProvider = StreamProvider<bool>(
 
 final restSoundProvider = StreamProvider<bool>(
   (ref) => ref.watch(settingsRepoProvider).watchRestSoundEnabled(),
+);
+
+final appearanceProvider = StreamProvider<Appearance>(
+  (ref) => ref.watch(settingsRepoProvider).watchAppearance(),
 );
