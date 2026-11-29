@@ -1238,3 +1238,17 @@ Execution order now: 39 → 40 → 41 → 44 → 45 → 42 → 43.
 - **Range:** 3M / 6M / Year / All (default 3M; persisted per app `chart.range`).
 - Pure metric functions in `lib/domain/best_set.dart` (or new `exercise_metrics.dart`) with tests (each metric, PR detection per metric, range filtering, per set type); widget tests for buttons, PR badge, range.
 - Commit `feat: exercise charts with four metrics and PR markers`.
+
+---
+
+# Addendum 21 — Progress tab: Body | Training (owner approved 2026-11-29)
+
+Execution order now: 39 → 40 → 41 → 46 → 44 → 45 → 42 → 43.
+
+### Task 46: Progress tab with Body and Training sub-tabs
+- Progress tab gets a segmented control/sub-tab bar **Body | Training** (remember last choice in settings `progress.tab`).
+- **Body:** (1) "Progress pictures" row: first and latest **front** photo (fallback: any pose) side by side with dates; "See all" → existing photos grid/compare; empty state with "Take a photo". (2) One measurement chart with **chips** for every active measurement type plus "Body fat (est.)" (read-only) — selected chip persisted (`progress.metric`), default Body weight; range 3M/6M/Year/All shared with other charts. (3) **History** list of the selected metric newest first; 📷 icon when a progress photo exists that day (tap → that photo); tap entry → edit/delete (existing dialogs); derived body-fat entries are read-only. (4) "+" → bottom sheet "Log measurements" / "Take progress photo".
+- **Training:** cards for Overview, Muscle volume, Fitness profile, Muscle balance, Achievements (Achievements card shows "Coming soon" until Task 43).
+- Existing Measurements/Photos screens remain reachable (See all / Manage types) but are no longer top-level Progress tiles.
+- Tests: sub-tab switch persists; chips switch chart+history; 📷 shown on a date with a photo and opens it; first/latest picture selection; empty states; derived body fat read-only; "+" sheet actions.
+- Commit `feat: progress tab with body and training views`.
