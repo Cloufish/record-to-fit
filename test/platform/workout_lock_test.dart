@@ -19,7 +19,10 @@ void main() {
       overrides: [
         lockTaskPlatformProvider.overrideWithValue(task),
         authenticatorProvider.overrideWithValue(auth),
-        lockSettleDelayProvider.overrideWithValue(Duration.zero),
+        lockPollProvider.overrideWithValue((
+          interval: Duration.zero,
+          timeout: Duration.zero,
+        )),
       ],
     );
     addTearDown(c.dispose);
@@ -32,6 +35,42 @@ void main() {
     expect(await lock().lock(), isTrue);
     expect(locked(), isTrue);
     expect(task.calls, ['start']);
+  });
+
+  test('slow pin confirmation: polls until the system pins', () async {
+    c.dispose();
+    task.confirmAfterChecks = 4;
+    c = ProviderContainer(
+      overrides: [
+        lockTaskPlatformProvider.overrideWithValue(task),
+        authenticatorProvider.overrideWithValue(auth),
+        lockPollProvider.overrideWithValue((
+          interval: const Duration(milliseconds: 5),
+          timeout: const Duration(milliseconds: 500),
+        )),
+      ],
+    );
+    expect(await lock().lock(), isTrue);
+    expect(locked(), isTrue);
+  });
+
+  test(
+    'confirm asks the system even when cached state says unlocked',
+    () async {
+      task.locked = true;
+      auth.result = false;
+      expect(locked(), isFalse);
+      expect(await lock().confirm('x'), isFalse);
+      expect(auth.asked, 1);
+      expect(locked(), isTrue);
+    },
+  );
+
+  test('refresh clears state after a system unpin', () async {
+    await lock().lock();
+    task.locked = false;
+    await lock().refresh();
+    expect(locked(), isFalse);
   });
 
   test('lock reports false when the system did not pin', () async {
@@ -104,6 +143,7 @@ void main() {
   test('runUnpinned re-pins at once when the action fails', () async {
     await lock().lock();
     await lock().runUnpinned(() async => false);
+    await Future<void>.delayed(Duration.zero);
     expect(locked(), isTrue);
     expect(task.calls, ['start', 'stop', 'start']);
   });

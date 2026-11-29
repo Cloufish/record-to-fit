@@ -96,14 +96,17 @@ void main() {
     await routines.addExercise(id, 'a');
   });
 
-  List<Override> overrides({LinkOpener? opener}) => [
+  List<Override> overrides({LinkOpener? opener, bool slowPoll = false}) => [
     databaseProvider.overrideWithValue(db),
     restAlarmProvider.overrideWithValue(_Alarm()),
     workoutServiceProvider.overrideWithValue(_Service()),
     permissionCheckerProvider.overrideWithValue(_AllGranted()),
     lockTaskPlatformProvider.overrideWithValue(task),
     authenticatorProvider.overrideWithValue(auth),
-    lockSettleDelayProvider.overrideWithValue(Duration.zero),
+    lockPollProvider.overrideWithValue((
+      interval: slowPoll ? const Duration(milliseconds: 10) : Duration.zero,
+      timeout: slowPoll ? const Duration(milliseconds: 200) : Duration.zero,
+    )),
     if (opener != null) linkOpenerProvider.overrideWithValue(opener),
   ];
 
@@ -113,7 +116,11 @@ void main() {
     await t.runAsync(db.close);
   }
 
-  Future<void> startWorkout(WidgetTester t, {required bool lockOn}) async {
+  Future<void> startWorkout(
+    WidgetTester t, {
+    required bool lockOn,
+    bool slowPoll = false,
+  }) async {
     t.view.physicalSize = const Size(800, 2400);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -122,7 +129,7 @@ void main() {
     }
     await t.pumpWidget(
       ProviderScope(
-        overrides: overrides(),
+        overrides: overrides(slowPoll: slowPoll),
         child: const MaterialApp(home: WorkoutTab()),
       ),
     );
@@ -215,6 +222,40 @@ void main() {
       await t.tap(find.widgetWithText(FilledButton, 'Discard'));
       await settle(t);
       expect(find.byKey(const Key('finish-workout')), findsNothing);
+      expect(task.locked, isFalse);
+      await teardown(t);
+    });
+
+    testWidgets('slow pin confirmation: no setup sheet, ends locked', (
+      t,
+    ) async {
+      task.confirmAfterChecks = 3;
+      await startWorkout(t, lockOn: true, slowPoll: true);
+      expect(find.byKey(const Key('lock-setup-sheet')), findsNothing);
+      expect(lockIcon(t), Icons.lock);
+      expect(task.locked, isTrue);
+      await teardown(t);
+    });
+
+    testWidgets('finish asks the system, not a stale state, and unpins', (
+      t,
+    ) async {
+      await startWorkout(t, lockOn: false);
+      await t.tap(find.byKey(const Key('set-done')));
+      await settle(t);
+      // Pinned by the system while the app's cached state says unlocked.
+      task.locked = true;
+      auth.result = false;
+      await t.tap(find.byKey(const Key('finish-workout')));
+      await settle(t);
+      expect(find.byKey(const Key('finish-workout')), findsOneWidget);
+      expect(auth.asked, greaterThan(0));
+
+      auth.result = true;
+      await t.tap(find.byKey(const Key('finish-workout')));
+      await settle(t);
+      expect(find.byKey(const Key('finish-workout')), findsNothing);
+      expect(task.calls, contains('stop'));
       expect(task.locked, isFalse);
       await teardown(t);
     });

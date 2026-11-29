@@ -80,6 +80,8 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
   bool _busy = false;
   bool _finishing = false;
   late final ScreenAwake _awake;
+  late final WorkoutLock _lock;
+  int _ticks = 0;
 
   /// Reaches the current [SetEntry] so the controller can submit its fields.
   /// Renewed whenever the entry is rebuilt for a new set.
@@ -91,6 +93,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _awake = ref.read(screenAwakeProvider);
+    _lock = ref.read(workoutLockProvider.notifier);
     // The screen staying on is a convenience; never let it break the workout.
     unawaited(_awake.enable().catchError((_) {}));
     final startedId = ref.read(workoutSessionProvider).workoutId;
@@ -104,6 +107,8 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
   void _tick() {
     if (!mounted) return;
     unawaited(ref.read(restControllerProvider.notifier).expireIfDue());
+    // Clear a stale lock state if the system unpinned behind our back.
+    if (++_ticks % 5 == 0) unawaited(_lock.refresh());
     setState(() {});
   }
 
@@ -116,6 +121,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
+    _lock.cancelPolling();
     unawaited(_awake.disable().catchError((_) {}));
     super.dispose();
   }
@@ -213,14 +219,13 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     return ok;
   }
 
-  Future<void> _releaseLock() async {
-    if (ref.read(workoutLockProvider)) {
-      await ref.read(workoutLockProvider.notifier).release();
-    }
-  }
+  Future<void> _releaseLock() =>
+      ref.read(workoutLockProvider.notifier).release();
 
   Future<void> _toggleLock() async {
     final lock = ref.read(workoutLockProvider.notifier);
+    // The owner may have unpinned with the system gesture.
+    await lock.refresh();
     if (ref.read(workoutLockProvider)) {
       if (!await lock.unlock()) _say('Not unlocked');
     } else {
@@ -237,10 +242,10 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
 
   Future<void> _finish() async {
     if (_finishing) return;
-    if (!await _confirmUnlocked()) return;
-    if (_finishing || !mounted) return;
+    // Guard first: a double tap must not prompt for auth twice.
     setState(() => _finishing = true);
     try {
+      if (!await _confirmUnlocked() || !mounted) return;
       await _finishWorkout();
     } finally {
       if (mounted) setState(() => _finishing = false);

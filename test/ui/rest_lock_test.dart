@@ -13,6 +13,10 @@ import 'package:record_to_fit/platform/permissions.dart';
 import 'package:record_to_fit/platform/rest_alarm.dart';
 import 'package:record_to_fit/platform/screen_awake.dart';
 import 'package:record_to_fit/platform/workout_service.dart';
+import 'package:record_to_fit/platform/workout_lock.dart';
+
+import 'fake_lock.dart';
+
 import 'package:record_to_fit/ui/workout/active_workout_screen.dart';
 
 class _Alarm implements RestAlarmScheduler {
@@ -117,6 +121,7 @@ void main() {
           workoutServiceProvider.overrideWithValue(service),
           permissionCheckerProvider.overrideWithValue(_Granted()),
           screenAwakeProvider.overrideWithValue(_Awake()),
+          lockTaskPlatformProvider.overrideWithValue(FakeLockTask()),
         ],
         child: const MaterialApp(home: AppShell()),
       ),

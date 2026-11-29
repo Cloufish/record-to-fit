@@ -37,6 +37,11 @@ Future<void> showLockSetupSheet(BuildContext context, WidgetRef ref) {
               'your fingerprint, face or phone PIN, so you can use other '
               'apps while the workout keeps running.',
             ),
+            const SizedBox(height: 8),
+            const Text(
+              'A screen lock (PIN, pattern, password or fingerprint) must be '
+              'set on the phone, otherwise anyone can unlock it.',
+            ),
             const SizedBox(height: 16),
             FilledButton.icon(
               key: const Key('lock-open-settings'),

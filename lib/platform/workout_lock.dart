@@ -54,7 +54,11 @@ class LocalAuthAuthenticator implements Authenticator {
   @override
   Future<bool> authenticate(String reason) async {
     try {
-      return await LocalAuthentication().authenticate(
+      final auth = LocalAuthentication();
+      // No screen lock or biometrics: nothing could secure the unlock anyway,
+      // and asking would trap the owner in the app.
+      if (!await auth.isDeviceSupported()) return true;
+      return await auth.authenticate(
         localizedReason: reason,
         persistAcrossBackgrounding: true,
       );
@@ -68,10 +72,13 @@ final authenticatorProvider = Provider<Authenticator>(
   (ref) => const LocalAuthAuthenticator(),
 );
 
-/// How long to wait after asking for a pin before checking it took hold
-/// (the system may show a confirmation first). Zero in tests.
-final lockSettleDelayProvider = Provider<Duration>(
-  (ref) => const Duration(milliseconds: 1500),
+/// How the app waits for the system's "Pin app?" confirmation: it re-checks
+/// every [interval] until pinned or [timeout]. Zero in tests means one check.
+final lockPollProvider = Provider<({Duration interval, Duration timeout})>(
+  (ref) => (
+    interval: const Duration(milliseconds: 500),
+    timeout: const Duration(seconds: 15),
+  ),
 );
 
 /// Whether the phone is currently pinned to the app.
@@ -82,6 +89,8 @@ final workoutLockProvider = NotifierProvider<WorkoutLock, bool>(
 class WorkoutLock extends Notifier<bool> with WidgetsBindingObserver {
   bool _repinOnResume = false;
   int? _autoLockedWorkout;
+  int _generation = 0;
+  bool _polling = false;
 
   LockTaskPlatform get _platform => ref.read(lockTaskPlatformProvider);
 
@@ -92,17 +101,54 @@ class WorkoutLock extends Notifier<bool> with WidgetsBindingObserver {
     return false;
   }
 
-  /// Pins the app; true when the system really pinned it.
+  /// Asks the system whether the app is pinned right now and updates [state].
+  Future<bool> _pinned() async {
+    try {
+      final pinned = await _platform.isLocked();
+      if (!_polling) state = pinned;
+      return pinned;
+    } catch (_) {
+      return state;
+    }
+  }
+
+  /// Re-reads the system's pin state (the owner may have unpinned with the
+  /// system gesture). No-op while waiting for a pin confirmation.
+  Future<void> refresh() async {
+    if (!_polling) await _pinned();
+  }
+
+  /// Stops waiting for a pin confirmation (the screen went away).
+  void cancelPolling() {
+    _generation++;
+    _polling = false;
+  }
+
+  /// Pins the app. The system asks the owner to confirm each time, so this
+  /// polls until it takes hold; true when the app ended up pinned.
   Future<bool> lock() async {
     _repinOnResume = false;
+    final gen = ++_generation;
+    _polling = true;
     try {
       await _platform.start();
       state = true;
-      final settle = ref.read(lockSettleDelayProvider);
-      if (settle > Duration.zero) await Future<void>.delayed(settle);
-      state = await _platform.isLocked();
+      final poll = ref.read(lockPollProvider);
+      final checks = poll.interval > Duration.zero
+          ? poll.timeout.inMilliseconds ~/ poll.interval.inMilliseconds
+          : 0;
+      var pinned = await _platform.isLocked();
+      for (var i = 0; !pinned && i < checks; i++) {
+        await Future<void>.delayed(poll.interval);
+        if (gen != _generation) return state;
+        pinned = await _platform.isLocked();
+      }
+      if (gen != _generation) return state;
+      state = pinned;
     } catch (_) {
-      state = false;
+      if (gen == _generation) state = false;
+    } finally {
+      if (gen == _generation) _polling = false;
     }
     return state;
   }
@@ -115,9 +161,10 @@ class WorkoutLock extends Notifier<bool> with WidgetsBindingObserver {
     return lock();
   }
 
-  /// True when nothing is pinned or the owner proves who they are.
+  /// True when nothing is pinned or the owner proves who they are. Asks the
+  /// system rather than trusting a possibly stale [state].
   Future<bool> confirm(String reason) async {
-    if (!state) return true;
+    if (!_polling && !await _pinned()) return true;
     return ref.read(authenticatorProvider).authenticate(reason);
   }
 
@@ -130,6 +177,7 @@ class WorkoutLock extends Notifier<bool> with WidgetsBindingObserver {
 
   /// Unpins without asking (workout over, or already authenticated).
   Future<void> release() async {
+    cancelPolling();
     _repinOnResume = false;
     try {
       await _platform.stop();
@@ -140,14 +188,14 @@ class WorkoutLock extends Notifier<bool> with WidgetsBindingObserver {
   /// Runs [action] (which leaves the app) with the pin lifted. The pin comes
   /// back when the app next resumes, or at once if [action] returns false.
   Future<bool> runUnpinned(Future<bool> Function() action) async {
-    if (!state) return action();
+    if (!_polling && !await _pinned()) return action();
     if (!await confirm('Unlock to leave the app')) return false;
     await release();
     final ok = await action();
     if (ok) {
       _repinOnResume = true;
     } else {
-      await lock();
+      unawaited(lock());
     }
     return ok;
   }
@@ -158,14 +206,7 @@ class WorkoutLock extends Notifier<bool> with WidgetsBindingObserver {
     if (_repinOnResume) {
       unawaited(lock());
     } else {
-      unawaited(_sync());
+      unawaited(refresh());
     }
-  }
-
-  /// The system may unpin behind our back (its own gesture and password).
-  Future<void> _sync() async {
-    try {
-      state = await _platform.isLocked();
-    } catch (_) {}
   }
 }

@@ -7,10 +7,21 @@ class FakeLockTask implements LockTaskPlatform {
   bool locked = false;
   final calls = <String>[];
 
+  /// Pin confirmation that takes a while: isLocked turns true after this many
+  /// checks (null = immediately after start()).
+  int? confirmAfterChecks;
+  int _checks = 0;
+  bool _pending = false;
+
   @override
   Future<void> start() async {
     calls.add('start');
-    locked = pinningWorks;
+    if (confirmAfterChecks != null) {
+      _pending = true;
+      _checks = 0;
+    } else {
+      locked = pinningWorks;
+    }
   }
 
   @override
@@ -20,7 +31,13 @@ class FakeLockTask implements LockTaskPlatform {
   }
 
   @override
-  Future<bool> isLocked() async => locked;
+  Future<bool> isLocked() async {
+    if (_pending && ++_checks > confirmAfterChecks!) {
+      _pending = false;
+      locked = pinningWorks;
+    }
+    return locked;
+  }
 
   @override
   Future<void> openPinningSettings() async => calls.add('settings');

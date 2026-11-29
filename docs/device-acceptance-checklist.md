@@ -88,7 +88,9 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 
 ## Workout lock
 - [ ] Settings > "Lock phone to app during workouts" is off by default; turning it on the first time shows the setup sheet, and its "Open settings" button opens the system security settings where App pinning lives (check on ColorOS). Turn on App pinning and "Require password to unpin" there.
-- [ ] With the setting on, starting a workout pins the app (system "Got it" prompt the first time); Home and Recents do nothing and back does nothing on the workout screen. If App pinning is off in system settings, the setup sheet appears instead.
+- [ ] With the setting on, starting a workout pins the app (the system "Pin app?" prompt appears each time the app asks to pin, including the re-pin after YouTube; confirming slowly must not show the setup sheet); Home and Recents do nothing and back does nothing on the workout screen. If App pinning is off in system settings, the setup sheet appears instead.
 - [ ] The lock button in the top bar unlocks with fingerprint/face, falling back to the phone PIN; a wrong or cancelled prompt keeps it locked. After unlocking, other apps can be used, the workout and rest timer keep running, and returning to the app does not lock again; the button locks again on demand.
 - [ ] While locked, "Search on YouTube" asks for fingerprint, opens YouTube, and the app is pinned again when you come back to it.
 - [ ] While locked, Finish and Discard workout ask for fingerprint first; after finishing, the phone is no longer pinned.
+- [ ] Cold start and workout start show no odd status-bar colour or flash during the splash after the AppCompat theme change, in light and dark mode.
+- [ ] On a phone with no screen lock set, Finish and Discard do not get stuck on an auth prompt (the lock is then unprotected; the setup sheet says a screen lock is needed).
