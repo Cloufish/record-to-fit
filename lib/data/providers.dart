@@ -171,6 +171,10 @@ final setSecondsProvider = StreamProvider<int>(
   (ref) => ref.watch(settingsRepoProvider).watchSetSeconds(),
 );
 
+final workoutLockEnabledProvider = StreamProvider<bool>(
+  (ref) => ref.watch(settingsRepoProvider).watchWorkoutLockEnabled(),
+);
+
 final restSoundProvider = StreamProvider<bool>(
   (ref) => ref.watch(settingsRepoProvider).watchRestSoundEnabled(),
 );

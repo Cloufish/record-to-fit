@@ -18,7 +18,9 @@ import '../../domain/units.dart';
 import '../../domain/workout_session.dart';
 import '../../platform/rest_alarm.dart';
 import '../../platform/screen_awake.dart';
+import '../../platform/workout_lock.dart';
 import '../routines/exercise_picker.dart';
+import '../settings/workout_lock_section.dart';
 import 'rest_controller.dart';
 import 'set_entry.dart';
 import 'start_workout.dart';
@@ -91,6 +93,8 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     _awake = ref.read(screenAwakeProvider);
     // The screen staying on is a convenience; never let it break the workout.
     unawaited(_awake.enable().catchError((_) {}));
+    final startedId = ref.read(workoutSessionProvider).workoutId;
+    if (startedId != null) unawaited(_autoLock(startedId));
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       _tick();
     });
@@ -183,6 +187,48 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     }
   }
 
+  /// Pins the phone at the start of a workout when the setting is on, and
+  /// explains the system setting if the pin did not take hold.
+  Future<void> _autoLock(int workoutId) async {
+    try {
+      final enabled = await ref.read(settingsRepoProvider).workoutLockEnabled();
+      if (!enabled || !mounted) return;
+      final lock = ref.read(workoutLockProvider.notifier);
+      final already = ref.read(workoutLockProvider);
+      final pinned = await lock.autoLockFor(workoutId);
+      if (!pinned && !already && mounted) {
+        await showLockSetupSheet(context, ref);
+      }
+    } catch (_) {
+      // The lock is optional; never break the workout.
+    }
+  }
+
+  /// True when the phone is not pinned or the owner just proved who they are.
+  Future<bool> _confirmUnlocked() async {
+    final ok = await ref
+        .read(workoutLockProvider.notifier)
+        .confirm('Unlock to continue');
+    if (!ok) _say('Not unlocked');
+    return ok;
+  }
+
+  Future<void> _releaseLock() async {
+    if (ref.read(workoutLockProvider)) {
+      await ref.read(workoutLockProvider.notifier).release();
+    }
+  }
+
+  Future<void> _toggleLock() async {
+    final lock = ref.read(workoutLockProvider.notifier);
+    if (ref.read(workoutLockProvider)) {
+      if (!await lock.unlock()) _say('Not unlocked');
+    } else {
+      final ok = await lock.lock();
+      if (!ok && mounted) await showLockSetupSheet(context, ref);
+    }
+  }
+
   void _say(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -191,6 +237,8 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
 
   Future<void> _finish() async {
     if (_finishing) return;
+    if (!await _confirmUnlocked()) return;
+    if (_finishing || !mounted) return;
     setState(() => _finishing = true);
     try {
       await _finishWorkout();
@@ -220,6 +268,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
       if (discard != true || !mounted) return;
       final id = ref.read(workoutSessionProvider).workoutId;
       if (id != null) await discardUnfinished(ref, id);
+      await _releaseLock();
       if (mounted) Navigator.of(context).pop();
       return;
     }
@@ -247,10 +296,12 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     }
     if (!mounted) return;
     if (milestone != null) await showMilestoneDialog(context, milestone);
+    await _releaseLock();
     if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _discard() async {
+    if (!await _confirmUnlocked() || !mounted) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -271,6 +322,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     if (ok != true || !mounted) return;
     final id = ref.read(workoutSessionProvider).workoutId;
     if (id != null) await discardUnfinished(ref, id);
+    await _releaseLock();
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -329,6 +381,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     final session = ref.watch(workoutSessionProvider);
     final unit = ref.watch(weightUnitProvider);
     final rest = ref.watch(restControllerProvider);
+    final locked = ref.watch(workoutLockProvider);
 
     final workoutId = session.workoutId;
     if (workoutId == null) {
@@ -336,53 +389,68 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
       return const Scaffold(body: SizedBox.shrink());
     }
     final cur = session.current;
-    return ControllerInput(
-      onCompleteSet: _completeFromController,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(cur?.exercise.name ?? 'Workout'),
-              if (session.startedAt case final started?)
-                Text(
-                  '⏱ ${formatElapsed(ref.read(workoutClockProvider)().difference(started))}',
-                  key: const Key('workout-clock'),
-                  style: Theme.of(context).textTheme.labelMedium,
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              key: const Key('finish-workout'),
-              onPressed: _finishing ? null : _finish,
-              child: const Text('Finish'),
-            ),
-            PopupMenuButton<_Menu>(
-              key: const Key('workout-menu'),
-              onSelected: _onMenu,
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: _Menu.skip, child: Text('Skip exercise')),
-                PopupMenuItem(value: _Menu.addSet, child: Text('Add set')),
-                PopupMenuItem(
-                  value: _Menu.addExercise,
-                  child: Text('Add exercise'),
-                ),
-                PopupMenuItem(value: _Menu.goTo, child: Text('Go to exercise')),
-                PopupMenuItem(
-                  value: _Menu.discard,
-                  child: Text('Discard workout'),
-                ),
+    return PopScope(
+      canPop: !locked,
+      child: ControllerInput(
+        onCompleteSet: _completeFromController,
+        child: Scaffold(
+          appBar: AppBar(
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(cur?.exercise.name ?? 'Workout'),
+                if (session.startedAt case final started?)
+                  Text(
+                    '⏱ ${formatElapsed(ref.read(workoutClockProvider)().difference(started))}',
+                    key: const Key('workout-clock'),
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
               ],
             ),
-          ],
-        ),
-        body: unit.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(child: Text('$e')),
-          data: (u) => cur == null
-              ? _empty()
-              : _body(context, session, cur, u, rest, workoutId),
+            actions: [
+              IconButton(
+                key: const Key('lock-toggle'),
+                tooltip: locked ? 'Unlock' : 'Lock phone to app',
+                icon: Icon(locked ? Icons.lock : Icons.lock_open),
+                onPressed: _toggleLock,
+              ),
+              TextButton(
+                key: const Key('finish-workout'),
+                onPressed: _finishing ? null : _finish,
+                child: const Text('Finish'),
+              ),
+              PopupMenuButton<_Menu>(
+                key: const Key('workout-menu'),
+                onSelected: _onMenu,
+                itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: _Menu.skip,
+                    child: Text('Skip exercise'),
+                  ),
+                  PopupMenuItem(value: _Menu.addSet, child: Text('Add set')),
+                  PopupMenuItem(
+                    value: _Menu.addExercise,
+                    child: Text('Add exercise'),
+                  ),
+                  PopupMenuItem(
+                    value: _Menu.goTo,
+                    child: Text('Go to exercise'),
+                  ),
+                  PopupMenuItem(
+                    value: _Menu.discard,
+                    child: Text('Discard workout'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          body: unit.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (e, _) => Center(child: Text('$e')),
+            data: (u) => cur == null
+                ? _empty()
+                : _body(context, session, cur, u, rest, workoutId),
+          ),
         ),
       ),
     );

@@ -13,6 +13,7 @@ import 'controller_settings_screen.dart';
 import 'progression_section.dart';
 import 'reminder_settings_section.dart';
 import 'set_seconds_tile.dart';
+import 'workout_lock_section.dart';
 import '../common/insets.dart';
 
 final _unitProvider = StreamProvider<WeightUnit>(
@@ -129,6 +130,8 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: const Text('Replaces all current data'),
             onTap: () => importBackupFlow(context, ref),
           ),
+          const _Header('Workout lock'),
+          const WorkoutLockTile(),
         ],
       ),
     );

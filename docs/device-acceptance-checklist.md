@@ -85,3 +85,10 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 - [ ] Turn it on with headphones connected; the rest-end sound plays through the headphones only, not the phone speaker. Without headphones it plays on the speaker.
 - [ ] After updating from an older build, the old "Rest timer" notification channel is gone and the new "Rest timer" channel appears in system settings.
 - [ ] System navigation insets: on an edge-to-edge phone (gesture bar and 3-button nav) scroll every screen, list and sheet to the end; last row/button is fully visible above the bar.
+
+## Workout lock
+- [ ] Settings > "Lock phone to app during workouts" is off by default; turning it on the first time shows the setup sheet, and its "Open settings" button opens the system security settings where App pinning lives (check on ColorOS). Turn on App pinning and "Require password to unpin" there.
+- [ ] With the setting on, starting a workout pins the app (system "Got it" prompt the first time); Home and Recents do nothing and back does nothing on the workout screen. If App pinning is off in system settings, the setup sheet appears instead.
+- [ ] The lock button in the top bar unlocks with fingerprint/face, falling back to the phone PIN; a wrong or cancelled prompt keeps it locked. After unlocking, other apps can be used, the workout and rest timer keep running, and returning to the app does not lock again; the button locks again on demand.
+- [ ] While locked, "Search on YouTube" asks for fingerprint, opens YouTube, and the app is pinned again when you come back to it.
+- [ ] While locked, Finish and Discard workout ask for fingerprint first; after finishing, the phone is no longer pinned.

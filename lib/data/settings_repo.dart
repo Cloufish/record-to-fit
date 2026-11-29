@@ -375,6 +375,27 @@ class SettingsRepo {
       .map((rows) => _restSoundFrom(_toMap(rows)))
       .distinct();
 
+  static const _lockKey = 'lock.enabled';
+  static const _lockSetupKey = 'lock.setupSeen';
+
+  static bool _lockFrom(Map<String, String> m) => m[_lockKey] == 'true';
+
+  /// Whether starting a workout pins the phone to the app (default off).
+  Future<bool> workoutLockEnabled() async => _lockFrom(await _all());
+
+  Future<void> setWorkoutLockEnabled(bool on) => _put(_lockKey, '$on');
+
+  Stream<bool> watchWorkoutLockEnabled() => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => _lockFrom(_toMap(rows)))
+      .distinct();
+
+  /// Whether the App pinning setup sheet has been shown from Settings.
+  Future<bool> lockSetupSeen() async => (await _all())[_lockSetupKey] == 'true';
+
+  Future<void> setLockSetupSeen() => _put(_lockSetupKey, 'true');
+
   static const _setSecondsKey = 'estimate.setSeconds';
   static const defaultSetSeconds = 30;
   static const minSetSeconds = 5;

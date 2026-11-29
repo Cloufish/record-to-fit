@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../platform/workout_lock.dart';
+
 /// YouTube search results page for [exerciseName].
 Uri youtubeSearchUri(String exerciseName) =>
     Uri.https('www.youtube.com', '/results', {'search_query': exerciseName});
@@ -36,9 +38,21 @@ Future<void> searchOnYoutube(
   String exerciseName,
 ) async {
   final messenger = ScaffoldMessenger.of(context);
-  final ok = await ref
-      .read(linkOpenerProvider)
-      .open(youtubeSearchUri(exerciseName));
+  final opener = ref.read(linkOpenerProvider);
+  final lock = ref.read(workoutLockProvider);
+  // While the phone is pinned, leaving the app needs the owner's auth; the
+  // pin returns when the app next resumes.
+  var attempted = false;
+  final ok = await ref.read(workoutLockProvider.notifier).runUnpinned(() async {
+    attempted = true;
+    return opener.open(youtubeSearchUri(exerciseName));
+  });
+  if (lock && !attempted) {
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Unlock to search on YouTube')),
+    );
+    return;
+  }
   if (!ok) {
     messenger.showSnackBar(
       const SnackBar(content: Text("Couldn't open YouTube")),
