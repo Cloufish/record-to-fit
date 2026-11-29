@@ -12,6 +12,7 @@ import '../../domain/popularity.dart';
 import '../../domain/routine_phase.dart';
 import '../common/exercise_image.dart';
 import '../common/labels.dart';
+import '../common/insets.dart';
 
 /// Non-archived exercises, shared by the library and the routine picker.
 final exerciseListProvider = StreamProvider<List<Exercise>>(
@@ -41,10 +42,14 @@ class ExerciseBrowser extends ConsumerWidget {
     super.key,
     required this.filterProvider,
     required this.onSelect,
+    this.fabClearance = 0,
   });
 
   final ExerciseFilterProvider filterProvider;
   final void Function(Exercise) onSelect;
+
+  /// Extra bottom space so a floating button never covers the last item.
+  final double fabClearance;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -162,6 +167,10 @@ class ExerciseBrowser extends ConsumerWidget {
               }
               if (view == LibraryView.list) {
                 return ListView.builder(
+                  padding: withBottomInset(
+                    context,
+                    EdgeInsets.only(bottom: fabClearance),
+                  ),
                   itemCount: shown.length,
                   itemBuilder: (context, i) => _ExerciseTile(
                     shown[i],
@@ -173,7 +182,10 @@ class ExerciseBrowser extends ConsumerWidget {
                 );
               }
               return GridView.builder(
-                padding: const EdgeInsets.all(12),
+                padding: withBottomInset(
+                  context,
+                  EdgeInsets.fromLTRB(12, 12, 12, 12 + fabClearance),
+                ),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
                   mainAxisSpacing: 8,

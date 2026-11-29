@@ -10,6 +10,7 @@ import 'overview_screen.dart';
 import 'photos_screen.dart';
 import 'progress_body.dart';
 import 'progress_prefs.dart';
+import '../common/insets.dart';
 
 void _open(BuildContext context, Widget screen) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
@@ -117,7 +118,10 @@ class _TrainingView extends StatelessWidget {
       ),
     );
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: withBottomInset(
+        context,
+        const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      ),
       children: [
         card(Icons.bar_chart, 'Overview', screen: const OverviewScreen()),
         card(

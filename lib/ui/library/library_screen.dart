@@ -20,6 +20,7 @@ class LibraryScreen extends StatelessWidget {
         child: const Icon(Icons.add),
       ),
       body: ExerciseBrowser(
+        fabClearance: 88,
         filterProvider: exerciseFilterProvider,
         onSelect: (e) => Navigator.of(context).push(
           MaterialPageRoute<void>(

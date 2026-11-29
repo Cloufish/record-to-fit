@@ -23,6 +23,7 @@ import 'rest_controller.dart';
 import 'set_entry.dart';
 import 'start_workout.dart';
 import 'workout_providers.dart';
+import '../common/insets.dart';
 
 /// Elapsed workout time: mm:ss, or h:mm:ss from one hour.
 String formatElapsed(Duration d) {
@@ -288,16 +289,18 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     final exercises = ref.read(workoutSessionProvider).exercises;
     final order = await showModalBottomSheet<int>(
       context: context,
-      builder: (ctx) => ListView(
-        children: [
-          for (final e in exercises)
-            ListTile(
-              title: Text(e.exercise.name),
-              subtitle: Text('${e.workingSetsDone}/${e.plannedSets} sets'),
-              trailing: e.isFinished ? const Icon(Icons.check) : null,
-              onTap: () => Navigator.of(ctx).pop(e.order),
-            ),
-        ],
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          children: [
+            for (final e in exercises)
+              ListTile(
+                title: Text(e.exercise.name),
+                subtitle: Text('${e.workingSetsDone}/${e.plannedSets} sets'),
+                trailing: e.isFinished ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.of(ctx).pop(e.order),
+              ),
+          ],
+        ),
       ),
     );
     if (order != null) {
@@ -419,7 +422,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     final showRest = rest.isResting(ref.read(workoutClockProvider)());
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: withBottomInset(context, const EdgeInsets.all(16)),
       children: [
         const ExerciseQueue(),
         const SizedBox(height: 12),

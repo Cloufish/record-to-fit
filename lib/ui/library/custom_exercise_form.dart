@@ -6,6 +6,7 @@ import '../../data/providers.dart';
 import '../../domain/muscles.dart';
 import '../../domain/set_type.dart';
 import '../common/labels.dart';
+import '../common/insets.dart';
 
 class CustomExerciseForm extends ConsumerStatefulWidget {
   const CustomExerciseForm({super.key});
@@ -91,7 +92,7 @@ class _CustomExerciseFormState extends ConsumerState<CustomExerciseForm> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: withBottomInset(context, const EdgeInsets.all(16)),
           children: [
             TextFormField(
               controller: _name,

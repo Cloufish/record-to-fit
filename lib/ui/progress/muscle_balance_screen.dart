@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../common/volume_panel.dart';
 import 'volume_providers.dart';
+import '../common/insets.dart';
 
 /// Actual weekly sets per muscle group over the last 7 days.
 class MuscleBalanceScreen extends ConsumerWidget {
@@ -16,16 +17,16 @@ class MuscleBalanceScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Muscle balance')),
       body: actual.hasValue && thresholds.hasValue
           ? ListView(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: withBottomInset(
+                context,
+                const EdgeInsets.symmetric(vertical: 8),
+              ),
               children: [
                 const Padding(
                   padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: Text('Sets in the last 7 days'),
                 ),
-                VolumePanel(
-                  sets: actual.value!,
-                  thresholds: thresholds.value!,
-                ),
+                VolumePanel(sets: actual.value!, thresholds: thresholds.value!),
               ],
             )
           : const Center(child: CircularProgressIndicator()),

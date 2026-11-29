@@ -13,6 +13,7 @@ import 'controller_settings_screen.dart';
 import 'progression_section.dart';
 import 'reminder_settings_section.dart';
 import 'set_seconds_tile.dart';
+import '../common/insets.dart';
 
 final _unitProvider = StreamProvider<WeightUnit>(
   (ref) => ref.watch(settingsRepoProvider).watchWeightUnit(),
@@ -33,6 +34,7 @@ class SettingsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
+        padding: withBottomInset(context, EdgeInsets.zero),
         children: [
           const _Header('Weight unit'),
           Padding(

@@ -11,6 +11,7 @@ import '../workout/start_workout.dart';
 import 'color_swatch_row.dart';
 import 'routine_editor_screen.dart';
 import 'routine_name_dialog.dart';
+import '../common/insets.dart';
 
 final routinesProvider = StreamProvider<List<RoutineWithItems>>(
   (ref) => ref.watch(routineRepoProvider).watchAll(),
@@ -65,7 +66,10 @@ class RoutinesScreen extends ConsumerWidget {
             return const Center(child: Text('No routines yet'));
           }
           return ListView.builder(
-            padding: const EdgeInsets.only(bottom: 88),
+            padding: withBottomInset(
+              context,
+              const EdgeInsets.only(bottom: 88),
+            ),
             itemCount: list.length,
             itemBuilder: (context, i) => _RoutineCard(list[i]),
           );

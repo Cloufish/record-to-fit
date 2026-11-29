@@ -6,6 +6,7 @@ import '../../domain/fitness_levels.dart';
 import '../settings/body_profile_screen.dart';
 import 'fitness_providers.dart';
 import 'measurement_providers.dart';
+import '../common/insets.dart';
 
 const _shortNames = {
   FitnessComponent.strength: 'Strength',
@@ -53,7 +54,7 @@ class FitnessProfileScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Fitness profile')),
       body: profile.when(
         data: (p) => ListView(
-          padding: const EdgeInsets.only(bottom: 24),
+          padding: withBottomInset(context, const EdgeInsets.only(bottom: 24)),
           children: [
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 8, 16, 0),

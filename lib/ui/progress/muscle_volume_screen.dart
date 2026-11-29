@@ -9,6 +9,7 @@ import '../../domain/units.dart';
 import '../common/body_map.dart';
 import '../workout/workout_providers.dart';
 import 'muscle_volume_providers.dart';
+import '../common/insets.dart';
 
 enum MusclePeriod {
   thisWeek('This week', 0),
@@ -105,6 +106,7 @@ class _List extends StatelessWidget {
     final theme = Theme.of(context);
 
     return ListView(
+      padding: withBottomInset(context, EdgeInsets.zero),
       children: [
         for (final e in rows)
           InkWell(

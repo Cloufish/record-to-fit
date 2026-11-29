@@ -13,6 +13,7 @@ import 'measurement_providers.dart';
 import 'measurements_screen.dart';
 import 'photos_screen.dart';
 import 'progress_prefs.dart';
+import '../common/insets.dart';
 
 const _bodyFatMetric = 'bodyfat';
 
@@ -29,7 +30,10 @@ class ProgressBodyView extends ConsumerWidget {
     final stored = ref.watch(progressPrefsProvider).value?.metric;
     final selected = _resolveMetric(stored, types);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+      padding: withBottomInset(
+        context,
+        const EdgeInsets.fromLTRB(16, 8, 16, 96),
+      ),
       children: [
         const _PicturesRow(),
         const SizedBox(height: 16),

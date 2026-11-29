@@ -11,6 +11,7 @@ import '../../domain/units.dart';
 import '../../platform/reminder_scheduler.dart';
 import '../common/labels.dart';
 import 'set_entry.dart';
+import '../common/insets.dart';
 
 String describeSet(WorkoutSet s, WeightUnit unit) {
   final text = switch (s.setType) {
@@ -73,7 +74,11 @@ class _State extends ConsumerState<WorkoutDetailScreen> {
         title: Text(_names[s.exerciseId] ?? 'Set'),
         content: SetEntry(
           type: s.setType,
-          initial: SetValues(weightKg: s.weightKg, reps: s.reps, seconds: s.seconds),
+          initial: SetValues(
+            weightKg: s.weightKg,
+            reps: s.reps,
+            seconds: s.seconds,
+          ),
           unit: unit,
           showWarmupToggle: false,
           doneLabel: 'Save',
@@ -82,14 +87,16 @@ class _State extends ConsumerState<WorkoutDetailScreen> {
       ),
     );
     if (values == null) return;
-    await ref.read(workoutRepoProvider).updateSet(
-      WorkoutSetsCompanion(
-        id: Value(s.id),
-        weightKg: Value(values.weightKg),
-        reps: Value(values.reps),
-        seconds: Value(values.seconds),
-      ),
-    );
+    await ref
+        .read(workoutRepoProvider)
+        .updateSet(
+          WorkoutSetsCompanion(
+            id: Value(s.id),
+            weightKg: Value(values.weightKg),
+            reps: Value(values.reps),
+            seconds: Value(values.seconds),
+          ),
+        );
     await _load();
   }
 
@@ -193,6 +200,7 @@ class _State extends ConsumerState<WorkoutDetailScreen> {
         ],
       ),
       body: ListView(
+        padding: withBottomInset(context, EdgeInsets.zero),
         children: [
           ListTile(
             title: Text(formatDateTime(w.startedAt)),

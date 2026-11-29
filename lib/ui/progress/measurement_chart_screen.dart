@@ -9,6 +9,7 @@ import '../common/labels.dart';
 import '../workout/workout_providers.dart';
 import 'measurement_format.dart';
 import 'measurement_providers.dart';
+import '../common/insets.dart';
 
 String _short(DateTime d) => '${d.day}/${d.month}';
 
@@ -115,7 +116,7 @@ class MeasurementChartScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(type.name)),
       body: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: withBottomInset(context, const EdgeInsets.all(12)),
         children: [
           MeasurementSeriesChart(
             title: '${type.name} (${measurementUnitLabel(type, unit)})',
@@ -154,7 +155,7 @@ class BodyFatChartScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Body fat (est.)')),
       body: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: withBottomInset(context, const EdgeInsets.all(12)),
         children: [
           MeasurementSeriesChart(
             title: 'Body fat (%)',

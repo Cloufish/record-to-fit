@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../platform/permissions.dart';
+import '../common/insets.dart';
 
 String _label(PermissionItem item) => switch (item) {
   PermissionItem.notifications => 'Notifications',
@@ -75,6 +76,7 @@ class _State extends ConsumerState<PermissionChecklistScreen>
       body: state == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(
+              padding: withBottomInset(context, EdgeInsets.zero),
               children: [
                 for (final item in PermissionItem.values)
                   _row(context, item, state[item] ?? false),

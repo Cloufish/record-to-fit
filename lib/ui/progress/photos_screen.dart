@@ -8,6 +8,7 @@ import '../../data/db.dart';
 import '../../data/photo_repo.dart';
 import '../../data/providers.dart';
 import 'photo_compare_screen.dart';
+import '../common/insets.dart';
 
 final progressPhotosProvider = StreamProvider<List<ProgressPhoto>>(
   (ref) => ref.watch(photoRepoProvider).watchAll(),
@@ -140,7 +141,9 @@ class PhotosScreen extends ConsumerWidget {
                     ),
                   ),
                 ],
-                const SliverToBoxAdapter(child: SizedBox(height: 88)),
+                SliverToBoxAdapter(
+                  child: SizedBox(height: 88 + bottomInset(context)),
+                ),
               ],
             ),
     );
@@ -233,7 +236,7 @@ class _AddPhotoScreenState extends ConsumerState<AddPhotoScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('New photo')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: withBottomInset(context, const EdgeInsets.all(16)),
         children: [
           SizedBox(
             height: 240,

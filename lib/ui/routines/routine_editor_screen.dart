@@ -14,6 +14,7 @@ import '../progress/volume_providers.dart';
 import 'color_swatch_row.dart';
 import 'exercise_picker.dart';
 import 'routines_screen.dart';
+import '../common/insets.dart';
 
 /// "2:00" style rest display.
 String formatRest(int seconds) =>
@@ -122,7 +123,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
         ],
       ),
       body: ReorderableListView.builder(
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: withBottomInset(context, const EdgeInsets.only(bottom: 24)),
         buildDefaultDragHandles: false,
         header: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),

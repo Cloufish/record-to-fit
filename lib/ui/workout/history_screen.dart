@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'workout_detail_screen.dart';
 import 'workout_providers.dart';
 import '../common/labels.dart';
+import '../common/insets.dart';
 
 class HistoryScreen extends ConsumerWidget {
   const HistoryScreen({super.key});
@@ -21,6 +22,7 @@ class HistoryScreen extends ConsumerWidget {
             return const Center(child: Text('No workouts yet'));
           }
           return ListView.builder(
+            padding: withBottomInset(context, EdgeInsets.zero),
             itemCount: list.length,
             itemBuilder: (context, i) {
               final w = list[i];

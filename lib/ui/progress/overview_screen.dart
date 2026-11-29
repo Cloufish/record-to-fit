@@ -12,6 +12,7 @@ import '../workout/workout_providers.dart';
 import 'muscle_volume_providers.dart';
 import 'muscle_volume_screen.dart';
 import 'progress_prefs.dart';
+import '../common/insets.dart';
 
 export 'progress_prefs.dart' show OverviewPeriod;
 
@@ -129,7 +130,7 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     ).push(MaterialPageRoute<void>(builder: (_) => const MuscleVolumeScreen()));
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: withBottomInset(context, const EdgeInsets.all(16)),
       children: [
         SegmentedButton<OverviewPeriod>(
           segments: [

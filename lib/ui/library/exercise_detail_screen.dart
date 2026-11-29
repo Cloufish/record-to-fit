@@ -12,6 +12,7 @@ import 'add_to_routine_sheet.dart';
 import 'exercise_browser.dart' show FavoriteButton;
 import 'exercise_progress_chart.dart';
 import 'youtube_link.dart';
+import '../common/insets.dart';
 
 final exerciseProvider = FutureProvider.autoDispose.family<Exercise, String>(
   (ref, id) => ref.watch(exerciseRepoProvider).get(id),
@@ -110,7 +111,7 @@ class _Body extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: withBottomInset(context, const EdgeInsets.all(16)),
       children: [
         if (exercise.images.isNotEmpty)
           _AnimatedPictures(images: exercise.images),

@@ -6,6 +6,7 @@ import '../../data/routine_repo.dart';
 import '../../domain/plan.dart';
 import '../../platform/reminder_scheduler.dart';
 import '../routines/routines_screen.dart';
+import '../common/insets.dart';
 
 const _dayNames = [
   'Monday',
@@ -60,6 +61,7 @@ class _State extends ConsumerState<WeeklyPlanScreen> {
       body: pattern == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(
+              padding: withBottomInset(context, EdgeInsets.zero),
               children: [
                 for (var w = DateTime.monday; w <= DateTime.sunday; w++)
                   _row(w, pattern[w]!, routines),

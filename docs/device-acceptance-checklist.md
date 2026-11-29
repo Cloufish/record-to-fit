@@ -84,3 +84,4 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 - [ ] Settings > "Sound at rest end" is off by default; with it off, a rest ending vibrates (in-app and via the notification) and plays no sound.
 - [ ] Turn it on with headphones connected; the rest-end sound plays through the headphones only, not the phone speaker. Without headphones it plays on the speaker.
 - [ ] After updating from an older build, the old "Rest timer" notification channel is gone and the new "Rest timer" channel appears in system settings.
+- System navigation insets: on an edge-to-edge phone (gesture bar and 3-button nav) scroll every screen, list and sheet to the end; last row/button is fully visible above the bar.

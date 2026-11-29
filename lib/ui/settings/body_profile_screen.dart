@@ -5,6 +5,7 @@ import '../../data/db.dart';
 import '../../data/providers.dart';
 import '../../domain/body_fat.dart';
 import '../progress/measurement_providers.dart';
+import '../common/insets.dart';
 
 /// Sex, height and which measurements are waist / hips / neck, for the body
 /// fat estimate.
@@ -84,7 +85,7 @@ class _BodyProfileScreenState extends ConsumerState<BodyProfileScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: withBottomInset(context, const EdgeInsets.all(16)),
           children: [
             const Text(
               'Body fat uses your entered body fat %, else an estimate (US Navy '

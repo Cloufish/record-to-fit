@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/providers.dart';
 import '../../domain/controller_actions.dart';
 import '../workout/controller_input.dart';
+import '../common/insets.dart';
 
 String keyLabel(int keyId) {
   final key = LogicalKeyboardKey.findKeyByKeyId(keyId);
@@ -41,6 +42,7 @@ class ControllerSettingsScreen extends ConsumerWidget {
       body: mapping == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(
+              padding: withBottomInset(context, EdgeInsets.zero),
               children: [
                 const Padding(
                   padding: EdgeInsets.all(16),

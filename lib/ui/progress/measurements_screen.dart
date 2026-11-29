@@ -9,6 +9,7 @@ import '../workout/workout_providers.dart';
 import 'measurement_chart_screen.dart';
 import 'measurement_format.dart';
 import 'measurement_providers.dart';
+import '../common/insets.dart';
 
 class MeasurementsScreen extends ConsumerWidget {
   const MeasurementsScreen({super.key});
@@ -43,7 +44,7 @@ class MeasurementsScreen extends ConsumerWidget {
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 88),
+        padding: withBottomInset(context, const EdgeInsets.only(bottom: 88)),
         children: [
           for (final t in types)
             ListTile(
@@ -182,7 +183,7 @@ class _LogMeasurementsScreenState extends ConsumerState<LogMeasurementsScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: withBottomInset(context, const EdgeInsets.all(16)),
           children: [
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -257,6 +258,7 @@ class ManageTypesScreen extends ConsumerWidget {
         ],
       ),
       body: ReorderableListView(
+        padding: withBottomInset(context, EdgeInsets.zero),
         onReorderItem: (oldIndex, newIndex) {
           final ids = [for (final t in types) t.id];
           ids.insert(newIndex, ids.removeAt(oldIndex));

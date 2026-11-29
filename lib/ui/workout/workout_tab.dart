@@ -7,6 +7,7 @@ import 'calendar_section.dart';
 import 'history_screen.dart';
 import 'start_workout.dart';
 import 'workout_providers.dart';
+import '../common/insets.dart';
 
 class WorkoutTab extends ConsumerWidget {
   const WorkoutTab({super.key});
@@ -18,7 +19,7 @@ class WorkoutTab extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Workout')),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: withBottomInset(context, const EdgeInsets.only(bottom: 24)),
         children: [
           const CalendarSection(),
           if (unfinished != null)
