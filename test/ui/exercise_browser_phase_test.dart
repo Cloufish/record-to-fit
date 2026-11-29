@@ -67,6 +67,9 @@ void main() {
     );
     await settle(tester);
 
+    await tester.tap(find.byTooltip('List view'));
+    await settle(tester);
+
     expect(find.textContaining('Stretching · Cool-down'), findsOneWidget);
     expect(find.textContaining('Cardio · Warm-up'), findsOneWidget);
     expect(find.text('Bench'), findsOneWidget);

@@ -152,6 +152,15 @@ final librarySortProvider = StreamProvider<LibrarySort>(
   (ref) => ref.watch(settingsRepoProvider).watchLibrarySort(),
 );
 
+final libraryViewProvider = StreamProvider<LibraryView>(
+  (ref) => ref.watch(settingsRepoProvider).watchLibraryView(),
+);
+
+/// Ids of favourite exercises.
+final favoritesProvider = StreamProvider<Set<String>>(
+  (ref) => ref.watch(settingsRepoProvider).watchFavorites(),
+);
+
 /// Palette index per routine id (see `domain/routine_colors.dart`).
 final routineColorsProvider = StreamProvider<Map<int, int>>(
   (ref) => ref.watch(settingsRepoProvider).watchRoutineColors(),

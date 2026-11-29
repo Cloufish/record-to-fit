@@ -1,5 +1,5 @@
 import 'package:drift/drift.dart' show StringExpressionOperators;
-import 'package:flutter/foundation.dart' show listEquals, mapEquals;
+import 'package:flutter/foundation.dart' show listEquals, mapEquals, setEquals;
 
 import '../domain/body_fat.dart';
 import '../domain/controller_actions.dart';
@@ -58,6 +58,9 @@ class ReminderSettings {
   @override
   String toString() => 'ReminderSettings($enabled, $minutesOfDay)';
 }
+
+/// How the library and routine picker lay out exercises.
+enum LibraryView { grid, list }
 
 /// Key/value app settings backed by the `Settings` table.
 ///
@@ -474,6 +477,39 @@ class SettingsRepo {
       .map((rows) => _librarySortFrom(_toMap(rows)))
       .distinct();
 
+  static const _libraryViewKey = 'library.view';
+  static const _favoritePrefix = 'favorite.';
+
+  Future<void> setLibraryView(LibraryView v) => _put(_libraryViewKey, v.name);
+
+  Stream<LibraryView> watchLibraryView() => _db
+      .select(_db.settings)
+      .watch()
+      .map(
+        (rows) => _toMap(rows)[_libraryViewKey] == LibraryView.list.name
+            ? LibraryView.list
+            : LibraryView.grid,
+      )
+      .distinct();
+
+  Future<void> setFavorite(String exerciseId, bool on) => on
+      ? _put('$_favoritePrefix$exerciseId', '1')
+      : (_db.delete(
+          _db.settings,
+        )..where((t) => t.key.equals('$_favoritePrefix$exerciseId'))).go();
+
+  Stream<Set<String>> watchFavorites() => _db
+      .select(_db.settings)
+      .watch()
+      .map(
+        (rows) => {
+          for (final r in rows)
+            if (r.key.startsWith(_favoritePrefix) && r.value == '1')
+              r.key.substring(_favoritePrefix.length),
+        },
+      )
+      .distinct(setEquals);
+
   static const _progressTabKey = 'progress.tab';
   static const _progressMetricKey = 'progress.metric';
   static const _progressRangeKey = 'progress.range';
@@ -491,8 +527,7 @@ class SettingsRepo {
   Future<void> setProgressMetric(String metric) =>
       _put(_progressMetricKey, metric);
 
-  Future<void> setProgressRange(String range) =>
-      _put(_progressRangeKey, range);
+  Future<void> setProgressRange(String range) => _put(_progressRangeKey, range);
 
   Stream<ProgressPrefs> watchProgressPrefs() => _db
       .select(_db.settings)

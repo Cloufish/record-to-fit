@@ -13,10 +13,11 @@ class ExerciseFilter {
     Set<String>? equipment,
     Set<String>? categories,
     Set<RoutinePhase>? phases,
-  })  : groups = groups ?? const {},
-        equipment = equipment ?? const {},
-        categories = categories ?? allCategories,
-        phases = phases ?? const {};
+    this.favoritesOnly = false,
+  }) : groups = groups ?? const {},
+       equipment = equipment ?? const {},
+       categories = categories ?? allCategories,
+       phases = phases ?? const {};
 
   static const allCategories = {
     'strength',
@@ -41,9 +42,17 @@ class ExerciseFilter {
   /// [categories] is ignored.
   final Set<RoutinePhase> phases;
 
+  /// Only exercises whose id is in `favorites` (see [matches]).
+  final bool favoritesOnly;
+
   /// [tags] is the bundled warm-up / cool-down list; custom exercises have
   /// none, so they never match while a phase is selected.
-  bool matches(Exercise e, {Map<String, Set<RoutinePhase>> tags = const {}}) {
+  bool matches(
+    Exercise e, {
+    Map<String, Set<RoutinePhase>> tags = const {},
+    Set<String> favorites = const {},
+  }) {
+    if (favoritesOnly && !favorites.contains(e.id)) return false;
     if (phases.isNotEmpty) {
       if (!phasesFor(e.id, tags).any(phases.contains)) return false;
     } else if (!categories.contains(e.category)) {
@@ -72,14 +81,15 @@ class ExerciseFilter {
     Set<String>? equipment,
     Set<String>? categories,
     Set<RoutinePhase>? phases,
-  }) =>
-      ExerciseFilter(
-        query: query ?? this.query,
-        groups: groups ?? this.groups,
-        equipment: equipment ?? this.equipment,
-        categories: categories ?? this.categories,
-        phases: phases ?? this.phases,
-      );
+    bool? favoritesOnly,
+  }) => ExerciseFilter(
+    favoritesOnly: favoritesOnly ?? this.favoritesOnly,
+    query: query ?? this.query,
+    groups: groups ?? this.groups,
+    equipment: equipment ?? this.equipment,
+    categories: categories ?? this.categories,
+    phases: phases ?? this.phases,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -88,14 +98,16 @@ class ExerciseFilter {
       setEquals(other.groups, groups) &&
       setEquals(other.equipment, equipment) &&
       setEquals(other.categories, categories) &&
-      setEquals(other.phases, phases);
+      setEquals(other.phases, phases) &&
+      other.favoritesOnly == favoritesOnly;
 
   @override
   int get hashCode => Object.hash(
-        query,
-        Object.hashAllUnordered(groups),
-        Object.hashAllUnordered(equipment),
-        Object.hashAllUnordered(categories),
-        Object.hashAllUnordered(phases),
-      );
+    query,
+    Object.hashAllUnordered(groups),
+    Object.hashAllUnordered(equipment),
+    Object.hashAllUnordered(categories),
+    Object.hashAllUnordered(phases),
+    favoritesOnly,
+  );
 }

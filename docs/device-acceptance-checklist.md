@@ -73,5 +73,8 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 ## Fitness profile
 - [ ] Progress > Fitness profile shows a five-axis radar (strength, endurance, cardio, flexibility, body fat) with a faint outline for one month ago; it stays readable in light and dark themes and the axis names are not clipped. After a few weeks of history each axis shows a level (50 = same as 3 months ago); tapping an axis explains what counts. An axis not trained for over 2 weeks shows an hourglass with the days and fades 5 points a week; without a body profile the Body fat axis offers Set up body profile.
 
+## Library grid
+- [ ] Library and the routine picker show a 2-column card grid that scrolls smoothly through all 876 exercises; the top-bar toggle switches to list and the choice survives a restart. The icon strip (heart, one body icon per muscle group, Cardio, Stretching) scrolls sideways, highlights selected icons and filters; hearts persist across restarts and the heart filter shows only favourites. An exercise with two pictures alternates them every second and the pause button stops it; the animation holds while another screen is on top.
+
 ## Finish
 - [ ] Everything above passes; tag the release `v1.0.0`.

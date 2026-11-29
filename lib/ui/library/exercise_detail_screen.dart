@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +9,7 @@ import '../../domain/set_type.dart';
 import '../common/exercise_image.dart';
 import '../common/labels.dart';
 import 'add_to_routine_sheet.dart';
+import 'exercise_browser.dart' show FavoriteButton;
 import 'exercise_progress_chart.dart';
 import 'youtube_link.dart';
 
@@ -34,6 +37,7 @@ class ExerciseDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(async.value?.name ?? 'Exercise'),
         actions: [
+          if (async.value != null) FavoriteButton(exerciseId: exerciseId),
           if (async.value case final e?
               when addToRoutineId == null && !e.archived)
             IconButton(
@@ -109,26 +113,7 @@ class _Body extends ConsumerWidget {
       padding: const EdgeInsets.all(16),
       children: [
         if (exercise.images.isNotEmpty)
-          SizedBox(
-            height: 220,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                for (final img in exercise.images)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: ExerciseImage(
-                        img,
-                        height: 220,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          _AnimatedPictures(images: exercise.images),
         const SizedBox(height: 16),
         if (showAddToRoutine && !exercise.archived) ...[
           Align(
@@ -210,6 +195,91 @@ class _Body extends ConsumerWidget {
       ),
     ),
   );
+}
+
+/// Shows the exercise pictures one at a time, alternating (start / end) every
+/// second while this page is the visible route; a pause button stops it.
+/// A single picture stays static and has no button.
+class _AnimatedPictures extends StatefulWidget {
+  const _AnimatedPictures({required this.images});
+
+  final List<String> images;
+
+  @override
+  State<_AnimatedPictures> createState() => _AnimatedPicturesState();
+}
+
+class _AnimatedPicturesState extends State<_AnimatedPictures> {
+  int _frame = 0;
+  bool _playing = true;
+  Timer? _timer;
+
+  bool get _animated => widget.images.length > 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTimer();
+  }
+
+  void _syncTimer() {
+    _timer?.cancel();
+    _timer = null;
+    if (_animated && _playing) {
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        // A covered route has its tickers muted: hold the frame there.
+        if (!mounted || !TickerMode.valuesOf(context).enabled) return;
+        setState(() => _frame = (_frame + 1) % widget.images.length);
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(_AnimatedPictures old) {
+    super.didUpdateWidget(old);
+    if (old.images.length != widget.images.length) {
+      _frame = 0;
+      _syncTimer();
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final i = _frame % widget.images.length;
+    return Stack(
+      alignment: Alignment.bottomRight,
+      children: [
+        SizedBox(
+          height: 220,
+          width: double.infinity,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: ExerciseImage(
+              widget.images[i],
+              key: ValueKey('frame-$i'),
+              height: 220,
+              fit: BoxFit.contain,
+            ),
+          ),
+        ),
+        if (_animated)
+          IconButton(
+            tooltip: _playing ? 'Pause animation' : 'Play animation',
+            icon: Icon(_playing ? Icons.pause_circle : Icons.play_circle),
+            onPressed: () {
+              setState(() => _playing = !_playing);
+              _syncTimer();
+            },
+          ),
+      ],
+    );
+  }
 }
 
 /// Picker-mode bottom action. Busy-guarded so a double tap adds once and pops

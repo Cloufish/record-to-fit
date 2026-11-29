@@ -92,6 +92,9 @@ void main() {
     );
     await settle(tester);
 
+    await tester.tap(find.byTooltip('List view'));
+    await settle(tester);
+
     expect(find.text('Used 2×'), findsOneWidget);
     expect(find.text('Used 0×'), findsNothing);
     expect(find.byIcon(Icons.star), findsWidgets);
