@@ -603,6 +603,17 @@ class SettingsRepo {
       .map((rows) => _progressFrom(_toMap(rows)))
       .distinct();
 
+  static const _chartRangeKey = 'chart.range';
+
+  /// Range of the exercise detail charts (an OverviewPeriod name) or null.
+  Future<void> setChartRange(String range) => _put(_chartRangeKey, range);
+
+  Stream<String?> watchChartRange() => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => _toMap(rows)[_chartRangeKey])
+      .distinct();
+
   Stream<WeightUnit> watchWeightUnit() => _db
       .select(_db.settings)
       .watch()

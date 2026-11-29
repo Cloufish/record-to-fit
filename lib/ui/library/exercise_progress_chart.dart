@@ -6,9 +6,14 @@ import '../../data/db.dart';
 import '../../data/providers.dart';
 import '../../domain/best_set.dart';
 import '../../domain/duration_format.dart';
+import '../../domain/exercise_metrics.dart';
 import '../../domain/set_type.dart';
 import '../../domain/units.dart';
+import '../progress/progress_prefs.dart';
 import '../workout/workout_providers.dart';
+
+/// Personal-record dots: a fixed gold, independent of the theme accent.
+const prGold = Color(0xFFFFB300);
 
 /// Finished sessions for an exercise; refreshes when workouts or sets change.
 final exerciseSessionsProvider = StreamProvider.autoDispose
@@ -21,7 +26,13 @@ final exerciseSessionsProvider = StreamProvider.autoDispose
           .asyncMap((_) => repo.sessionsForExercise(exerciseId));
     });
 
-enum _Metric { best, e1rm }
+/// Range of the exercise charts (separate from the Progress tab's range).
+final exerciseChartRangeProvider = StreamProvider<OverviewPeriod>(
+  (ref) => ref
+      .watch(settingsRepoProvider)
+      .watchChartRange()
+      .map(OverviewPeriod.fromName),
+);
 
 String _date(DateTime d) => '${d.day}/${d.month}';
 
@@ -41,25 +52,26 @@ class ExerciseProgressChart extends ConsumerStatefulWidget {
 }
 
 class _ExerciseProgressChartState extends ConsumerState<ExerciseProgressChart> {
-  _Metric _metric = _Metric.best;
+  ExerciseMetric? _chosen;
 
-  String _title(SetType t, _Metric m, WeightUnit unit) => switch (t) {
-    SetType.weightReps =>
-      m == _Metric.best
-          ? 'Best weight (${unit.name})'
-          : 'Est. 1RM (${unit.name})',
-    SetType.bodyweightReps => 'Most reps',
-    SetType.assisted => 'Assistance (${unit.name}) - lower is better',
-    SetType.timed => 'Longest time',
+  String _caption(ExerciseMetric m, WeightUnit unit) => switch (m) {
+    ExerciseMetric.heaviest ||
+    ExerciseMetric.oneRepMax ||
+    ExerciseMetric.bestVolume ||
+    ExerciseMetric.bestSet => unit.name,
+    ExerciseMetric.lowestAssist => '${unit.name} - lower is better',
+    _ => '',
   };
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final unit = ref.watch(weightUnitProvider).value ?? WeightUnit.kg;
+    final period =
+        ref.watch(exerciseChartRangeProvider).value ??
+        OverviewPeriod.threeMonths;
     final async = ref.watch(exerciseSessionsProvider(widget.exerciseId));
     final type = widget.setType;
-    final useE1rm = type == SetType.weightReps && _metric == _Metric.e1rm;
 
     return Card(
       child: Padding(
@@ -71,39 +83,74 @@ class _ExerciseProgressChartState extends ConsumerState<ExerciseProgressChart> {
           ),
           error: (e, _) => Text('$e'),
           data: (sessions) {
-            final points = useE1rm
-                ? e1rmPerSession(sessions, unit: unit)
-                : bestPerSession(type, sessions, unit: unit);
+            final metrics = metricsFor(type, sessions);
+            final metric = metrics.contains(_chosen) ? _chosen! : metrics.first;
+            final all = metricPerSession(type, metric, sessions, unit: unit);
+            final prs = personalRecords(
+              all,
+              lowerIsBetter: metric.lowerIsBetter,
+            );
+            final latestIsPr = all.isNotEmpty && prs.contains(all.last);
+            final points = withinRange(
+              all,
+              period.weeks,
+              ref.watch(workoutClockProvider)(),
+            );
+            final caption = _caption(metric, unit);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  _title(type, _metric, unit),
-                  style: theme.textTheme.titleSmall,
-                ),
-                if (type == SetType.weightReps) ...[
-                  const SizedBox(height: 8),
-                  SegmentedButton<_Metric>(
-                    segments: const [
-                      ButtonSegment(
-                        value: _Metric.best,
-                        label: Text('Best weight'),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final m in metrics)
+                      ChoiceChip(
+                        label: Text(metricLabel(type, m)),
+                        selected: m == metric,
+                        onSelected: (_) => setState(() => _chosen = m),
                       ),
-                      ButtonSegment(
-                        value: _Metric.e1rm,
-                        label: Text('Est. 1RM'),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SegmentedButton<OverviewPeriod>(
+                  segments: [
+                    for (final p in OverviewPeriod.values)
+                      ButtonSegment(value: p, label: Text(p.label)),
+                  ],
+                  selected: {period},
+                  onSelectionChanged: (s) => ref
+                      .read(settingsRepoProvider)
+                      .setChartRange(s.first.name),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    if (caption.isNotEmpty)
+                      Text(caption, style: theme.textTheme.bodySmall),
+                    const Spacer(),
+                    if (latestIsPr) ...[
+                      const Text('🏅'),
+                      const SizedBox(width: 4),
+                      Text(
+                        'PR',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: prGold,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ],
-                    selected: {_metric},
-                    onSelectionChanged: (s) =>
-                        setState(() => _metric = s.first),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                if (points.isEmpty)
+                  ],
+                ),
+                const SizedBox(height: 4),
+                if (all.isEmpty)
                   const SizedBox(
                     height: 80,
                     child: Center(child: Text('No history yet')),
+                  )
+                else if (points.isEmpty)
+                  const SizedBox(
+                    height: 80,
+                    child: Center(child: Text('No sessions in this range')),
                   )
                 else if (points.length == 1)
                   SizedBox(
@@ -120,8 +167,11 @@ class _ExerciseProgressChartState extends ConsumerState<ExerciseProgressChart> {
                     height: 200,
                     child: _Line(
                       points: points,
+                      prs: prs,
                       color: theme.colorScheme.primary,
-                      timed: type == SetType.timed,
+                      timed:
+                          metric == ExerciseMetric.longest ||
+                          metric == ExerciseMetric.totalTime,
                     ),
                   ),
               ],
@@ -134,9 +184,15 @@ class _ExerciseProgressChartState extends ConsumerState<ExerciseProgressChart> {
 }
 
 class _Line extends StatelessWidget {
-  const _Line({required this.points, required this.color, this.timed = false});
+  const _Line({
+    required this.points,
+    required this.prs,
+    required this.color,
+    this.timed = false,
+  });
 
   final List<SessionBest> points;
+  final Set<SessionBest> prs;
   final Color color;
 
   /// Seconds: y-axis ticks read as durations (45 s, 1:30).
@@ -216,7 +272,18 @@ class _Line extends StatelessWidget {
             spots: [for (final p in points) FlSpot(x(p), p.value)],
             color: color,
             barWidth: 3,
-            dotData: const FlDotData(show: true),
+            dotData: FlDotData(
+              show: true,
+              getDotPainter: (spot, _, bar, index) {
+                final pr = prs.contains(points[index]);
+                return FlDotCirclePainter(
+                  radius: pr ? 6 : 4,
+                  color: pr ? prGold : bar.color ?? color,
+                  strokeWidth: pr ? 1.5 : 0,
+                  strokeColor: Colors.white,
+                );
+              },
+            ),
           ),
         ],
       ),
