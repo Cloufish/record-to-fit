@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/db.dart';
 import '../../data/providers.dart';
+import '../../data/settings_repo.dart';
 import '../../domain/plan.dart';
 import '../../platform/reminder_scheduler.dart';
 import '../common/labels.dart';
@@ -45,7 +46,23 @@ class DaySheet extends ConsumerWidget {
   final DateTime today;
   final String? routineName;
 
-  String get _label => routineName ?? 'Workout';
+  /// "Push Day" or "Push Day · ≈ 42 min" once the routine's items are known.
+  String _label(WidgetRef ref) {
+    final name = routineName ?? 'Workout';
+    final id = day.routineId;
+    if (id == null) return name;
+    final routine = ref
+        .watch(routinesProvider)
+        .value
+        ?.where((r) => r.routine.id == id)
+        .firstOrNull;
+    if (routine == null) return name;
+    final estimate = routineEstimateText(
+      routine,
+      ref.watch(setSecondsProvider).value ?? SettingsRepo.defaultSetSeconds,
+    );
+    return estimate == null ? name : '$name · $estimate';
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -92,7 +109,7 @@ class DaySheet extends ConsumerWidget {
         if (day.planned)
           ListTile(
             leading: const Icon(Icons.fitness_center),
-            title: Text('Planned: $_label'),
+            title: Text('Planned: ${_label(ref)}'),
             trailing: FilledButton(
               key: const Key('day-start-planned'),
               onPressed: () => start(routineId: day.routineId),
@@ -112,7 +129,7 @@ class DaySheet extends ConsumerWidget {
     children: [
       ListTile(
         leading: const Icon(Icons.fitness_center),
-        title: Text('Planned: $_label'),
+        title: Text('Planned: ${_label(ref)}'),
       ),
       ListTile(
         key: const Key('day-move'),

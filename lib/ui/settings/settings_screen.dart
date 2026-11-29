@@ -11,6 +11,7 @@ import 'backup_actions.dart';
 import 'controller_settings_screen.dart';
 import 'progression_section.dart';
 import 'reminder_settings_section.dart';
+import 'set_seconds_tile.dart';
 
 final _unitProvider = StreamProvider<WeightUnit>(
   (ref) => ref.watch(settingsRepoProvider).watchWeightUnit(),
@@ -82,6 +83,8 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
           ),
+          const _Header('Routine estimate'),
+          const SetSecondsTile(),
           const _Header('Progression'),
           const ProgressionSection(),
           const _Header('Reminders'),

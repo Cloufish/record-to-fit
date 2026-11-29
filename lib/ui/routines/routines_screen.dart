@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import '../../data/routine_repo.dart';
+import '../../data/settings_repo.dart';
 import '../../domain/routine_colors.dart';
+import '../../domain/routine_estimate.dart';
+import '../../domain/set_type.dart';
 import '../workout/start_workout.dart';
 import 'color_swatch_row.dart';
 import 'routine_editor_screen.dart';
@@ -12,6 +15,21 @@ import 'routine_name_dialog.dart';
 final routinesProvider = StreamProvider<List<RoutineWithItems>>(
   (ref) => ref.watch(routineRepoProvider).watchAll(),
 );
+
+/// "≈ 42 min" for [data], or null for a routine without exercises.
+String? routineEstimateText(RoutineWithItems data, int setSeconds) {
+  final seconds = estimateRoutineSeconds([
+    for (final (item, exercise) in data.items)
+      EstimateItem(
+        sets: item.targetSets,
+        timedSeconds: exercise.setType == SetType.timed
+            ? (item.targetSeconds ?? 30)
+            : null,
+        restSeconds: item.restSeconds,
+      ),
+  ], setSeconds: setSeconds);
+  return seconds == null ? null : formatEstimate(seconds);
+}
 
 class RoutinesScreen extends ConsumerWidget {
   const RoutinesScreen({super.key});
@@ -67,6 +85,10 @@ class _RoutineCard extends ConsumerWidget {
     final r = data.routine;
     final n = data.items.length;
     final colorIndex = ref.watch(routineColorsProvider).value?[r.id];
+    final estimate = routineEstimateText(
+      data,
+      ref.watch(setSecondsProvider).value ?? SettingsRepo.defaultSetSeconds,
+    );
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: ListTile(
@@ -79,7 +101,8 @@ class _RoutineCard extends ConsumerWidget {
               ),
         title: Text(r.name),
         subtitle: Text(
-          '$n ${n == 1 ? 'exercise' : 'exercises'} · ${r.timesPerWeek}x per week',
+          '$n ${n == 1 ? 'exercise' : 'exercises'} · ${r.timesPerWeek}x per week'
+          '${estimate == null ? '' : ' · $estimate'}',
         ),
         trailing: FilledButton.tonal(
           onPressed: () => startWorkout(context, ref, routineId: r.id),

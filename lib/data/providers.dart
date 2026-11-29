@@ -156,3 +156,8 @@ final librarySortProvider = StreamProvider<LibrarySort>(
 final routineColorsProvider = StreamProvider<Map<int, int>>(
   (ref) => ref.watch(settingsRepoProvider).watchRoutineColors(),
 );
+
+/// Assumed seconds per rep-based set for routine duration estimates.
+final setSecondsProvider = StreamProvider<int>(
+  (ref) => ref.watch(settingsRepoProvider).watchSetSeconds(),
+);

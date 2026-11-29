@@ -101,20 +101,22 @@ void main() {
     expect(await repo.storedTimezone(), 'Europe/Warsaw');
   });
 
-  test('controller mapping defaults, round-trips and keeps cleared as none',
-      () async {
-    expect(await repo.controllerMapping(), ControllerMapping.defaults);
-    final x = LogicalKeyboardKey.keyX.keyId;
-    final m = ControllerMapping.defaults
-        .assign(ControllerAction.skipRest, x)
-        .clear(ControllerAction.completeSet);
-    await repo.setControllerMapping(m);
-    final back = await repo.controllerMapping();
-    expect(back, m);
-    expect(back.keys.containsKey(ControllerAction.completeSet), isFalse);
-    expect(back.actionFor(x), ControllerAction.skipRest);
-    expect(await repo.watchControllerMapping().first, m);
-  });
+  test(
+    'controller mapping defaults, round-trips and keeps cleared as none',
+    () async {
+      expect(await repo.controllerMapping(), ControllerMapping.defaults);
+      final x = LogicalKeyboardKey.keyX.keyId;
+      final m = ControllerMapping.defaults
+          .assign(ControllerAction.skipRest, x)
+          .clear(ControllerAction.completeSet);
+      await repo.setControllerMapping(m);
+      final back = await repo.controllerMapping();
+      expect(back, m);
+      expect(back.keys.containsKey(ControllerAction.completeSet), isFalse);
+      expect(back.actionFor(x), ControllerAction.skipRest);
+      expect(await repo.watchControllerMapping().first, m);
+    },
+  );
 
   test(
     'progression defaults to on with 2.5 kg, or 5 lb for lb users',
@@ -148,4 +150,20 @@ void main() {
     );
     expect((await repo.progressionSettings()).weightStepKg, 20);
   });
+
+  test(
+    'setSeconds defaults to 30, persists and rejects out of range',
+    () async {
+      expect(await repo.setSeconds(), 30);
+      await repo.setSetSeconds(45);
+      expect(await repo.setSeconds(), 45);
+      expect(await repo.watchSetSeconds().first, 45);
+      for (final bad in [4, 301, 0, -5]) {
+        expect(() => repo.setSetSeconds(bad), throwsArgumentError);
+      }
+      await repo.setSetSeconds(5);
+      await repo.setSetSeconds(300);
+      expect(await repo.setSeconds(), 300);
+    },
+  );
 }

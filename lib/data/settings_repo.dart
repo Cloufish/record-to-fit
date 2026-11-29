@@ -355,6 +355,39 @@ class SettingsRepo {
       .map((rows) => _routineColorsFrom(_toMap(rows)))
       .distinct(mapEquals);
 
+  static const _setSecondsKey = 'estimate.setSeconds';
+  static const defaultSetSeconds = 30;
+  static const minSetSeconds = 5;
+  static const maxSetSeconds = 300;
+
+  static int _setSecondsFrom(Map<String, String> m) {
+    final v = int.tryParse(m[_setSecondsKey] ?? '');
+    return v != null && v >= minSetSeconds && v <= maxSetSeconds
+        ? v
+        : defaultSetSeconds;
+  }
+
+  /// Assumed seconds per rep-based set when estimating a routine's length.
+  Future<int> setSeconds() async => _setSecondsFrom(await _all());
+
+  /// Throws [ArgumentError] outside 5-300 seconds.
+  Future<void> setSetSeconds(int seconds) {
+    if (seconds < minSetSeconds || seconds > maxSetSeconds) {
+      throw ArgumentError.value(
+        seconds,
+        'seconds',
+        'must be $minSetSeconds-$maxSetSeconds',
+      );
+    }
+    return _put(_setSecondsKey, '$seconds');
+  }
+
+  Stream<int> watchSetSeconds() => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => _setSecondsFrom(_toMap(rows)))
+      .distinct();
+
   static const _librarySortKey = 'library.sort';
 
   static LibrarySort _librarySortFrom(Map<String, String> m) {

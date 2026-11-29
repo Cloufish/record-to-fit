@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/db.dart';
 import '../../data/providers.dart';
+import '../../data/settings_repo.dart';
 import '../../domain/duration_format.dart';
 import '../../domain/set_type.dart';
 import '../../domain/units.dart';
@@ -102,6 +103,12 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
     }
     final routine = data.routine;
     _name ??= TextEditingController(text: routine.name);
+    final estimate = routineEstimateText(
+      data,
+      ref.watch(setSecondsProvider).value ?? SettingsRepo.defaultSetSeconds,
+    );
+    final totalSets = data.items.fold<int>(0, (n, e) => n + e.$1.targetSets);
+    final exerciseCount = data.items.length;
 
     return Scaffold(
       appBar: AppBar(
@@ -121,6 +128,19 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Column(
             children: [
+              if (estimate != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      '$estimate · $exerciseCount '
+                      '${exerciseCount == 1 ? 'exercise' : 'exercises'} · '
+                      '$totalSets ${totalSets == 1 ? 'set' : 'sets'}',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                ),
               TextField(
                 controller: _name,
                 textCapitalization: TextCapitalization.sentences,
