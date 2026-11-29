@@ -286,6 +286,18 @@ class WorkoutRepo {
     return out;
   }
 
+  /// Finished workouts started in [from, to), oldest first.
+  Future<List<Workout>> finishedWorkoutsBetween(DateTime from, DateTime to) =>
+      (_db.select(_db.workouts)
+            ..where(
+              (w) =>
+                  w.finishedAt.isNotNull() &
+                  w.startedAt.isBiggerOrEqualValue(from) &
+                  w.startedAt.isSmallerThanValue(to),
+            )
+            ..orderBy([(w) => OrderingTerm.asc(w.startedAt)]))
+          .get();
+
   /// Sets completed in [from, to), with their exercises.
   Future<List<(WorkoutSet, Exercise)>> setsBetween(
     DateTime from,
