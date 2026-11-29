@@ -70,5 +70,8 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 ## Routine colours
 - [ ] Each routine has a colour dot in Routines and in the workout "Now / Next" strip; the editor's swatch row changes it. In the calendar, trained days are filled circles in the routine colour with a white tick, missed days are outlined with a red cross, planned days are outlined (today with a dot), an empty workout is grey, and the legend under the month lists only the routines in that month. Colours stay readable in both light and dark themes.
 
+## Fitness profile
+- [ ] Progress > Fitness profile shows a five-axis radar (strength, endurance, cardio, flexibility, body fat) with a faint outline for one month ago; it stays readable in light and dark themes and the axis names are not clipped. After a few weeks of history each axis shows a level (50 = same as 3 months ago); tapping an axis explains what counts. An axis not trained for over 2 weeks shows an hourglass with the days and fades 5 points a week; without a body profile the Body fat axis offers Set up body profile.
+
 ## Finish
 - [ ] Everything above passes; tag the release `v1.0.0`.

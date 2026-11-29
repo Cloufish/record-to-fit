@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'fitness_profile_screen.dart';
 import 'measurements_screen.dart';
 import 'muscle_balance_screen.dart';
 import 'photos_screen.dart';
@@ -17,6 +18,12 @@ class ProgressTab extends StatelessWidget {
       appBar: AppBar(title: const Text('Progress')),
       body: ListView(
         children: [
+          ListTile(
+            leading: const Icon(Icons.radar),
+            title: const Text('Fitness profile'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _open(context, const FitnessProfileScreen()),
+          ),
           ListTile(
             leading: const Icon(Icons.straighten),
             title: const Text('Measurements'),
