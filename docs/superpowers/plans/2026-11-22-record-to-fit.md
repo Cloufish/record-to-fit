@@ -1252,3 +1252,18 @@ Execution order now: 39 → 40 → 41 → 46 → 44 → 45 → 42 → 43.
 - Existing Measurements/Photos screens remain reachable (See all / Manage types) but are no longer top-level Progress tiles.
 - Tests: sub-tab switch persists; chips switch chart+history; 📷 shown on a date with a photo and opens it; first/latest picture selection; empty states; derived body fat read-only; "+" sheet actions.
 - Commit `feat: progress tab with body and training views`.
+
+---
+
+# Addendum 22 — Records list, plate calculator, RPE (owner approved 2026-11-29)
+
+Execution order now: 40 → 41 → 46 → 44 → 45 → 47 → 48 → 49 → 42 → 43.
+
+### Task 47: Records section on the exercise page
+Exercise detail "Records" card (below the chart): weightReps → Heaviest weight (kg×reps, date), Best est. 1RM (value, from set, date), Best set volume (kg×reps = value, date), Most reps in one set (at weight, date); bodyweightReps → Most reps, best added-weight set; timed → Longest time; assisted → Lowest assistance. Working sets only, finished workouts; ties → earliest date; tap → workout detail. Pure `exerciseRecords(sets)` in domain with tests (each record, ties, warm-ups ignored, unit display). Commit `feat: exercise records`.
+
+### Task 48: Plate calculator
+Settings: bar weight (default 20 kg / 45 lb by unit), EZ bar weight (10 kg / 25 lb), plate inventory (kg default 25,20,15,10,5,2.5,1.25 with 4 pairs each; lb default 45,35,25,10,5,2.5 with 4 pairs), stored in settings. Pure `PlateSolution? platesFor(double targetKg, {barKg, inventory, unit})` — greedy largest-first per side within available pairs; if exact impossible → closest achievable (prefer below, report it). Workout set entry: for exercises with equipment barbell / e-z curl bar, a line "🏋 per side: 20 + 5 + 1.25" (or "closest: 81.5 kg — per side: …"; "bar only"; hidden for weight < bar). Tests: exact combos, inventory limits, closest, lb, EZ bar, hidden for non-barbell. Commit `feat: plate calculator`.
+
+### Task 49: RPE per set (first real schema migration)
+Drift schemaVersion 1 → 2: add nullable `rpe REAL` to WorkoutSets via `MigrationStrategy.onUpgrade` (`m.addColumn`); keep onCreate for new installs. Migration test with drift's schema verifier or a hand-built v1 database file (create v1 schema SQL, insert rows, open with v2 code, assert data intact and rpe null). Backup: export includes rpe; importing a v1 backup (no rpe key) works (rpe null); importing into the generic restore must map columns by name. Set entry: optional RPE chips 6, 7, 7.5, 8, 8.5, 9, 9.5, 10 and "–" (default none; prefill none); stored with the set; shown as "@ 8.5" in last-time text, workout detail, history; Settings switch "Track RPE" (default on) hides the row. Controller-logged sets have rpe null. Tests: migration, backup old/new, chips save, display, setting hides. Commit `feat: RPE per set`.
