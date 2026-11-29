@@ -1217,3 +1217,24 @@ Create `lib/domain/achievements.dart` (catalogue of ids/titles/groups/tiers/thre
 
 ### Task 43: Achievements screen + unlock card
 Progress → Achievements grid (groups, tier colours, earned date / progress), finish-flow celebration card listing new unlocks (after streak milestone dialog if both), widget tests. Commit `feat: achievements screen`.
+
+---
+
+# Addendum 20 — Grid library & richer exercise charts (owner approved 2026-11-29)
+
+Execution order now: 39 → 40 → 41 → 44 → 45 → 42 → 43.
+
+### Task 44: Grid library, muscle-group icon strip, favourites, animated pictures
+- Library and routine picker show a **2-column card grid** (picture via ExerciseImage, name, primary muscle group label, ★ rating, "Used N×"); a top-bar toggle switches grid ↔ list (persisted `library.view`, default grid).
+- **Icon strip** at the top: "♥ Favourites" toggle, then one icon per MuscleGroup (BodyMap mini with that group's muscles highlighted, from Task 40) plus Cardio and Stretching icons (category filters); tap selects/deselects (multi-select), same semantics as existing group/category filters; Warm-up/Cool-down chips, search and sort remain.
+- **Favourites:** heart on each card (and on exercise detail); stored in settings `favorite.<exerciseId>` = 1 (backup includes it); "♥" filter shows only favourites.
+- **Animated pictures:** exercise detail alternates the exercise's images (start ↔ end) every 1 s while visible (pause icon to stop); single-image exercises stay static.
+- Tests: grid renders cards with name/group; toggle persists; icon strip filters by group and by cardio/stretching; favourites toggle + filter; detail animation swaps frames on a fake timer and pauses.
+- Commit `feat: grid library with muscle icons, favourites and animated pictures`.
+
+### Task 45: Exercise progress charts — four metrics, PR markers, time range
+- Exercise detail chart metrics (buttons): **Heaviest weight** (heaviest working set per session), **One rep max** (best e1RM per session), **Best volume** (max weight×reps single working set per session), **# of reps** (total working reps per session). Bodyweight: Most reps / Total reps / Best set (+kg×reps if added weight); Timed: Longest time / Total time; Assisted: Lowest assistance / Reps. Irrelevant buttons hidden.
+- **PR markers:** points that beat all earlier points of that metric drawn as gold dots; 🏅 "PR" badge when the latest session is a PR for the selected metric; tap point → tooltip date + value (user unit / formatDuration).
+- **Range:** 3M / 6M / Year / All (default 3M; persisted per app `chart.range`).
+- Pure metric functions in `lib/domain/best_set.dart` (or new `exercise_metrics.dart`) with tests (each metric, PR detection per metric, range filtering, per set type); widget tests for buttons, PR badge, range.
+- Commit `feat: exercise charts with four metrics and PR markers`.
