@@ -7,6 +7,7 @@ import '../../domain/muscles.dart';
 import '../../domain/units.dart';
 import '../workout/permission_checklist_screen.dart';
 import 'auto_backup_section.dart';
+import 'body_profile_screen.dart';
 import 'backup_actions.dart';
 import 'controller_settings_screen.dart';
 import 'progression_section.dart';
@@ -80,6 +81,19 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const ControllerSettingsScreen(),
+              ),
+            ),
+          ),
+          const _Header('Body profile'),
+          ListTile(
+            key: const Key('body-profile'),
+            leading: const Icon(Icons.person_outline),
+            title: const Text('Body profile'),
+            subtitle: const Text('Sex, height and body fat measurements'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const BodyProfileScreen(),
               ),
             ),
           ),

@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../domain/body_fat.dart';
 import 'db.dart';
 
 class MeasurementRepo {
@@ -99,6 +100,67 @@ class MeasurementRepo {
     }
     return result;
   }
+
+  /// Estimated body fat per local day on which every needed measurement was
+  /// logged (hips only for [Sex.female]), oldest first. The latest entry of a
+  /// type that day wins; hidden types still count. Days with no valid estimate
+  /// are left out.
+  Future<List<(DateTime day, double pct)>> bodyFatSeries({
+    required Sex sex,
+    required double heightCm,
+    required MeasurementRoles roles,
+  }) async {
+    final waistId = roles.waist;
+    final neckId = roles.neck;
+    final hipsId = sex == Sex.female ? roles.hips : null;
+    if (waistId == null || neckId == null) return const [];
+    if (sex == Sex.female && hipsId == null) return const [];
+    final ids = {waistId, neckId, ?hipsId};
+    final rows =
+        await (_db.select(_db.measurements)
+              ..where((m) => m.typeId.isIn(ids))
+              ..orderBy([
+                (m) => OrderingTerm.asc(m.takenAt),
+                (m) => OrderingTerm.asc(m.id),
+              ]))
+            .get();
+    // day -> typeId -> value; ascending rows, so the latest overwrites.
+    final byDay = <DateTime, Map<int, double>>{};
+    for (final m in rows) {
+      final t = m.takenAt.toLocal();
+      byDay.putIfAbsent(DateTime(t.year, t.month, t.day), () => {})[m.typeId] =
+          m.value;
+    }
+    final out = <(DateTime, double)>[];
+    for (final e in byDay.entries) {
+      final v = e.value;
+      final waist = v[waistId];
+      final neck = v[neckId];
+      if (waist == null || neck == null) continue;
+      final pct = navyBodyFat(
+        sex: sex,
+        heightCm: heightCm,
+        waistCm: waist,
+        neckCm: neck,
+        hipCm: hipsId == null ? null : v[hipsId],
+      );
+      if (pct != null) out.add((e.key, pct));
+    }
+    out.sort((a, b) => a.$1.compareTo(b.$1));
+    return out;
+  }
+
+  /// [bodyFatSeries], re-emitted whenever any measurement changes.
+  Stream<List<(DateTime day, double pct)>> watchBodyFatSeries({
+    required Sex sex,
+    required double heightCm,
+    required MeasurementRoles roles,
+  }) => _db
+      .customSelect('SELECT 1', readsFrom: {_db.measurements})
+      .watch()
+      .asyncMap(
+        (_) => bodyFatSeries(sex: sex, heightCm: heightCm, roles: roles),
+      );
 
   /// Emits whenever any measurement changes.
   Stream<Map<int, Measurement?>> watchLatestPerType() => _db

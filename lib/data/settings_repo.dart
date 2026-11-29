@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show StringExpressionOperators;
 import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 
+import '../domain/body_fat.dart';
 import '../domain/controller_actions.dart';
 import '../domain/muscles.dart';
 import '../domain/popularity.dart';
@@ -388,6 +389,69 @@ class SettingsRepo {
       .map((rows) => _setSecondsFrom(_toMap(rows)))
       .distinct();
 
+  static const _sexKey = 'profile.sex';
+  static const _heightKey = 'profile.heightCm';
+  static const _roleWaistKey = 'measurement.role.waist';
+  static const _roleHipsKey = 'measurement.role.hips';
+  static const _roleNeckKey = 'measurement.role.neck';
+
+  static BodyProfile _bodyProfileFrom(Map<String, String> m) {
+    Sex? sex;
+    for (final s in Sex.values) {
+      if (s.name == m[_sexKey]) sex = s;
+    }
+    return BodyProfile(
+      sex: sex,
+      heightCm: double.tryParse(m[_heightKey] ?? ''),
+    );
+  }
+
+  static MeasurementRoles _rolesFrom(Map<String, String> m) => MeasurementRoles(
+    waist: int.tryParse(m[_roleWaistKey] ?? ''),
+    hips: int.tryParse(m[_roleHipsKey] ?? ''),
+    neck: int.tryParse(m[_roleNeckKey] ?? ''),
+  );
+
+  Future<BodyProfile> bodyProfile() async => _bodyProfileFrom(await _all());
+
+  /// A null argument leaves that stored value unchanged.
+  Future<void> setBodyProfile({Sex? sex, double? heightCm}) => _putAll({
+    if (sex != null) _sexKey: sex.name,
+    if (heightCm != null) _heightKey: '$heightCm',
+  });
+
+  Stream<BodyProfile> watchBodyProfile() => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => _bodyProfileFrom(_toMap(rows)))
+      .distinct();
+
+  Future<MeasurementRoles> measurementRoles() async => _rolesFrom(await _all());
+
+  /// Writes all three roles; an unassigned one is removed.
+  Future<void> setMeasurementRoles(MeasurementRoles r) =>
+      _db.transaction(() async {
+        for (final e in {
+          _roleWaistKey: r.waist,
+          _roleHipsKey: r.hips,
+          _roleNeckKey: r.neck,
+        }.entries) {
+          if (e.value == null) {
+            await (_db.delete(
+              _db.settings,
+            )..where((s) => s.key.equals(e.key))).go();
+          } else {
+            await _put(e.key, '${e.value}');
+          }
+        }
+      });
+
+  Stream<MeasurementRoles> watchMeasurementRoles() => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => _rolesFrom(_toMap(rows)))
+      .distinct();
+
   static const _librarySortKey = 'library.sort';
 
   static LibrarySort _librarySortFrom(Map<String, String> m) {
@@ -418,6 +482,21 @@ class SettingsRepo {
       .watch()
       .map((rows) => _thresholdsFrom(_toMap(rows)))
       .distinct(mapEquals);
+}
+
+/// Sex and height for the body fat estimate; null until the owner sets them.
+class BodyProfile {
+  const BodyProfile({this.sex, this.heightCm});
+
+  final Sex? sex;
+  final double? heightCm;
+
+  @override
+  bool operator ==(Object other) =>
+      other is BodyProfile && other.sex == sex && other.heightCm == heightCm;
+
+  @override
+  int get hashCode => Object.hash(sex, heightCm);
 }
 
 /// Automatic backup preferences and the outcome of the last attempt.

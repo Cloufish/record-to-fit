@@ -12,6 +12,7 @@ import 'data/auto_backup.dart';
 import 'data/backup.dart';
 import 'data/db.dart';
 import 'data/providers.dart';
+import 'data/body_profile_migration.dart';
 import 'data/cardio_migration.dart';
 import 'data/routine_repo.dart';
 import 'data/seed.dart';
@@ -35,6 +36,7 @@ Future<void> main() async {
   // on failure) and colours are assigned again on the next Routines load.
   await bestEffort(() => migrateCardioTimed(db));
   await bestEffort(() => RoutineRepo(db).ensureRoutineColors());
+  await bestEffort(() => migrateBodyProfile(db));
   runApp(
     AppRestart(
       child: ProviderScope(

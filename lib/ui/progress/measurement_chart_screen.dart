@@ -122,6 +122,64 @@ class MeasurementChartScreen extends ConsumerWidget {
   }
 }
 
+/// Read-only chart of the estimated body fat.
+class BodyFatChartScreen extends ConsumerWidget {
+  const BodyFatChartScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final series = ref.watch(bodyFatSeriesProvider).value ?? const [];
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Body fat (est.)')),
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Body fat (%)', style: theme.textTheme.titleSmall),
+                  const SizedBox(height: 12),
+                  if (series.length < 2)
+                    SizedBox(
+                      height: 80,
+                      child: Center(
+                        child: Text(
+                          series.isEmpty
+                              ? 'No estimate yet'
+                              : '${formatNumber(series.single.$2)} '
+                                    '(${_short(series.single.$1)})',
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ),
+                    )
+                  else
+                    SizedBox(
+                      height: 200,
+                      child: _MeasurementLine(
+                        dates: [for (final e in series) e.$1],
+                        values: [for (final e in series) e.$2],
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          for (final e in series.reversed)
+            ListTile(
+              title: Text('${e.$2.toStringAsFixed(1)} %'),
+              subtitle: Text(formatDate(e.$1)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _MeasurementLine extends StatelessWidget {
   const _MeasurementLine({
     required this.dates,

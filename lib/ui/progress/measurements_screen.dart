@@ -62,8 +62,42 @@ class MeasurementsScreen extends ConsumerWidget {
                 ),
               ),
             ),
+          const _BodyFatTile(),
         ],
       ),
+    );
+  }
+}
+
+/// Derived, read-only row for the estimated body fat.
+class _BodyFatTile extends ConsumerWidget {
+  const _BodyFatTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final series = ref.watch(bodyFatSeriesProvider).value ?? const [];
+    final profile = ref.watch(bodyProfileProvider).value;
+    final needsProfile = profile?.sex == null || profile?.heightCm == null;
+    return ListTile(
+      key: const Key('body-fat-tile'),
+      title: const Text('Body fat (est.)'),
+      subtitle: Text(
+        series.isNotEmpty
+            ? formatDate(series.last.$1)
+            : needsProfile
+            ? 'Set up your body profile in Settings'
+            : 'Log waist and neck on the same day',
+      ),
+      trailing: series.isEmpty
+          ? null
+          : Text('${series.last.$2.toStringAsFixed(1)} %'),
+      onTap: series.isEmpty
+          ? null
+          : () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const BodyFatChartScreen(),
+              ),
+            ),
     );
   }
 }
