@@ -137,4 +137,21 @@ void main() {
     expect(find.text('Add exercise'), findsOneWidget);
     await teardown(tester);
   });
+
+  testWidgets('double tap adds once and keeps the picker open', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Bench'));
+    await settle(tester);
+    final onPressed = tester
+        .widget<FilledButton>(find.byType(FilledButton))
+        .onPressed!;
+    onPressed();
+    onPressed();
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(await count(tester), 1);
+    expect(find.text('Add exercise'), findsOneWidget);
+    expect(find.text('Added Bench'), findsOneWidget);
+    await teardown(tester);
+  });
 }

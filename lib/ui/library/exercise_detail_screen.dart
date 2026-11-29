@@ -59,36 +59,14 @@ class ExerciseDetailScreen extends ConsumerWidget {
           ? SafeArea(
               child: Padding(
                 padding: const EdgeInsets.all(12),
-                child: FilledButton.icon(
-                  icon: const Icon(Icons.playlist_add),
-                  label: const Text('Add to routine'),
-                  onPressed: () => _addToRoutine(context, ref, async.value!),
+                child: _PickerAddButton(
+                  exercise: async.value!,
+                  routineId: addToRoutineId!,
                 ),
               ),
             )
           : null,
     );
-  }
-
-  Future<void> _addToRoutine(
-    BuildContext context,
-    WidgetRef ref,
-    Exercise exercise,
-  ) async {
-    final routineId = addToRoutineId!;
-    final repo = ref.read(routineRepoProvider);
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
-    if (await repo.containsExercise(routineId, exercise.id)) {
-      final name = (await repo.get(routineId)).routine.name;
-      if (!context.mounted) return;
-      if (!await confirmAddAgain(context, exercise.name, name)) return;
-    }
-    await repo.addExercise(routineId, exercise.id);
-    navigator.pop();
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('Added ${exercise.name}')));
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
@@ -231,5 +209,52 @@ class _Body extends ConsumerWidget {
         ],
       ),
     ),
+  );
+}
+
+/// Picker-mode bottom action. Busy-guarded so a double tap adds once and pops
+/// once.
+class _PickerAddButton extends ConsumerStatefulWidget {
+  const _PickerAddButton({required this.exercise, required this.routineId});
+
+  final Exercise exercise;
+  final int routineId;
+
+  @override
+  ConsumerState<_PickerAddButton> createState() => _PickerAddButtonState();
+}
+
+class _PickerAddButtonState extends ConsumerState<_PickerAddButton> {
+  bool _busy = false;
+
+  Future<void> _add() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final exercise = widget.exercise;
+    final repo = ref.read(routineRepoProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    try {
+      if (await repo.containsExercise(widget.routineId, exercise.id)) {
+        final name = (await repo.get(widget.routineId)).routine.name;
+        if (!mounted) return;
+        if (!await confirmAddAgain(context, exercise.name, name)) return;
+      }
+      await repo.addExercise(widget.routineId, exercise.id);
+      if (!mounted) return;
+      navigator.pop();
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('Added ${exercise.name}')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+    icon: const Icon(Icons.playlist_add),
+    label: const Text('Add to routine'),
+    onPressed: _busy ? null : _add,
   );
 }
