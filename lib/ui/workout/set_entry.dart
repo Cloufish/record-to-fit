@@ -25,6 +25,7 @@ class SetEntry extends StatefulWidget {
     this.busy = false,
     this.locked = false,
     this.showWarmupToggle = true,
+    this.initialWarmup = false,
     this.doneLabel = 'Done',
   });
 
@@ -39,6 +40,7 @@ class SetEntry extends StatefulWidget {
   /// Rest is running: fields are greyed out and Done is hidden.
   final bool locked;
   final bool showWarmupToggle;
+  final bool initialWarmup;
   final String doneLabel;
 
   @override
@@ -51,7 +53,7 @@ class SetEntryState extends State<SetEntry> {
   late final TextEditingController _minutes;
   late final TextEditingController _seconds;
   late final String _seededWeight;
-  bool _warmup = false;
+  late bool _warmup = widget.initialWarmup;
 
   /// Parses a typed weight, accepting a decimal comma. Null when malformed.
   static double? _parse(String text) =>

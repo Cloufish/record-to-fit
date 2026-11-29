@@ -10,6 +10,7 @@ import '../../domain/streak.dart';
 import 'controller_input.dart';
 import 'exercise_queue.dart';
 import 'how_to_card.dart';
+import 'logged_sets.dart';
 import 'milestone_dialog.dart';
 import '../../domain/duration_format.dart';
 import '../../domain/prefill.dart';
@@ -443,7 +444,6 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
           },
         ),
         if (showRest) _restPanel(theme, remaining, rest),
-        _howTo(cur, setIndex),
         const SizedBox(height: 16),
         // Fields are seeded only once the unit and last-session data have
         // both resolved, so prefill never flashes defaults.
@@ -463,25 +463,45 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
                 settings: progression,
                 unit: unit,
               );
+              // Once a working set is logged, its weight carries over and
+              // the progression step no longer applies.
+              final previous = cur.done.where((s) => !s.isWarmup).lastOrNull;
+              final base = previous == null
+                  ? suggestion.values
+                  : prefillFor(
+                      setIndex: setIndex,
+                      lastSession: sets,
+                      target: cur.target,
+                    );
+              final values = previous == null
+                  ? base
+                  : SetValues(
+                      weightKg: previous.weightKg,
+                      reps: base.reps,
+                      seconds: base.seconds,
+                    );
+              final hint = previous == null ? suggestion.hint : null;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   SetEntry(
+                    // The carried weight is part of the key so editing the
+                    // previous set reseeds the fields.
                     key: _entryKeyFor(
-                      '${cur.order}-${cur.done.length}-${unit.name}',
+                      '${cur.order}-${cur.done.length}-${unit.name}-${values.weightKg}',
                     ),
                     type: cur.exercise.setType,
                     unit: unit,
                     busy: _busy,
                     locked: showRest,
-                    initial: suggestion.values,
+                    initial: values,
                     onDone: _complete,
                   ),
-                  if (suggestion.hint != null)
+                  if (hint != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
                       child: Text(
-                        suggestion.hint!.text,
+                        hint.text,
                         key: const Key('progression-hint'),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.primary,
@@ -499,6 +519,9 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
             child: const Text('All sets done — finish workout'),
           ),
         ],
+        LoggedSets(unit: unit),
+        const SizedBox(height: 16),
+        _howTo(cur, setIndex),
       ],
     );
   }

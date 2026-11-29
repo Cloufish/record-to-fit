@@ -78,3 +78,4 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 
 ## Finish
 - [ ] Everything above passes; tag the release `v1.0.0`.
+- [ ] Active workout: order is entry/Done, then "Sets done", then How-to; tapping a logged set during rest opens the edit dialog (edit, warm-up toggle, delete) on a real device.

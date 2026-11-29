@@ -286,6 +286,63 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     return true;
   }
 
+  /// Saves new values (and warm-up flag) for an already logged set and
+  /// refreshes its exercise.
+  Future<void> updateLoggedSet(
+    WorkoutSet set,
+    SetValues v, {
+    required bool warmup,
+  }) async {
+    await ref
+        .read(workoutRepoProvider)
+        .updateSet(
+          WorkoutSetsCompanion(
+            id: Value(set.id),
+            weightKg: Value(v.weightKg),
+            reps: Value(v.reps),
+            seconds: Value(v.seconds),
+            isWarmup: Value(warmup),
+          ),
+        );
+    await _reloadExercise(set.exerciseOrder);
+    // A warm-up toggle changes whether the day counts as trained.
+    if (warmup != set.isWarmup) requestReminderRebuild(ref);
+  }
+
+  /// Deletes a logged set, closes the gap in its exercise's set order and
+  /// refreshes it.
+  Future<void> deleteLoggedSet(WorkoutSet set) async {
+    final repo = ref.read(workoutRepoProvider);
+    await repo.deleteSet(set.id);
+    final ex = state.exercises[set.exerciseOrder];
+    final rest = [
+      for (final s in ex.done)
+        if (s.id != set.id) s,
+    ];
+    for (var i = 0; i < rest.length; i++) {
+      if (rest[i].setIndex != i) {
+        await repo.updateSet(
+          WorkoutSetsCompanion(id: Value(rest[i].id), setIndex: Value(i)),
+        );
+      }
+    }
+    await _reloadExercise(set.exerciseOrder);
+    requestReminderRebuild(ref);
+  }
+
+  Future<void> _reloadExercise(int order) async {
+    final workoutId = state.workoutId;
+    if (workoutId == null || order >= state.exercises.length) return;
+    final ex = state.exercises[order];
+    final sets = await ref.read(workoutRepoProvider).setsFor(workoutId);
+    final done = [
+      for (final s in sets)
+        if (s.exerciseOrder == order && s.exerciseId == ex.exercise.id) s,
+    ];
+    final list = [...state.exercises]..[order] = ex.copyWith(done: done);
+    state = state.copyWith(exercises: list);
+  }
+
   /// Adds one more planned set to the current exercise.
   void addSet() {
     final cur = state.current;
