@@ -103,11 +103,11 @@ class SetEntryState extends State<SetEntry> {
   }
 
   @override
-  void didUpdateWidget(SetEntry old) {
-    super.didUpdateWidget(old);
+  void didUpdateWidget(SetEntry oldWidget) {
+    super.didUpdateWidget(oldWidget);
     // A new suggested weight (the previous set was edited) replaces the
     // weight only while the user has not touched the field.
-    if (widget.initial.weightKg != old.initial.weightKg &&
+    if (widget.initial.weightKg != oldWidget.initial.weightKg &&
         _weight.text == _seededWeight) {
       final kg = widget.initial.weightKg;
       _seededWeight = kg == null ? '' : _fmt(toDisplay(kg, widget.unit));
