@@ -489,6 +489,10 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     final theme = Theme.of(context);
     final last = ref.watch(lastSessionProvider((cur.exercise.id, workoutId)));
     final progression = ref.watch(progressionSettingsProvider).value;
+    final equipment = cur.exercise.equipment;
+    final plateConfig = equipment == 'barbell' || equipment == 'e-z curl bar'
+        ? ref.watch(plateConfigProvider).value
+        : null;
     final setIndex = session.currentSetIndex;
     final allDone = session.exercises.every((e) => e.isFinished);
     final remaining = ref.read(restControllerProvider.notifier).remaining;
@@ -571,6 +575,8 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
                     busy: _busy,
                     locked: showRest,
                     initial: values,
+                    plates: plateConfig,
+                    ezBar: equipment == 'e-z curl bar',
                     onDone: _complete,
                   ),
                   if (hint != null)

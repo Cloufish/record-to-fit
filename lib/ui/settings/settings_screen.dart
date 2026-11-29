@@ -11,6 +11,7 @@ import 'auto_backup_section.dart';
 import 'body_profile_screen.dart';
 import 'backup_actions.dart';
 import 'controller_settings_screen.dart';
+import 'plate_calculator_section.dart';
 import 'progression_section.dart';
 import 'reminder_settings_section.dart';
 import 'set_seconds_tile.dart';
@@ -115,6 +116,8 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const _Header('Routine estimate'),
           const SetSecondsTile(),
+          const _Header('Plate calculator'),
+          const PlateCalculatorSection(),
           const _Header('Progression'),
           const ProgressionSection(),
           const _Header('Reminders'),

@@ -304,6 +304,8 @@ void main() {
       expect(find.text('Lock phone to app during workouts'), findsOneWidget);
       expect(t.widget<SwitchListTile>(tile).value, isFalse);
 
+      await t.ensureVisible(tile);
+      await t.pump();
       await t.tap(tile);
       await settle(t);
       expect(t.widget<SwitchListTile>(tile).value, isTrue);

@@ -4,6 +4,7 @@ import 'package:record_to_fit/data/settings_repo.dart';
 import 'package:flutter/services.dart';
 import 'package:record_to_fit/domain/controller_actions.dart';
 import 'package:record_to_fit/domain/muscles.dart';
+import 'package:record_to_fit/domain/plates.dart';
 import 'package:record_to_fit/domain/units.dart';
 
 void main() {
@@ -179,5 +180,23 @@ void main() {
     expect(await repo.restSoundEnabled(), isTrue);
     await repo.setRestSoundEnabled(false);
     expect(await repo.restSoundEnabled(), isFalse);
+  });
+
+  test('plate config defaults per unit, persists per unit, rejects junk', () async {
+    expect(
+      await repo.plateConfig(WeightUnit.kg),
+      PlateConfig.defaults(WeightUnit.kg),
+    );
+    expect((await repo.plateConfig(WeightUnit.lb)).barWeight, 45);
+    final c = PlateConfig.defaults(
+      WeightUnit.kg,
+    ).copyWith(barWeight: 15, inventory: {25.0: 2, 1.25: 1});
+    await repo.setPlateConfig(WeightUnit.kg, c);
+    expect(await repo.plateConfig(WeightUnit.kg), c);
+    expect((await repo.plateConfig(WeightUnit.lb)).barWeight, 45);
+    expect(
+      () => repo.setPlateConfig(WeightUnit.kg, c.copyWith(barWeight: 0)),
+      throwsArgumentError,
+    );
   });
 }

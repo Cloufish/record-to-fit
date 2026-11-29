@@ -5,6 +5,7 @@ import '../domain/appearance.dart';
 import '../domain/body_fat.dart';
 import '../domain/controller_actions.dart';
 import '../domain/muscles.dart';
+import '../domain/plates.dart';
 import '../domain/popularity.dart';
 import '../domain/prefill.dart' show ProgressionSettings;
 import '../domain/units.dart';
@@ -613,6 +614,49 @@ class SettingsRepo {
       .watch()
       .map((rows) => _toMap(rows)[_chartRangeKey])
       .distinct();
+
+  static String _plateBarKey(WeightUnit u) => 'plates.bar.${u.name}';
+  static String _plateEzKey(WeightUnit u) => 'plates.ez.${u.name}';
+  static String _plateInvKey(WeightUnit u) => 'plates.inv.${u.name}';
+
+  static PlateConfig _plateConfigFrom(Map<String, String> m, WeightUnit u) {
+    final d = PlateConfig.defaults(u);
+    double? positive(String key) {
+      final v = double.tryParse(m[key] ?? '');
+      return v != null && v > 0 ? v : null;
+    }
+
+    final rawInv = m[_plateInvKey(u)];
+    return PlateConfig(
+      barWeight: positive(_plateBarKey(u)) ?? d.barWeight,
+      ezBarWeight: positive(_plateEzKey(u)) ?? d.ezBarWeight,
+      inventory: rawInv == null
+          ? d.inventory
+          : PlateConfig.decodeInventory(rawInv) ?? d.inventory,
+    );
+  }
+
+  /// Bar weights and plate stock for [unit], in that unit (defaults if unset).
+  Future<PlateConfig> plateConfig(WeightUnit unit) async =>
+      _plateConfigFrom(await _all(), unit);
+
+  Stream<PlateConfig> watchPlateConfig(WeightUnit unit) => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => _plateConfigFrom(_toMap(rows), unit))
+      .distinct();
+
+  /// Throws [ArgumentError] unless both bar weights are above 0.
+  Future<void> setPlateConfig(WeightUnit unit, PlateConfig c) {
+    if (c.barWeight <= 0 || c.ezBarWeight <= 0) {
+      throw ArgumentError('Bar weight must be above 0');
+    }
+    return _putAll({
+      _plateBarKey(unit): '${c.barWeight}',
+      _plateEzKey(unit): '${c.ezBarWeight}',
+      _plateInvKey(unit): PlateConfig.encodeInventory(c.inventory),
+    });
+  }
 
   Stream<WeightUnit> watchWeightUnit() => _db
       .select(_db.settings)

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/plates.dart';
 import '../../domain/prefill.dart';
 import '../../domain/set_type.dart';
 import '../../domain/units.dart';
@@ -27,6 +28,8 @@ class SetEntry extends StatefulWidget {
     this.showWarmupToggle = true,
     this.initialWarmup = false,
     this.doneLabel = 'Done',
+    this.plates,
+    this.ezBar = false,
   });
 
   final SetType type;
@@ -42,6 +45,11 @@ class SetEntry extends StatefulWidget {
   final bool showWarmupToggle;
   final bool initialWarmup;
   final String doneLabel;
+
+  /// When set, a per-side plate line is shown under the weight field. The
+  /// bar is the EZ bar when [ezBar], else the barbell.
+  final PlateConfig? plates;
+  final bool ezBar;
 
   @override
   State<SetEntry> createState() => SetEntryState();
@@ -80,6 +88,23 @@ class SetEntryState extends State<SetEntry> {
     final next = (m * 60 + s + delta).clamp(0, 99 * 3600);
     _minutes.text = '${next ~/ 60}';
     _seconds.text = '${next % 60}';
+  }
+
+  /// The plate line for the typed weight, or null when it should be hidden.
+  String? get _plateLine {
+    final config = widget.plates;
+    final v = _parse(_weight.text);
+    if (config == null || !_hasWeight || v == null) return null;
+    final bar = widget.ezBar ? config.ezBarWeight : config.barWeight;
+    return plateLine(
+      platesFor(
+        toKg(v, widget.unit),
+        barKg: toKg(bar, widget.unit),
+        inventory: config.inventory,
+        unit: widget.unit,
+      ),
+      widget.unit,
+    );
   }
 
   bool get _hasWeight => widget.type != SetType.timed;
@@ -211,6 +236,16 @@ class SetEntryState extends State<SetEntry> {
                 icon: const Icon(Icons.add),
               ),
             ],
+          ),
+        if (_plateLine case final line?)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              line,
+              key: const Key('plate-line'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ),
         if (_hasReps) ...[
           const SizedBox(height: 12),

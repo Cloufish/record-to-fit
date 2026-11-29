@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:record_to_fit/domain/plates.dart';
 import 'package:record_to_fit/domain/prefill.dart';
 import 'package:record_to_fit/domain/set_type.dart';
 import 'package:record_to_fit/domain/units.dart';
@@ -216,5 +217,52 @@ void main() {
     expect(find.text('Not a number'), findsOneWidget);
     await t.tap(find.byKey(const Key('set-done')), warnIfMissed: false);
     expect(got, isNull);
+  });
+
+  group('plate line', () {
+    final kgPlates = PlateConfig.defaults(WeightUnit.kg);
+
+    Widget entry({PlateConfig? plates, bool ez = false, double kg = 60}) =>
+        wrap(
+          SetEntry(
+            type: SetType.weightReps,
+            initial: SetValues(weightKg: kg, reps: 5),
+            unit: WeightUnit.kg,
+            plates: plates,
+            ezBar: ez,
+            onDone: (v, {warmup = false}) {},
+          ),
+        );
+
+    testWidgets('shows per-side plates and follows the typed weight', (
+      t,
+    ) async {
+      await t.pumpWidget(entry(plates: kgPlates));
+      expect(find.text('🏋 per side: 20'), findsOneWidget);
+      await t.enterText(find.byKey(const Key('weight-field')), '81');
+      await t.pump();
+      expect(
+        find.text('🏋 closest: 80 kg — per side: 25 + 5'),
+        findsOneWidget,
+      );
+      await t.enterText(find.byKey(const Key('weight-field')), '20');
+      await t.pump();
+      expect(find.text('🏋 bar only'), findsOneWidget);
+      await t.enterText(find.byKey(const Key('weight-field')), '10');
+      await t.pump();
+      expect(find.byKey(const Key('plate-line')), findsNothing);
+    });
+
+    testWidgets('uses the EZ bar weight', (t) async {
+      await t.pumpWidget(entry(plates: kgPlates, ez: true, kg: 40));
+      expect(find.text('🏋 per side: 15'), findsOneWidget);
+    });
+
+    testWidgets('hidden without a plate config (non-barbell exercise)', (
+      t,
+    ) async {
+      await t.pumpWidget(entry());
+      expect(find.byKey(const Key('plate-line')), findsNothing);
+    });
   });
 }

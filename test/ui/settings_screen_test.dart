@@ -132,6 +132,8 @@ void main() {
       100,
       scrollable: find.byType(Scrollable).first,
     );
+    await t.ensureVisible(find.byKey(const Key('progression-enabled')));
+    await t.pump();
     await t.tap(find.byKey(const Key('progression-enabled')));
     await settle(t);
     expect((await t.runAsync(repo.progressionSettings))!.enabled, isFalse);

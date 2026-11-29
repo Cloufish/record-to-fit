@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/db.dart';
 import '../../data/providers.dart';
+import '../../domain/plates.dart';
 import '../../domain/prefill.dart';
 import '../../domain/units.dart';
 import '../../domain/workout_session.dart';
@@ -11,6 +12,12 @@ import '../../domain/workout_session.dart';
 final weightUnitProvider = StreamProvider<WeightUnit>(
   (ref) => ref.watch(settingsRepoProvider).watchWeightUnit(),
 );
+
+/// Bar weights and plate stock in the user's unit (follows unit changes).
+final plateConfigProvider = StreamProvider<PlateConfig>((ref) async* {
+  final unit = await ref.watch(weightUnitProvider.future);
+  yield* ref.watch(settingsRepoProvider).watchPlateConfig(unit);
+});
 
 /// The unfinished workout, if any. Refreshes whenever the in-memory session
 /// starts or ends; invalidate it after changing the database directly.
