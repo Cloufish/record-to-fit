@@ -12,32 +12,89 @@ import 'measurement_providers.dart';
 
 String _short(DateTime d) => '${d.day}/${d.month}';
 
+/// Asks for a new value and date for [m] and saves the change.
+Future<void> editMeasurementEntry(
+  BuildContext context,
+  WidgetRef ref,
+  MeasurementType type,
+  Measurement m,
+  WeightUnit unit,
+) async {
+  final result = await showDialog<(double, DateTime)>(
+    context: context,
+    builder: (_) => EditEntryDialog(type: type, entry: m, unit: unit),
+  );
+  if (result != null) {
+    await ref
+        .read(measurementRepoProvider)
+        .updateEntry(
+          m.id,
+          value: measurementToStored(type, result.$1, unit),
+          at: result.$2,
+        );
+  }
+}
+
+/// A titled card with the line chart of one series, or a short text when
+/// there are fewer than two points.
+class MeasurementSeriesChart extends StatelessWidget {
+  const MeasurementSeriesChart({
+    required this.title,
+    required this.dates,
+    required this.values,
+    required this.emptyText,
+    super.key,
+  });
+
+  final String title;
+  final List<DateTime> dates;
+  final List<double> values;
+  final String emptyText;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: theme.textTheme.titleSmall),
+            const SizedBox(height: 12),
+            if (dates.length < 2)
+              SizedBox(
+                height: 80,
+                child: Center(
+                  child: Text(
+                    dates.isEmpty
+                        ? emptyText
+                        : '${formatNumber(values.single)} '
+                              '(${_short(dates.single)})',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+              )
+            else
+              SizedBox(
+                height: 200,
+                child: MeasurementLine(
+                  dates: dates,
+                  values: values,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class MeasurementChartScreen extends ConsumerWidget {
   const MeasurementChartScreen({required this.typeId, super.key});
 
   final int typeId;
-
-  Future<void> _edit(
-    BuildContext context,
-    WidgetRef ref,
-    MeasurementType type,
-    Measurement m,
-    WeightUnit unit,
-  ) async {
-    final result = await showDialog<(double, DateTime)>(
-      context: context,
-      builder: (_) => _EditEntryDialog(type: type, entry: m, unit: unit),
-    );
-    if (result != null) {
-      await ref
-          .read(measurementRepoProvider)
-          .updateEntry(
-            m.id,
-            value: measurementToStored(type, result.$1, unit),
-            at: result.$2,
-          );
-    }
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -55,60 +112,25 @@ class MeasurementChartScreen extends ConsumerWidget {
       );
     }
     final unit = unitAsync.requireValue;
-    final theme = Theme.of(context);
-    final shown = [
-      for (final m in history) measurementToDisplay(type, m.value, unit),
-    ];
     return Scaffold(
       appBar: AppBar(title: Text(type.name)),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${type.name} (${measurementUnitLabel(type, unit)})',
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 12),
-                  if (history.isEmpty)
-                    const SizedBox(
-                      height: 80,
-                      child: Center(child: Text('No history yet')),
-                    )
-                  else if (history.length == 1)
-                    SizedBox(
-                      height: 80,
-                      child: Center(
-                        child: Text(
-                          '${formatNumber(shown.single)} '
-                          '(${_short(history.single.takenAt)})',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                      ),
-                    )
-                  else
-                    SizedBox(
-                      height: 200,
-                      child: _MeasurementLine(
-                        dates: [for (final m in history) m.takenAt],
-                        values: shown,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                ],
-              ),
-            ),
+          MeasurementSeriesChart(
+            title: '${type.name} (${measurementUnitLabel(type, unit)})',
+            dates: [for (final m in history) m.takenAt],
+            values: [
+              for (final m in history)
+                measurementToDisplay(type, m.value, unit),
+            ],
+            emptyText: 'No history yet',
           ),
           for (final m in history.reversed)
             ListTile(
               title: Text(formatMeasurement(type, m.value, unit)),
               subtitle: Text(formatDate(m.takenAt)),
-              onTap: () => _edit(context, ref, type, m, unit),
+              onTap: () => editMeasurementEntry(context, ref, type, m, unit),
               trailing: IconButton(
                 tooltip: 'Delete',
                 icon: const Icon(Icons.delete_outline),
@@ -129,45 +151,16 @@ class BodyFatChartScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final series = ref.watch(bodyFatSeriesProvider).value ?? const [];
-    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Body fat (est.)')),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Body fat (%)', style: theme.textTheme.titleSmall),
-                  const SizedBox(height: 12),
-                  if (series.length < 2)
-                    SizedBox(
-                      height: 80,
-                      child: Center(
-                        child: Text(
-                          series.isEmpty
-                              ? 'No estimate yet'
-                              : '${formatNumber(series.single.$2)} '
-                                    '(${_short(series.single.$1)})',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                      ),
-                    )
-                  else
-                    SizedBox(
-                      height: 200,
-                      child: _MeasurementLine(
-                        dates: [for (final e in series) e.$1],
-                        values: [for (final e in series) e.$2],
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                ],
-              ),
-            ),
+          MeasurementSeriesChart(
+            title: 'Body fat (%)',
+            dates: [for (final e in series) e.$1],
+            values: [for (final e in series) e.$2],
+            emptyText: 'No estimate yet',
           ),
           for (final e in series.reversed)
             ListTile(
@@ -180,11 +173,12 @@ class BodyFatChartScreen extends ConsumerWidget {
   }
 }
 
-class _MeasurementLine extends StatelessWidget {
-  const _MeasurementLine({
+class MeasurementLine extends StatelessWidget {
+  const MeasurementLine({
     required this.dates,
     required this.values,
     required this.color,
+    super.key,
   });
 
   final List<DateTime> dates;
@@ -262,11 +256,12 @@ class _MeasurementLine extends StatelessWidget {
   }
 }
 
-class _EditEntryDialog extends StatefulWidget {
-  const _EditEntryDialog({
+class EditEntryDialog extends StatefulWidget {
+  const EditEntryDialog({
     required this.type,
     required this.entry,
     required this.unit,
+    super.key,
   });
 
   final MeasurementType type;
@@ -274,10 +269,10 @@ class _EditEntryDialog extends StatefulWidget {
   final WeightUnit unit;
 
   @override
-  State<_EditEntryDialog> createState() => _EditEntryDialogState();
+  State<EditEntryDialog> createState() => _EditEntryDialogState();
 }
 
-class _EditEntryDialogState extends State<_EditEntryDialog> {
+class _EditEntryDialogState extends State<EditEntryDialog> {
   late final TextEditingController _controller = TextEditingController(
     text: formatNumber(
       measurementToDisplay(widget.type, widget.entry.value, widget.unit),

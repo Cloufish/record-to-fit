@@ -136,9 +136,10 @@ class _List extends StatelessWidget {
                             const SizedBox(width: 8),
                             SizedBox(
                               width: 80,
-                              child: Text(
-                                formatVolume(e.value.kg, unit),
-                                textAlign: TextAlign.end,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Text(formatVolume(e.value.kg, unit)),
                               ),
                             ),
                           ],

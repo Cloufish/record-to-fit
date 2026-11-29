@@ -114,6 +114,7 @@ Future<AppDatabase> _pump(
   WidgetTester t,
   Widget home, {
   WeightUnit unit = WeightUnit.kg,
+  Future<void> Function(AppDatabase)? extraSeed,
 }) async {
   t.view.physicalSize = const Size(800, 2400);
   t.view.devicePixelRatio = 1;
@@ -121,6 +122,7 @@ Future<AppDatabase> _pump(
   addTearDown(t.view.resetDevicePixelRatio);
   final db = await t.runAsync(_seed) as AppDatabase;
   await t.runAsync(() => SettingsRepo(db).setWeightUnit(unit));
+  if (extraSeed != null) await t.runAsync(() => extraSeed(db));
   await t.pumpWidget(
     ProviderScope(
       overrides: [
@@ -307,8 +309,54 @@ void main() {
     });
   });
 
+  testWidgets('workouts axis uses whole-number ticks', (t) async {
+    await _pump(t, const OverviewScreen());
+    await t.tap(find.text('Workouts'));
+    await _settle(t);
+    final chart = t.widget<BarChart>(find.byType(BarChart)).data;
+    final interval = chart.titlesData.leftTitles.sideTitles.interval;
+    expect(interval, isNotNull);
+    expect(interval! % 1, 0);
+    expect(interval, greaterThanOrEqualTo(1));
+  });
+
+  testWidgets('This week header stays on the current week for every range', (
+    t,
+  ) async {
+    await _pump(t, const OverviewScreen());
+    for (final p in ['6M', 'Year', 'All', '3M']) {
+      await t.tap(find.text(p));
+      await _settle(t);
+      expect(find.text('2 500 kg'), findsOneWidget, reason: p);
+    }
+  });
+
+  testWidgets('muscle volume row fits six-digit totals in its box', (t) async {
+    await _pump(
+      t,
+      const MuscleVolumeScreen(),
+      extraSeed: (db) => _workout(
+        db,
+        DateTime(2026, 11, 24, 9),
+        const Duration(hours: 1),
+        'Bench',
+        [(1000, 200)],
+      ),
+    );
+    final text = find.descendant(
+      of: find.byKey(const Key('muscle-row-chest')),
+      matching: find.textContaining('202 000'),
+    );
+    expect(text, findsWidgets);
+    final box = find.ancestor(of: text.first, matching: find.byType(FittedBox));
+    expect(box, findsOneWidget);
+    expect(t.getSize(box).height, lessThan(30));
+  });
+
   testWidgets('Progress tab has Overview and Muscle volume tiles', (t) async {
     await _pump(t, const ProgressTab());
+    await t.tap(find.text('Training'));
+    await _settle(t);
     await t.tap(find.text('Overview'));
     await _settle(t);
     expect(find.byType(OverviewScreen), findsOneWidget);

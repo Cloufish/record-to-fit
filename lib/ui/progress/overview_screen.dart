@@ -11,17 +11,9 @@ import '../common/body_map.dart';
 import '../workout/workout_providers.dart';
 import 'muscle_volume_providers.dart';
 import 'muscle_volume_screen.dart';
+import 'progress_prefs.dart';
 
-enum OverviewPeriod {
-  threeMonths('3M', 13),
-  sixMonths('6M', 26),
-  year('Year', 52),
-  all('All', null);
-
-  const OverviewPeriod(this.label, this.weeks);
-  final String label;
-  final int? weeks;
-}
+export 'progress_prefs.dart' show OverviewPeriod;
 
 enum OverviewMetric {
   volume('Volume'),
@@ -51,7 +43,7 @@ class OverviewScreen extends ConsumerStatefulWidget {
 }
 
 class _OverviewScreenState extends ConsumerState<OverviewScreen> {
-  OverviewPeriod _period = OverviewPeriod.threeMonths;
+  OverviewPeriod get _period => ref.read(progressRangeProvider);
   OverviewMetric _metric = OverviewMetric.volume;
 
   double _value(WeekBucket b, WeightUnit unit) => switch (_metric) {
@@ -69,6 +61,7 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
   @override
   Widget build(BuildContext context) {
     final unit = ref.watch(weightUnitProvider).value ?? WeightUnit.kg;
+    ref.watch(progressRangeProvider);
     final now = ref.watch(workoutClockProvider)();
     final thisWeek = mondayOf(now);
     final weeks = _period.weeks;
@@ -144,7 +137,8 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
               ButtonSegment(value: p, label: Text(p.label)),
           ],
           selected: {_period},
-          onSelectionChanged: (s) => setState(() => _period = s.first),
+          onSelectionChanged: (s) =>
+              ref.read(settingsRepoProvider).setProgressRange(s.first.name),
         ),
         const SizedBox(height: 8),
         SegmentedButton<OverviewMetric>(
@@ -171,6 +165,7 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
             textOf: (b) => _text(b, unit),
             color: theme.colorScheme.primary,
             dim: theme.colorScheme.primary.withValues(alpha: 0.45),
+            wholeNumbers: _metric == OverviewMetric.workouts,
           ),
         ),
         const SizedBox(height: 24),
@@ -199,6 +194,7 @@ class _Bars extends StatelessWidget {
     required this.textOf,
     required this.color,
     required this.dim,
+    this.wholeNumbers = false,
   });
 
   final List<WeekBucket> buckets;
@@ -207,10 +203,16 @@ class _Bars extends StatelessWidget {
   final Color color;
   final Color dim;
 
+  /// Integer axis ticks (counts), so fractional steps never repeat labels.
+  final bool wholeNumbers;
+
   @override
   Widget build(BuildContext context) {
     final step = (buckets.length / 5).ceil().clamp(1, 1000);
     final last = buckets.length - 1;
+    final top = buckets.map(valueOf).fold<double>(0, (a, b) => a > b ? a : b);
+    final rawTick = (top / 5).ceilToDouble();
+    final tickInterval = rawTick < 1 ? 1.0 : rawTick;
     return BarChart(
       BarChartData(
         borderData: FlBorderData(show: false),
@@ -222,6 +224,7 @@ class _Bars extends StatelessWidget {
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: 40,
+              interval: wholeNumbers ? tickInterval : null,
               getTitlesWidget: (v, meta) => SideTitleWidget(
                 meta: meta,
                 child: Text(_compact(v), style: const TextStyle(fontSize: 10)),

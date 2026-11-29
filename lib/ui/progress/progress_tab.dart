@@ -1,63 +1,147 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/providers.dart';
 import 'fitness_profile_screen.dart';
 import 'measurements_screen.dart';
 import 'muscle_balance_screen.dart';
 import 'muscle_volume_screen.dart';
 import 'overview_screen.dart';
 import 'photos_screen.dart';
+import 'progress_body.dart';
+import 'progress_prefs.dart';
 
-class ProgressTab extends StatelessWidget {
+void _open(BuildContext context, Widget screen) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+
+class ProgressTab extends ConsumerWidget {
   const ProgressTab({super.key});
 
-  void _open(BuildContext context, Widget screen) =>
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => screen));
+  Future<void> _showAddSheet(BuildContext context) =>
+      showModalBottomSheet<void>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.straighten),
+                title: const Text('Log measurements'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _open(context, const LogMeasurementsScreen());
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('Take progress photo'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  pickProgressPhoto(context);
+                },
+              ),
+            ],
+          ),
+        ),
+      );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tab = ProgressSubTab.fromName(
+      ref.watch(progressPrefsProvider).value?.tab,
+    );
+    final isBody = tab == ProgressSubTab.body;
     return Scaffold(
-      appBar: AppBar(title: const Text('Progress')),
-      body: ListView(
+      appBar: AppBar(
+        title: const Text('Progress'),
+        actions: [
+          if (isBody)
+            IconButton(
+              tooltip: 'Manage types',
+              icon: const Icon(Icons.tune),
+              onPressed: () => _open(context, const ManageTypesScreen()),
+            ),
+        ],
+      ),
+      floatingActionButton: isBody
+          ? FloatingActionButton(
+              key: const Key('progress-add'),
+              tooltip: 'Add',
+              onPressed: () => _showAddSheet(context),
+              child: const Icon(Icons.add),
+            )
+          : null,
+      body: Column(
         children: [
-          ListTile(
-            leading: const Icon(Icons.bar_chart),
-            title: const Text('Overview'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _open(context, const OverviewScreen()),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<ProgressSubTab>(
+                segments: [
+                  for (final t in ProgressSubTab.values)
+                    ButtonSegment(value: t, label: Text(t.label)),
+                ],
+                selected: {tab},
+                onSelectionChanged: (s) =>
+                    ref.read(settingsRepoProvider).setProgressTab(s.first.name),
+              ),
+            ),
           ),
-          ListTile(
-            leading: const Icon(Icons.accessibility_new),
-            title: const Text('Muscle volume'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _open(context, const MuscleVolumeScreen()),
-          ),
-          ListTile(
-            leading: const Icon(Icons.radar),
-            title: const Text('Fitness profile'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _open(context, const FitnessProfileScreen()),
-          ),
-          ListTile(
-            leading: const Icon(Icons.straighten),
-            title: const Text('Measurements'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _open(context, const MeasurementsScreen()),
-          ),
-          ListTile(
-            leading: const Icon(Icons.photo_camera_outlined),
-            title: const Text('Photos'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _open(context, const PhotosScreen()),
-          ),
-          ListTile(
-            leading: const Icon(Icons.balance),
-            title: const Text('Muscle balance'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _open(context, const MuscleBalanceScreen()),
+          Expanded(
+            child: isBody ? const ProgressBodyView() : const _TrainingView(),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _TrainingView extends StatelessWidget {
+  const _TrainingView();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget card(
+      IconData icon,
+      String title, {
+      Widget? screen,
+      String? subtitle,
+    }) => Card(
+      child: ListTile(
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: subtitle == null ? null : Text(subtitle),
+        trailing: screen == null ? null : const Icon(Icons.chevron_right),
+        onTap: screen == null ? null : () => _open(context, screen),
+      ),
+    );
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      children: [
+        card(Icons.bar_chart, 'Overview', screen: const OverviewScreen()),
+        card(
+          Icons.accessibility_new,
+          'Muscle volume',
+          screen: const MuscleVolumeScreen(),
+        ),
+        card(
+          Icons.radar,
+          'Fitness profile',
+          screen: const FitnessProfileScreen(),
+        ),
+        card(
+          Icons.balance,
+          'Muscle balance',
+          screen: const MuscleBalanceScreen(),
+        ),
+        // Replaced by the real achievements screen in a later task.
+        card(
+          Icons.emoji_events_outlined,
+          'Achievements',
+          subtitle: 'Coming soon',
+        ),
+      ],
     );
   }
 }

@@ -474,6 +474,32 @@ class SettingsRepo {
       .map((rows) => _librarySortFrom(_toMap(rows)))
       .distinct();
 
+  static const _progressTabKey = 'progress.tab';
+  static const _progressMetricKey = 'progress.metric';
+  static const _progressRangeKey = 'progress.range';
+
+  static ProgressPrefs _progressFrom(Map<String, String> m) => ProgressPrefs(
+    tab: m[_progressTabKey],
+    metric: m[_progressMetricKey],
+    range: m[_progressRangeKey],
+  );
+
+  Future<ProgressPrefs> progressPrefs() async => _progressFrom(await _all());
+
+  Future<void> setProgressTab(String tab) => _put(_progressTabKey, tab);
+
+  Future<void> setProgressMetric(String metric) =>
+      _put(_progressMetricKey, metric);
+
+  Future<void> setProgressRange(String range) =>
+      _put(_progressRangeKey, range);
+
+  Stream<ProgressPrefs> watchProgressPrefs() => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => _progressFrom(_toMap(rows)))
+      .distinct();
+
   Stream<WeightUnit> watchWeightUnit() => _db
       .select(_db.settings)
       .watch()
@@ -526,4 +552,28 @@ class AutoBackupSettings {
 
   @override
   int get hashCode => Object.hash(enabled, treeUri, lastSuccess, lastError);
+}
+
+/// Last-used Progress tab choices as stored strings (null until chosen).
+class ProgressPrefs {
+  const ProgressPrefs({this.tab, this.metric, this.range});
+
+  /// 'body' or 'training'.
+  final String? tab;
+
+  /// `type:ID` (a measurement type id) or `bodyfat`.
+  final String? metric;
+
+  /// An OverviewPeriod name: threeMonths, sixMonths, year or all.
+  final String? range;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ProgressPrefs &&
+      other.tab == tab &&
+      other.metric == metric &&
+      other.range == range;
+
+  @override
+  int get hashCode => Object.hash(tab, metric, range);
 }

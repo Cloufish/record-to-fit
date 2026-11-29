@@ -10,6 +10,7 @@ import 'package:record_to_fit/domain/fitness_levels.dart';
 import 'package:record_to_fit/ui/progress/fitness_profile_screen.dart';
 import 'package:record_to_fit/ui/progress/fitness_providers.dart';
 import 'package:record_to_fit/ui/progress/measurement_providers.dart';
+import 'package:record_to_fit/ui/progress/progress_prefs.dart';
 import 'package:record_to_fit/ui/progress/progress_tab.dart';
 
 Future<void> _settle(WidgetTester t) async {
@@ -197,10 +198,14 @@ void main() {
         overrides: [
           fitnessProfileProvider.overrideWith((ref) async => profile),
           bodyProfileProvider.overrideWith((ref) => Stream.value(_full)),
+          progressPrefsProvider.overrideWith(
+            (ref) => Stream.value(const ProgressPrefs(tab: 'training')),
+          ),
         ],
         child: const MaterialApp(home: ProgressTab()),
       ),
     );
+    await _settle(t);
     await t.tap(find.text('Fitness profile'));
     await _settle(t);
     expect(find.byType(RadarChart), findsOneWidget);
