@@ -1199,3 +1199,21 @@ test('needs respected and recent ids avoided', () {
 **Files:** `lib/domain/fitness_levels.dart` (body-fat input becomes a list of typed series; pure source selection), `lib/ui/progress/fitness_providers.dart`, fitness screen labels, `lib/data/body_profile_migration.dart` or a new migration (v2 flag), `lib/data/measurement_repo.dart` (series by role), settings role key, Body profile screen role picker for body fat %.
 **Tests:** source priority; mixed availability (entered % only now → falls back to Navy for both windows); waist-only proxy; stale per source; label; migration idempotent/skip-existing.
 - [ ] RED → implement → GREEN; full suite; commit `feat: body fat axis from entered %, tape estimate or waist`.
+
+---
+
+# Addendum 19 — Muscle analysis & achievements
+
+**Spec:** `docs/superpowers/specs/2026-11-29-muscle-analysis-and-achievements-design.md`. Order: Task 40 → 41 → 42 → 43 (after Task 39).
+
+### Task 40: Body map widget (own vector art)
+Create `lib/ui/common/body_map.dart`: `BodyMap({required BodySide side, required Map<Muscle, double> intensity /*0..1*/, Muscle? highlight, double height})` drawing a simplified, original front and back human figure with a region per Muscle (front: chest, shoulders, biceps, forearms, abdominals, quadriceps, adductors, abductors(hip), calves(front), neck; back: traps, lats, middle back, lower back, shoulders(rear), triceps, glutes, hamstrings, calves, forearms). `BodySide sideFor(Muscle m)`. Paths in a 100×220 design space scaled to height; base fill from theme; intensity → 5-step accent ramp; highlight → full accent. Golden-free widget tests: each Muscle maps to ≥ 1 region on its side; painting at various sizes doesn't throw; highlight changes paint for that region (inspect via a `regionsFor(side)` data API). Commit `feat: body map figure`.
+
+### Task 41: Overview chart + muscle volume screen
+Create `lib/domain/muscle_volume.dart` (pure: per-muscle kg/sets for a period with primary 1 / secondary 0.5, warm-ups excluded; weekly buckets of volume/duration/workouts), `lib/ui/progress/overview_screen.dart` (period 3M/6M/Year/All, metric toggle, fl_chart BarChart, current week highlighted, header, "This week" BodyMap front+back with intensity), `lib/ui/progress/muscle_volume_screen.dart` (period This week / Last 4 weeks / Last 3 months; rows with BodyMap mini (highlight), kg bar + sets bar scaled to top; tap → exercise breakdown), Progress tab tiles. Tests: crediting math, weekly buckets (Monday-start, local), duration from finished workouts, kg in lb unit, list sort, tap breakdown. Commit `feat: training overview and muscle volume`.
+
+### Task 42: Achievements engine
+Create `lib/domain/achievements.dart` (catalogue of ids/titles/groups/tiers/thresholds; pure `evaluate(history) → Map<id, (progress 0..1, label, earnedOn DateTime?)>` computing earned dates from history per spec), persistence in SettingsRepo (`achievement.<id>`), `AchievementService.checkAfterWorkout()` returning newly unlocked ids (stores dates; never revokes), first-run backfill. Tests per achievement family with fixed histories, earned-date correctness, never-revoked, body-weight-relative hidden without body weight. Commit `feat: achievements engine`.
+
+### Task 43: Achievements screen + unlock card
+Progress → Achievements grid (groups, tier colours, earned date / progress), finish-flow celebration card listing new unlocks (after streak milestone dialog if both), widget tests. Commit `feat: achievements screen`.
