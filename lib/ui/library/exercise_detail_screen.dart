@@ -11,6 +11,7 @@ import '../common/labels.dart';
 import 'add_to_routine_sheet.dart';
 import 'exercise_browser.dart' show FavoriteButton;
 import 'exercise_progress_chart.dart';
+import 'exercise_records_card.dart';
 import 'youtube_link.dart';
 import '../common/insets.dart';
 
@@ -168,6 +169,10 @@ class _Body extends ConsumerWidget {
         ),
         const SizedBox(height: 16),
         ExerciseProgressChart(
+          exerciseId: exercise.id,
+          setType: exercise.setType,
+        ),
+        ExerciseRecordsCard(
           exerciseId: exercise.id,
           setType: exercise.setType,
         ),
