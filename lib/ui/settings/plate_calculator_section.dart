@@ -5,11 +5,6 @@ import '../../data/providers.dart';
 import '../../domain/plates.dart';
 import '../workout/workout_providers.dart';
 
-String _num(double v) {
-  final s = v.toStringAsFixed(2);
-  return s.contains('.') ? s.replaceFirst(RegExp(r'\.?0+$'), '') : s;
-}
-
 /// Settings rows for the plate calculator: bar weights and plate stock, all
 /// in the current weight unit.
 class PlateCalculatorSection extends ConsumerWidget {
@@ -47,7 +42,7 @@ class PlateCalculatorSection extends ConsumerWidget {
         ListTile(
           key: const Key('plate-bar'),
           title: const Text('Bar weight'),
-          trailing: Text('${_num(config.barWeight)} ${unit.name}'),
+          trailing: Text('${formatPlate(config.barWeight)} ${unit.name}'),
           onTap: () => askNumber(
             'Bar weight',
             unit.name,
@@ -58,7 +53,7 @@ class PlateCalculatorSection extends ConsumerWidget {
         ListTile(
           key: const Key('plate-ez-bar'),
           title: const Text('EZ bar weight'),
-          trailing: Text('${_num(config.ezBarWeight)} ${unit.name}'),
+          trailing: Text('${formatPlate(config.ezBarWeight)} ${unit.name}'),
           onTap: () => askNumber(
             'EZ bar weight',
             unit.name,
@@ -68,14 +63,14 @@ class PlateCalculatorSection extends ConsumerWidget {
         ),
         for (final size in sizes)
           ListTile(
-            key: Key('plate-row-${_num(size)}'),
-            title: Text('${_num(size)} ${unit.name} plates'),
+            key: Key('plate-row-${formatPlate(size)}'),
+            title: Text('${formatPlate(size)} ${unit.name} plates'),
             subtitle: Text('${config.inventory[size]} pairs'),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  key: Key('plate-minus-${_num(size)}'),
+                  key: Key('plate-minus-${formatPlate(size)}'),
                   tooltip: 'Fewer pairs',
                   icon: const Icon(Icons.remove),
                   onPressed: () {
@@ -90,20 +85,22 @@ class PlateCalculatorSection extends ConsumerWidget {
                   },
                 ),
                 IconButton(
-                  key: Key('plate-plus-${_num(size)}'),
+                  key: Key('plate-plus-${formatPlate(size)}'),
                   tooltip: 'More pairs',
                   icon: const Icon(Icons.add),
-                  onPressed: () => save(
-                    config.copyWith(
-                      inventory: {
-                        ...config.inventory,
-                        size: config.inventory[size]! + 1,
-                      },
-                    ),
-                  ),
+                  onPressed: config.inventory[size]! >= PlateConfig.maxPairs
+                      ? null
+                      : () => save(
+                          config.copyWith(
+                            inventory: {
+                              ...config.inventory,
+                              size: config.inventory[size]! + 1,
+                            },
+                          ),
+                        ),
                 ),
                 IconButton(
-                  key: Key('plate-remove-${_num(size)}'),
+                  key: Key('plate-remove-${formatPlate(size)}'),
                   tooltip: 'Remove plate size',
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () => save(
@@ -119,6 +116,13 @@ class PlateCalculatorSection extends ConsumerWidget {
           key: const Key('plate-add'),
           leading: const Icon(Icons.add),
           title: const Text('Add plate size'),
+          subtitle: sizes.length >= PlateConfig.maxSizes
+              ? const Text(
+                  'At most '
+                  '${PlateConfig.maxSizes} sizes',
+                )
+              : null,
+          enabled: sizes.length < PlateConfig.maxSizes,
           onTap: () => askNumber(
             'Plate size',
             unit.name,
@@ -154,7 +158,7 @@ class _NumberDialog extends StatefulWidget {
 
 class _NumberDialogState extends State<_NumberDialog> {
   late final _ctrl = TextEditingController(
-    text: widget.current == null ? '' : _num(widget.current!),
+    text: widget.current == null ? '' : formatPlate(widget.current!),
   );
   String? _error;
 
@@ -166,8 +170,14 @@ class _NumberDialogState extends State<_NumberDialog> {
 
   void _save() {
     final v = double.tryParse(_ctrl.text.trim().replaceAll(',', '.'));
-    if (v == null || v <= 0 || v > 500) {
-      setState(() => _error = 'Enter a number above 0');
+    if (v == null ||
+        !v.isFinite ||
+        v < PlateConfig.minPlate ||
+        v > PlateConfig.maxWeight) {
+      setState(
+        () => _error =
+            'Enter a number from ${PlateConfig.minPlate} to ${PlateConfig.maxWeight.toInt()}',
+      );
       return;
     }
     Navigator.of(context).pop(v);

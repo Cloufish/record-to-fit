@@ -45,24 +45,46 @@ void main() {
     expect(s.perSide, [10, 10, 10]);
   });
 
-  test('closest prefers below on a tie and reports it', () {
-    // Smallest plate 2.5: 81 kg target -> 30.5 per side; 30 (80 kg) vs 32.5.
+  test('closest reports the load at or below the target', () {
+    // 81 kg -> 30.5 per side; reachable 30 (80 kg) or 32.5 (85 kg).
     final s = kgSolve(81, inv: {25: 1, 5: 1, 2.5: 1})!;
     expect(s.exact, isFalse);
     expect(s.totalKg, 80);
     expect(plateLine(s, WeightUnit.kg), '🏋 closest: 80 kg — per side: 25 + 5');
   });
 
-  test('closest goes above when that is strictly nearer', () {
+  test('never suggests more than the target, even when above is nearer', () {
     final s = kgSolve(52, inv: {25: 1, 5: 1})!; // 16 per side: 5 vs 25
     expect(s.exact, isFalse);
-    expect(s.totalKg, 70);
-    expect(s.perSide, [25]);
+    expect(s.totalKg, 30);
+    expect(s.perSide, [5]);
   });
 
-  test('an exact tie between two loads goes to the lighter one', () {
-    final s = kgSolve(82.5, inv: {25: 1, 5: 1, 2.5: 1})!; // 31.25 per side
-    expect(s.totalKg, 80);
+  test('a target below every plate falls back to the bar alone', () {
+    final s = kgSolve(21, inv: {25: 1})!;
+    expect(s.perSide, isEmpty);
+    expect(s.totalKg, 20);
+    expect(s.exact, isFalse);
+  });
+
+  test('ties go to fewer plates', () {
+    // 30 per side: 15 + 15 (2 plates) beats 10 + 10 + 10 (3 plates).
+    final s = kgSolve(80, inv: {15: 2, 10: 3})!;
+    expect(s.perSide, [15, 15]);
+  });
+
+  test('sizes that round to zero are ignored instead of crashing', () {
+    final s = kgSolve(60, inv: {0.004: 4, 20: 1})!;
+    expect(s.perSide, [20]);
+    expect(s.exact, isTrue);
+  });
+
+  test('worst-case inventory (10 sizes x 10 pairs) stays fast', () {
+    final inv = {for (var i = 1; i <= 10; i++) i * 1.25 + 0.1: 10};
+    final sw = Stopwatch()..start();
+    final s = kgSolve(333.3, inv: inv)!;
+    expect(s.totalKg, lessThanOrEqualTo(333.3));
+    expect(sw.elapsedMilliseconds, lessThan(2000));
   });
 
   test('line formatting', () {
@@ -100,6 +122,40 @@ void main() {
       unit: WeightUnit.kg,
     )!;
     expect(s.perSide, [15]);
+  });
+
+  test(
+    'decode drops tiny sizes, rejects non-finite, clamps pairs and sizes',
+    () {
+      expect(PlateConfig.decodeInventory('0.004:3,5:2'), {5.0: 2});
+      expect(PlateConfig.decodeInventory('NaN:2'), isNull);
+      expect(PlateConfig.decodeInventory('Infinity:2'), isNull);
+      expect(PlateConfig.decodeInventory('5:99'), {5.0: PlateConfig.maxPairs});
+      final many = [for (var i = 1; i <= 15; i++) '${i * 0.5}:1'].join(',');
+      expect(PlateConfig.decodeInventory(many)!.length, PlateConfig.maxSizes);
+    },
+  );
+
+  test('validate rejects bad inventories and bar weights', () {
+    expect(PlateConfig.validate(kg), isNull);
+    expect(PlateConfig.validate(kg.copyWith(barWeight: double.nan)), isNotNull);
+    expect(
+      PlateConfig.validate(kg.copyWith(ezBarWeight: double.infinity)),
+      isNotNull,
+    );
+    expect(
+      PlateConfig.validate(kg.copyWith(inventory: {double.nan: 1})),
+      isNotNull,
+    );
+    expect(PlateConfig.validate(kg.copyWith(inventory: {0.1: 1})), isNotNull);
+    expect(PlateConfig.validate(kg.copyWith(inventory: {5: 11})), isNotNull);
+    expect(PlateConfig.validate(kg.copyWith(inventory: {5: 0})), isNotNull);
+    expect(
+      PlateConfig.validate(
+        kg.copyWith(inventory: {for (var i = 1; i <= 11; i++) i * 1.0: 1}),
+      ),
+      isNotNull,
+    );
   });
 
   test('inventory encoding round trips and rejects junk', () {

@@ -177,4 +177,53 @@ void main() {
     expect(await config(), PlateConfig.defaults(WeightUnit.kg));
     await teardown(t);
   });
+
+  testWidgets('dialog rejects tiny and non-finite sizes; cap of 10 sizes', (
+    t,
+  ) async {
+    db = AppDatabase.forTesting();
+    t.view.physicalSize = const Size(800, 4000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: SettingsScreen()),
+      ),
+    );
+    await settle(t);
+    final repo = ProviderScope.containerOf(
+      t.element(find.byType(SettingsScreen)),
+    ).read(settingsRepoProvider);
+    await t.scrollUntilVisible(
+      find.byKey(const Key('plate-add')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    for (final bad in ['0.004', 'NaN', 'Infinity', '0.1']) {
+      await t.tap(find.byKey(const Key('plate-add')));
+      await t.pumpAndSettle();
+      await t.enterText(find.byKey(const Key('plate-number-field')), bad);
+      await t.tap(find.text('Save'));
+      await t.pump();
+      expect(find.textContaining('Enter a number from'), findsOneWidget);
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+    }
+    // 7 default sizes; add 3 to reach the cap, then Add is disabled.
+    for (final v in ['0.5', '0.75', '3']) {
+      await t.tap(find.byKey(const Key('plate-add')));
+      await t.pumpAndSettle();
+      await t.enterText(find.byKey(const Key('plate-number-field')), v);
+      await t.tap(find.text('Save'));
+      await settle(t);
+    }
+    final config = await t.runAsync(() => repo.plateConfig(WeightUnit.kg));
+    expect(config!.inventory.length, PlateConfig.maxSizes);
+    expect(
+      t.widget<ListTile>(find.byKey(const Key('plate-add'))).enabled,
+      isFalse,
+    );
+    await teardown(t);
+  });
 }

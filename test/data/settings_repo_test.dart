@@ -199,4 +199,18 @@ void main() {
       throwsArgumentError,
     );
   });
+
+  test('setPlateConfig rejects non-finite, tiny and oversized values', () async {
+    final base = PlateConfig.defaults(WeightUnit.kg);
+    for (final bad in [
+      base.copyWith(barWeight: double.nan),
+      base.copyWith(ezBarWeight: double.infinity),
+      base.copyWith(inventory: {double.nan: 1}),
+      base.copyWith(inventory: {0.004: 1}),
+      base.copyWith(inventory: {5: 11}),
+      base.copyWith(inventory: {5: 0}),
+    ]) {
+      expect(() => repo.setPlateConfig(WeightUnit.kg, bad), throwsArgumentError);
+    }
+  });
 }

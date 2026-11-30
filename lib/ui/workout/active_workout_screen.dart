@@ -489,7 +489,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     final theme = Theme.of(context);
     final last = ref.watch(lastSessionProvider((cur.exercise.id, workoutId)));
     final progression = ref.watch(progressionSettingsProvider).value;
-    final equipment = cur.exercise.equipment;
+    final equipment = cur.exercise.equipment?.toLowerCase();
     final plateConfig = equipment == 'barbell' || equipment == 'e-z curl bar'
         ? ref.watch(plateConfigProvider).value
         : null;

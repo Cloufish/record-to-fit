@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'units.dart';
 
 /// Bar weights and plate stock in the user's display unit (kg or lb).
@@ -42,7 +44,33 @@ class PlateConfig {
       [for (final e in inventory.entries) '${_num(e.key)}:${e.value}']
           .join(',');
 
+  static const minPlate = 0.25;
+  static const maxWeight = 500.0;
+  static const maxPairs = 10;
+  static const maxSizes = 10;
+
+  /// Null when [config] is acceptable, else the reason it is not.
+  static String? validate(PlateConfig config) {
+    bool okWeight(double v) => v.isFinite && v > 0 && v <= maxWeight;
+    if (!okWeight(config.barWeight) || !okWeight(config.ezBarWeight)) {
+      return 'Bar weight must be above 0';
+    }
+    if (config.inventory.length > maxSizes) {
+      return 'At most $maxSizes plate sizes';
+    }
+    for (final e in config.inventory.entries) {
+      if (!e.key.isFinite || e.key < minPlate || e.key > maxWeight) {
+        return 'Plate sizes must be at least $minPlate';
+      }
+      if (e.value < 1 || e.value > maxPairs) {
+        return 'Pairs must be 1-$maxPairs';
+      }
+    }
+    return null;
+  }
+
   /// Null when [raw] is malformed, so the caller can fall back to defaults.
+  /// Sizes that round to nothing are dropped; pairs and sizes are capped.
   static Map<double, int>? decodeInventory(String raw) {
     if (raw.isEmpty) return {};
     final out = <double, int>{};
@@ -51,8 +79,11 @@ class PlateConfig {
       if (kv.length != 2) return null;
       final size = double.tryParse(kv[0]);
       final pairs = int.tryParse(kv[1]);
-      if (size == null || size <= 0 || pairs == null || pairs < 1) return null;
-      out[size] = pairs;
+      if (size == null || !size.isFinite || size <= 0) return null;
+      if (pairs == null || pairs < 1) return null;
+      if ((size * 100).round() <= 0) continue;
+      if (out.length >= maxSizes && !out.containsKey(size)) continue;
+      out[size] = pairs > maxPairs ? maxPairs : pairs;
     }
     return out;
   }
@@ -97,8 +128,8 @@ class PlateSolution {
 /// Plates per side for [targetKg] on a bar of [barKg], using [inventory]
 /// (plate size in [unit] -> pairs). Null when the target is below the bar.
 ///
-/// Greedy largest-first; when that misses, the closest reachable weight is
-/// searched (ties go to the lighter load, then fewer plates).
+/// Greedy largest-first; when that misses, the heaviest reachable load at or
+/// below the target is used (never more than asked for; ties use fewer plates).
 PlateSolution? platesFor(
   double targetKg, {
   required double barKg,
@@ -115,7 +146,13 @@ PlateSolution? platesFor(
 
   final sizes = [
     for (final e in inventory.entries)
-      if (e.value > 0) (size: c(e.key), pairs: e.value),
+      if (e.value > 0 && c(e.key) > 0)
+        (
+          size: c(e.key),
+          pairs: e.value > PlateConfig.maxPairs
+              ? PlateConfig.maxPairs
+              : e.value,
+        ),
   ]..sort((a, b) => b.size.compareTo(a.size));
 
   var remaining = perSideTarget;
@@ -125,42 +162,14 @@ PlateSolution? platesFor(
     counts[i] = n;
     remaining -= n * sizes[i].size;
   }
-  var exact = remaining == 0 && oddCentis == 0;
 
-  if (!exact) {
-    // Exhaustive search of the (small) inventory for the closest total.
-    var bestDiff = 1 << 30;
-    var bestSum = 0;
-    var bestPlates = 1 << 30;
-    var best = List<int>.filled(sizes.length, 0);
-    final cur = List<int>.filled(sizes.length, 0);
-    void search(int i, int sum, int plates) {
-      if (i == sizes.length) {
-        final diff = (sum * 2 - (perSideTarget * 2 + oddCentis)).abs();
-        final better =
-            diff < bestDiff ||
-            (diff == bestDiff &&
-                (sum < bestSum || (sum == bestSum && plates < bestPlates)));
-        if (better) {
-          bestDiff = diff;
-          bestSum = sum;
-          bestPlates = plates;
-          best = List.of(cur);
-        }
-        return;
+  if (remaining > 0) {
+    final better = _bestAtOrBelow(sizes, perSideTarget);
+    if (better != null) {
+      for (var i = 0; i < counts.length; i++) {
+        counts[i] = better[i];
       }
-      for (var n = sizes[i].pairs; n >= 0; n--) {
-        cur[i] = n;
-        search(i + 1, sum + n * sizes[i].size, plates + n);
-      }
-      cur[i] = 0;
     }
-
-    search(0, 0, 0);
-    for (var i = 0; i < counts.length; i++) {
-      counts[i] = best[i];
-    }
-    exact = bestDiff == 0;
   }
 
   final perSide = <double>[];
@@ -171,6 +180,7 @@ PlateSolution? platesFor(
       sideSum += sizes[i].size;
     }
   }
+  final exact = sideSum == perSideTarget && oddCentis == 0;
   final totalDisplay = (bar + 2 * sideSum) / 100;
   return PlateSolution(
     perSide: perSide,
@@ -179,7 +189,47 @@ PlateSolution? platesFor(
   );
 }
 
-String _fmt(double v) {
+/// Plate counts per entry of [sizes] (centis, largest first) whose per-side
+/// sum is the largest at or below [limit]; ties use the fewest plates, then
+/// the larger plates. A bounded knapsack over reachable sums, so it stays
+/// fast at 10 sizes x 10 pairs. Null when the table would be unreasonably
+/// big (the caller keeps its greedy, still at-or-below, answer).
+List<int>? _bestAtOrBelow(List<({int size, int pairs})> sizes, int limit) {
+  final stock = sizes.fold<int>(0, (a, s) => a + s.size * s.pairs);
+  final top = limit < stock ? limit : stock;
+  final items = [
+    for (var i = 0; i < sizes.length; i++)
+      for (var k = 0; k < sizes[i].pairs; k++) i,
+  ];
+  if (items.length * (top + 1) > 40000000) return null;
+  const inf = 1 << 30;
+  final plates = List<int>.filled(top + 1, inf)..[0] = 0;
+  final took = [for (final _ in items) Uint8List(top + 1)];
+  for (var j = 0; j < items.length; j++) {
+    final size = sizes[items[j]].size;
+    for (var s = top; s >= size; s--) {
+      if (plates[s - size] + 1 <= plates[s]) {
+        plates[s] = plates[s - size] + 1;
+        took[j][s] = 1;
+      }
+    }
+  }
+  var best = top;
+  while (plates[best] == inf) {
+    best--;
+  }
+  final counts = List<int>.filled(sizes.length, 0);
+  var s = best;
+  for (var j = items.length - 1; j >= 0; j--) {
+    if (took[j][s] == 1) {
+      counts[items[j]]++;
+      s -= sizes[items[j]].size;
+    }
+  }
+  return counts;
+}
+
+String formatPlate(double v) {
   final s = v.toStringAsFixed(2);
   return s.contains('.') ? s.replaceFirst(RegExp(r'\.?0+$'), '') : s;
 }
@@ -189,7 +239,7 @@ String? plateLine(PlateSolution? s, WeightUnit unit) {
   if (s == null) return null;
   final load = s.perSide.isEmpty
       ? 'bar only'
-      : 'per side: ${s.perSide.map(_fmt).join(' + ')}';
+      : 'per side: ${s.perSide.map(formatPlate).join(' + ')}';
   if (s.exact) return '🏋 $load';
-  return '🏋 closest: ${_fmt(toDisplay(s.totalKg, unit))} ${unit.name} — $load';
+  return '🏋 closest: ${formatPlate(toDisplay(s.totalKg, unit))} ${unit.name} — $load';
 }

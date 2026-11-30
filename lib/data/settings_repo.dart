@@ -623,7 +623,7 @@ class SettingsRepo {
     final d = PlateConfig.defaults(u);
     double? positive(String key) {
       final v = double.tryParse(m[key] ?? '');
-      return v != null && v > 0 ? v : null;
+      return v != null && v.isFinite && v > 0 ? v : null;
     }
 
     final rawInv = m[_plateInvKey(u)];
@@ -646,11 +646,10 @@ class SettingsRepo {
       .map((rows) => _plateConfigFrom(_toMap(rows), unit))
       .distinct();
 
-  /// Throws [ArgumentError] unless both bar weights are above 0.
+  /// Throws [ArgumentError] for a bar weight, plate size or pair count out of range.
   Future<void> setPlateConfig(WeightUnit unit, PlateConfig c) {
-    if (c.barWeight <= 0 || c.ezBarWeight <= 0) {
-      throw ArgumentError('Bar weight must be above 0');
-    }
+    final problem = PlateConfig.validate(c);
+    if (problem != null) throw ArgumentError(problem);
     return _putAll({
       _plateBarKey(unit): '${c.barWeight}',
       _plateEzKey(unit): '${c.ezBarWeight}',
