@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
+import '../../domain/achievements.dart' show achievementCatalogue;
 import 'achievements_screen.dart';
 import 'fitness_profile_screen.dart';
 import 'measurements_screen.dart';
@@ -104,7 +105,7 @@ class _TrainingView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final achievements = ref.watch(achievementsProvider).value;
+    final earned = ref.watch(earnedAchievementCountProvider).value;
     Widget card(
       IconData icon,
       String title, {
@@ -145,10 +146,9 @@ class _TrainingView extends ConsumerWidget {
           Icons.emoji_events_outlined,
           'Achievements',
           screen: const AchievementsScreen(),
-          subtitle: achievements == null
+          subtitle: earned == null
               ? null
-              : '${achievements.where((a) => a.earned).length} / '
-                    '${achievements.length} earned',
+              : '$earned / ${achievementCatalogue.length} earned',
         ),
       ],
     );

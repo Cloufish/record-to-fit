@@ -36,6 +36,13 @@ class _AppShellState extends ConsumerState<AppShell> {
     // This State lives for the whole launch, so the offer is made once.
     WidgetsBinding.instance.addPostFrameCallback((_) => _offerResume());
     WidgetsBinding.instance.addPostFrameCallback((_) => _reportBackupFailure());
+    // Stores earned dates of older history so the Progress card can count them.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref
+          .read(achievementServiceProvider)
+          .backfillIfNeeded()
+          .catchError((Object _) {});
+    });
     // A weekly automatic backup runs shortly after launch and on every return
     // to the app, if one is due.
     requestAutoBackupFromUi(ref);

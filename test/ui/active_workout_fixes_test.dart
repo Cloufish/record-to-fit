@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:record_to_fit/app_shell.dart';
@@ -9,6 +12,12 @@ import 'package:record_to_fit/domain/set_type.dart';
 import 'package:record_to_fit/platform/permissions.dart';
 import 'package:record_to_fit/platform/rest_alarm.dart';
 import 'package:record_to_fit/platform/workout_service.dart';
+import 'package:record_to_fit/data/achievement_service.dart';
+import 'package:record_to_fit/domain/achievements.dart';
+import 'package:record_to_fit/ui/workout/active_workout_screen.dart'
+    show ActiveWorkoutScreen, showFinishCelebrations;
+
+import 'unlock_card_helper.dart';
 
 class _ThrowingAlarm implements RestAlarmScheduler {
   @override
@@ -61,17 +70,6 @@ void main() {
     }
   }
 
-  // The first finished workout unlocks an achievement; wait for its card.
-  Future<void> dismissUnlockCard(WidgetTester t) async {
-    final card = find.byKey(const Key('achievement-unlock-card'));
-    for (var i = 0; i < 20 && card.evaluate().isEmpty; i++) {
-      await settle(t);
-    }
-    expect(card, findsOneWidget);
-    await t.tap(find.text('Nice'));
-    await settle(t);
-  }
-
   setUp(() async {
     service = _Service();
     db = AppDatabase.forTesting();
@@ -95,7 +93,11 @@ void main() {
     await routines.addExercise(id, 'a');
   });
 
-  Future<void> pumpShell(WidgetTester t, RestAlarmScheduler alarm) async {
+  Future<void> pumpShell(
+    WidgetTester t,
+    RestAlarmScheduler alarm, {
+    List<Override> extra = const [],
+  }) async {
     t.view.physicalSize = const Size(800, 2400);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -107,6 +109,7 @@ void main() {
           restAlarmProvider.overrideWithValue(alarm),
           workoutServiceProvider.overrideWithValue(service),
           permissionCheckerProvider.overrideWithValue(_Granted()),
+          ...extra,
         ],
         child: const MaterialApp(home: AppShell()),
       ),
@@ -150,7 +153,7 @@ void main() {
     finish.onPressed!();
     await settle(t);
 
-    await dismissUnlockCard(t);
+    await dismissUnlockCard(t, settle);
 
     expect(find.byType(AppShell), findsOneWidget);
     // One stop on the first sync, one when the workout finishes.
@@ -158,6 +161,73 @@ void main() {
     final rows = await t.runAsync(() => db.select(db.workouts).get());
     expect(rows!.single.finishedAt, isNotNull);
     await teardown(t);
+  });
+
+  testWidgets('a failing achievements check still finishes and leaves', (
+    t,
+  ) async {
+    await pumpShell(
+      t,
+      _Alarm(),
+      extra: [
+        achievementServiceProvider.overrideWithValue(
+          _FakeService(throws: true),
+        ),
+      ],
+    );
+    await t.tap(find.byKey(const Key('set-done')));
+    await settle(t);
+    await t.tap(find.byKey(const Key('finish-workout')));
+    await settle(t);
+    expect(find.byKey(const Key('achievement-unlock-card')), findsNothing);
+    expect(find.byKey(const Key('finish-workout')), findsNothing);
+    expect(find.byType(AppShell), findsOneWidget);
+    await teardown(t);
+  });
+
+  testWidgets('a hanging achievements check is abandoned after 3 s', (t) async {
+    await pumpShell(
+      t,
+      _Alarm(),
+      extra: [achievementServiceProvider.overrideWithValue(_FakeService())],
+    );
+    await t.tap(find.byKey(const Key('set-done')));
+    await settle(t);
+    await t.tap(find.byKey(const Key('finish-workout')));
+    await settle(t);
+    // Still waiting on the check, so the screen has not left yet.
+    expect(find.byType(ActiveWorkoutScreen), findsOneWidget);
+    await t.pump(const Duration(seconds: 4));
+    await settle(t);
+    expect(find.byKey(const Key('finish-workout')), findsNothing);
+    expect(find.byKey(const Key('achievement-unlock-card')), findsNothing);
+    expect(find.byType(AppShell), findsOneWidget);
+    await teardown(t);
+  });
+
+  testWidgets('milestone dialog comes first, then the unlock card', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (ctx) => TextButton(
+            onPressed: () => showFinishCelebrations(
+              ctx,
+              milestone: 5,
+              unlocked: [achievementById('workouts_1')!],
+            ),
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('milestone-dialog')), findsOneWidget);
+    expect(find.byKey(const Key('achievement-unlock-card')), findsNothing);
+    await t.tap(find.text('Nice'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('milestone-dialog')), findsNothing);
+    expect(find.byKey(const Key('achievement-unlock-card')), findsOneWidget);
   });
 
   testWidgets('finishing with nothing logged offers to discard', (t) async {
@@ -179,4 +249,21 @@ void main() {
     expect(find.byType(AppShell), findsOneWidget);
     await teardown(t);
   });
+}
+
+/// Stands in for the achievements service: throws, or never answers.
+class _FakeService implements AchievementService {
+  _FakeService({this.throws = false});
+  final bool throws;
+
+  @override
+  Future<void> backfillIfNeeded() async {}
+
+  @override
+  Future<List<String>> checkAfterWorkout() => throws
+      ? Future.error(StateError('boom'))
+      : Completer<List<String>>().future;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

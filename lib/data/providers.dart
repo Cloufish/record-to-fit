@@ -251,3 +251,8 @@ final achievementsProvider = StreamProvider.autoDispose<List<AchievementState>>(
     }
   },
 );
+
+/// Earned count from the stored dates only; does not evaluate any history.
+final earnedAchievementCountProvider = StreamProvider<int>(
+  (ref) => ref.watch(settingsRepoProvider).watchEarnedAchievementCount(),
+);

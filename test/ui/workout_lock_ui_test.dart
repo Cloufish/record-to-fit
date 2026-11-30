@@ -19,6 +19,7 @@ import 'package:record_to_fit/ui/settings/settings_screen.dart';
 import 'package:record_to_fit/ui/workout/workout_tab.dart';
 
 import 'fake_lock.dart';
+import 'unlock_card_helper.dart';
 
 class _Alarm implements RestAlarmScheduler {
   @override
@@ -70,17 +71,6 @@ void main() {
       );
       await t.pump(const Duration(milliseconds: 50));
     }
-  }
-
-  // The first finished workout unlocks an achievement; wait for its card.
-  Future<void> dismissUnlockCard(WidgetTester t) async {
-    final card = find.byKey(const Key('achievement-unlock-card'));
-    for (var i = 0; i < 20 && card.evaluate().isEmpty; i++) {
-      await settle(t);
-    }
-    expect(card, findsOneWidget);
-    await t.tap(find.text('Nice'));
-    await settle(t);
   }
 
   setUp(() async {
@@ -210,7 +200,7 @@ void main() {
       auth.result = true;
       await t.tap(find.byKey(const Key('finish-workout')));
       await settle(t);
-      await dismissUnlockCard(t);
+      await dismissUnlockCard(t, settle);
       expect(find.byKey(const Key('finish-workout')), findsNothing);
       expect(task.locked, isFalse);
       await teardown(t);
@@ -267,7 +257,7 @@ void main() {
       auth.result = true;
       await t.tap(find.byKey(const Key('finish-workout')));
       await settle(t);
-      await dismissUnlockCard(t);
+      await dismissUnlockCard(t, settle);
       expect(find.byKey(const Key('finish-workout')), findsNothing);
       expect(task.calls, contains('stop'));
       expect(task.locked, isFalse);

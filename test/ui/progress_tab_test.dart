@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:record_to_fit/data/achievement_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:record_to_fit/data/body_profile_migration.dart';
@@ -29,7 +31,7 @@ Future<void> _settle(WidgetTester t) async {
 
 late AppDatabase db;
 
-Future<void> _mount(WidgetTester t) async {
+Future<void> _mount(WidgetTester t, {List<Override> extra = const []}) async {
   t.view.physicalSize = const Size(800, 2400);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.resetPhysicalSize);
@@ -40,6 +42,7 @@ Future<void> _mount(WidgetTester t) async {
         databaseProvider.overrideWithValue(db),
         appDocsDirProvider.overrideWithValue(Directory.systemTemp),
         workoutClockProvider.overrideWithValue(() => _now),
+        ...extra,
       ],
       child: const MaterialApp(home: ProgressTab()),
     ),
@@ -101,6 +104,33 @@ void main() {
     expect(find.text('Achievements'), findsOneWidget);
     await _teardown(t);
   });
+
+  testWidgets(
+    "achievements card counts stored dates without evaluating history",
+    (t) async {
+      final spy = _SpyService();
+      await t.runAsync(() async {
+        await SettingsRepo(db).setProgressTab("training");
+        await SettingsRepo(db).setAchievementDates({
+          "workouts_1": DateTime(2026, 11, 1),
+          "streak_5": DateTime(2026, 11, 2),
+        });
+      });
+      await _mount(
+        t,
+        extra: [achievementServiceProvider.overrideWithValue(spy)],
+      );
+      expect(find.text("2 / 33 earned"), findsOneWidget);
+      // Logging a set must not re-evaluate achievements while only Progress shows.
+      await t.runAsync(() async {
+        db.markTablesUpdated({db.workoutSets, db.workouts});
+      });
+      await t.pump(const Duration(seconds: 1));
+      await _settle(t);
+      expect(spy.loads, 0);
+      await _teardown(t);
+    },
+  );
 
   testWidgets('training cards open their screens', (t) async {
     await _mount(t);
@@ -298,4 +328,21 @@ void main() {
     expect(find.text('Camera'), findsOneWidget);
     await _teardown(t);
   });
+}
+
+/// Counts evaluations of the whole history.
+class _SpyService implements AchievementService {
+  int loads = 0;
+
+  @override
+  Future<List<AchievementState>> load() async {
+    loads++;
+    return const [];
+  }
+
+  @override
+  Future<void> backfillIfNeeded() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

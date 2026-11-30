@@ -116,6 +116,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
+          routinePhaseTagsProvider.overrideWith((ref) async => const {}),
           workoutClockProvider.overrideWithValue(() => now),
           restAlarmProvider.overrideWithValue(alarm),
           workoutServiceProvider.overrideWithValue(service),

@@ -72,9 +72,10 @@ class AchievementsScreen extends ConsumerWidget {
       SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         sliver: SliverGrid.builder(
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
             maxCrossAxisExtent: 240,
-            mainAxisExtent: 168,
+            mainAxisExtent:
+                168 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 3.0),
             crossAxisSpacing: 8,
             mainAxisSpacing: 8,
           ),
@@ -126,6 +127,7 @@ class AchievementTile extends StatelessWidget {
       );
     }
     return Semantics(
+      excludeSemantics: true,
       label:
           '${def.title}, ${earned ? 'earned' : 'locked'}'
           '${def.tier == null ? '' : ', ${tierName(def.tier)}'}',

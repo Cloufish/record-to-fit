@@ -30,6 +30,7 @@ Future<void> _mount(
   WidgetTester t,
   List<AchievementState> list, {
   ThemeData? theme,
+  double textScale = 1,
 }) async {
   t.view.physicalSize = const Size(800, 3000);
   t.view.devicePixelRatio = 1;
@@ -40,7 +41,15 @@ Future<void> _mount(
       overrides: [
         achievementsProvider.overrideWith((ref) => Stream.value(list)),
       ],
-      child: MaterialApp(theme: theme, home: const AchievementsScreen()),
+      child: MaterialApp(
+        theme: theme,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+        home: const AchievementsScreen(),
+      ),
     ),
   );
   await t.pump();
@@ -98,6 +107,17 @@ void main() {
       expect(_icon(t, 'workouts_250').color, prGold);
       await t.pumpWidget(const SizedBox());
     }
+  });
+
+  testWidgets('tiles do not overflow at text scale 1.5', (t) async {
+    await _mount(t, [
+      _state('workouts_25', earnedOn: DateTime(2026, 11, 3)),
+      _state('workouts_100', progress: 0.64, label: '64/100'),
+      _state('bw_bench', hidden: true, progress: 0, label: '0 %'),
+      _state('whole_body_week'),
+    ], textScale: 1.5);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
   });
 
   testWidgets('unlock card lists every new achievement', (t) async {

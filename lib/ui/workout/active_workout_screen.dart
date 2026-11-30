@@ -29,6 +29,18 @@ import 'start_workout.dart';
 import 'workout_providers.dart';
 import '../common/insets.dart';
 
+/// The optional celebrations after a finished workout: the streak milestone
+/// first, then the achievements card.
+@visibleForTesting
+Future<void> showFinishCelebrations(
+  BuildContext context, {
+  int? milestone,
+  List<AchievementDef> unlocked = const [],
+}) async {
+  if (milestone != null) await showMilestoneDialog(context, milestone);
+  if (context.mounted) await showAchievementUnlockCard(context, unlocked);
+}
+
 /// Elapsed workout time: mm:ss, or h:mm:ss from one hour.
 String formatElapsed(Duration d) {
   final s = d.isNegative ? 0 : d.inSeconds;
@@ -285,7 +297,11 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     final plan = ref.read(planRepoProvider);
     final workouts = ref.read(workoutRepoProvider);
     final now = ref.read(workoutClockProvider)();
+    final lock = ref.read(workoutLockProvider.notifier);
+    final service = ref.read(achievementServiceProvider);
     await ref.read(workoutSessionProvider.notifier).finish();
+    // Unpin first: the celebrations below are optional and may be slow.
+    await lock.release();
     // Celebrate when this workout is what pushed the streak onto a milestone.
     int? milestone;
     try {
@@ -304,17 +320,19 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     }
     var unlocked = <AchievementDef>[];
     try {
-      final ids = await ref
-          .read(achievementServiceProvider)
-          .checkAfterWorkout();
+      final ids = await service.checkAfterWorkout().timeout(
+        const Duration(seconds: 3),
+      );
       unlocked = [for (final id in ids) ?achievementById(id)];
     } catch (_) {
       // Achievements are optional; never block finishing.
     }
     if (!mounted) return;
-    if (milestone != null) await showMilestoneDialog(context, milestone);
-    if (mounted) await showAchievementUnlockCard(context, unlocked);
-    await _releaseLock();
+    await showFinishCelebrations(
+      context,
+      milestone: milestone,
+      unlocked: unlocked,
+    );
     if (mounted) Navigator.of(context).pop();
   }
 

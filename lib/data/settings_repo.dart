@@ -469,6 +469,17 @@ class SettingsRepo {
       '${d.month.toString().padLeft(2, '0')}-'
       '${d.day.toString().padLeft(2, '0')}';
 
+  /// Number of stored earned dates (`achievement.<id>` keys); cheap enough to
+  /// watch from a screen that stays alive.
+  Stream<int> watchEarnedAchievementCount() => _db
+      .select(_db.settings)
+      .watch()
+      .map(
+        (rows) =>
+            rows.where((r) => r.key.startsWith(_achievementPrefix)).length,
+      )
+      .distinct();
+
   /// Whether the one-time achievement backfill has run.
   Future<bool> achievementsBackfilled() async =>
       (await _all())[_achievementsBackfilledKey] == 'true';
