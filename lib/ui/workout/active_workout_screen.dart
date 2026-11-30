@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/db.dart';
 import '../../data/plan_repo.dart';
 import '../../data/providers.dart';
+import '../../domain/achievements.dart';
 import '../../domain/streak.dart';
+import 'achievement_unlock_card.dart';
 import 'controller_input.dart';
 import 'exercise_queue.dart';
 import 'how_to_card.dart';
@@ -300,8 +302,18 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     } catch (_) {
       // The celebration is optional; never block finishing.
     }
+    var unlocked = <AchievementDef>[];
+    try {
+      final ids = await ref
+          .read(achievementServiceProvider)
+          .checkAfterWorkout();
+      unlocked = [for (final id in ids) ?achievementById(id)];
+    } catch (_) {
+      // Achievements are optional; never block finishing.
+    }
     if (!mounted) return;
     if (milestone != null) await showMilestoneDialog(context, milestone);
+    if (mounted) await showAchievementUnlockCard(context, unlocked);
     await _releaseLock();
     if (mounted) Navigator.of(context).pop();
   }

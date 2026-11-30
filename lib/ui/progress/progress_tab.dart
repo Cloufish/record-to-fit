@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
+import 'achievements_screen.dart';
 import 'fitness_profile_screen.dart';
 import 'measurements_screen.dart';
 import 'muscle_balance_screen.dart';
@@ -98,11 +99,12 @@ class ProgressTab extends ConsumerWidget {
   }
 }
 
-class _TrainingView extends StatelessWidget {
+class _TrainingView extends ConsumerWidget {
   const _TrainingView();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final achievements = ref.watch(achievementsProvider).value;
     Widget card(
       IconData icon,
       String title, {
@@ -139,11 +141,14 @@ class _TrainingView extends StatelessWidget {
           'Muscle balance',
           screen: const MuscleBalanceScreen(),
         ),
-        // Replaced by the real achievements screen in a later task.
         card(
           Icons.emoji_events_outlined,
           'Achievements',
-          subtitle: 'Coming soon',
+          screen: const AchievementsScreen(),
+          subtitle: achievements == null
+              ? null
+              : '${achievements.where((a) => a.earned).length} / '
+                    '${achievements.length} earned',
         ),
       ],
     );

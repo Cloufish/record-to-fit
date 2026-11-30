@@ -88,7 +88,7 @@ void main() {
       'Fitness profile',
       'Muscle balance',
       'Achievements',
-      'Coming soon',
+      '0 / 33 earned',
     ]) {
       expect(find.text(s), findsOneWidget, reason: s);
     }

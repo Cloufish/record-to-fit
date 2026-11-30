@@ -72,6 +72,17 @@ void main() {
     }
   }
 
+  // The first finished workout unlocks an achievement; wait for its card.
+  Future<void> dismissUnlockCard(WidgetTester t) async {
+    final card = find.byKey(const Key('achievement-unlock-card'));
+    for (var i = 0; i < 20 && card.evaluate().isEmpty; i++) {
+      await settle(t);
+    }
+    expect(card, findsOneWidget);
+    await t.tap(find.text('Nice'));
+    await settle(t);
+  }
+
   setUp(() async {
     task = FakeLockTask();
     auth = FakeAuth();
@@ -98,6 +109,7 @@ void main() {
 
   List<Override> overrides({LinkOpener? opener, bool slowPoll = false}) => [
     databaseProvider.overrideWithValue(db),
+    routinePhaseTagsProvider.overrideWith((ref) async => const {}),
     restAlarmProvider.overrideWithValue(_Alarm()),
     workoutServiceProvider.overrideWithValue(_Service()),
     permissionCheckerProvider.overrideWithValue(_AllGranted()),
@@ -198,6 +210,7 @@ void main() {
       auth.result = true;
       await t.tap(find.byKey(const Key('finish-workout')));
       await settle(t);
+      await dismissUnlockCard(t);
       expect(find.byKey(const Key('finish-workout')), findsNothing);
       expect(task.locked, isFalse);
       await teardown(t);
@@ -254,6 +267,7 @@ void main() {
       auth.result = true;
       await t.tap(find.byKey(const Key('finish-workout')));
       await settle(t);
+      await dismissUnlockCard(t);
       expect(find.byKey(const Key('finish-workout')), findsNothing);
       expect(task.calls, contains('stop'));
       expect(task.locked, isFalse);

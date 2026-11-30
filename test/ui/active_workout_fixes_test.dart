@@ -61,6 +61,17 @@ void main() {
     }
   }
 
+  // The first finished workout unlocks an achievement; wait for its card.
+  Future<void> dismissUnlockCard(WidgetTester t) async {
+    final card = find.byKey(const Key('achievement-unlock-card'));
+    for (var i = 0; i < 20 && card.evaluate().isEmpty; i++) {
+      await settle(t);
+    }
+    expect(card, findsOneWidget);
+    await t.tap(find.text('Nice'));
+    await settle(t);
+  }
+
   setUp(() async {
     service = _Service();
     db = AppDatabase.forTesting();
@@ -92,6 +103,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
+          routinePhaseTagsProvider.overrideWith((ref) async => const {}),
           restAlarmProvider.overrideWithValue(alarm),
           workoutServiceProvider.overrideWithValue(service),
           permissionCheckerProvider.overrideWithValue(_Granted()),
@@ -137,6 +149,8 @@ void main() {
     finish.onPressed!();
     finish.onPressed!();
     await settle(t);
+
+    await dismissUnlockCard(t);
 
     expect(find.byType(AppShell), findsOneWidget);
     // One stop on the first sync, one when the workout finishes.
