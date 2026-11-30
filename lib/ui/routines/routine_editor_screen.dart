@@ -109,6 +109,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
     final estimate = routineEstimateText(
       data,
       ref.watch(setSecondsProvider).value ?? SettingsRepo.defaultSetSeconds,
+      ref.watch(estimateRatiosProvider).value ?? const {},
     );
     final totalSets = data.items.fold<int>(0, (n, e) => n + e.$1.targetSets);
     final exerciseCount = data.items.length;

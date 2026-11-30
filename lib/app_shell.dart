@@ -43,6 +43,13 @@ class _AppShellState extends ConsumerState<AppShell> {
           .backfillIfNeeded()
           .catchError((Object _) {});
     });
+    // Seeds the learned duration estimate from finished workouts, once.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref
+          .read(estimateServiceProvider)
+          .backfillIfNeeded()
+          .catchError((Object _) {});
+    });
     // A weekly automatic backup runs shortly after launch and on every return
     // to the app, if one is due.
     requestAutoBackupFromUi(ref);

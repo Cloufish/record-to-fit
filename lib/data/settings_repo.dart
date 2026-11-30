@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' show StringExpressionOperators;
 import 'package:flutter/foundation.dart' show listEquals, mapEquals, setEquals;
 
@@ -540,6 +542,60 @@ class SettingsRepo {
       .watch()
       .map((rows) => _setSecondsFrom(_toMap(rows)))
       .distinct();
+
+  static const _ratioPrefix = 'estimate.ratio.';
+
+  /// Base estimate (seconds) of a workout started from a routine, kept until
+  /// the workout finishes or is discarded.
+  static String estimateSnapKey(int workoutId) => 'estimate.snap.$workoutId';
+
+  /// JSON list of the last actual/base duration ratios of routine [id].
+  static String estimateRatioKey(int id) => '$_ratioPrefix$id';
+
+  /// Set once the learned estimate was seeded from existing history.
+  static const estimateBackfilledKey = 'estimate.backfilled';
+
+  /// The ratios in a stored JSON list; anything malformed reads as empty.
+  static List<double> parseRatios(String? raw) {
+    if (raw == null) return const [];
+    try {
+      final v = jsonDecode(raw);
+      if (v is! List) return const [];
+      return [
+        for (final e in v)
+          if (e is num) e.toDouble(),
+      ];
+    } on FormatException {
+      return const [];
+    }
+  }
+
+  static String encodeRatios(List<double> ratios) => jsonEncode(ratios);
+
+  static Map<int, List<double>> _ratiosFrom(Map<String, String> m) {
+    final out = <int, List<double>>{};
+    for (final e in m.entries) {
+      if (!e.key.startsWith(_ratioPrefix)) continue;
+      final id = int.tryParse(e.key.substring(_ratioPrefix.length));
+      if (id != null) out[id] = parseRatios(e.value);
+    }
+    return out;
+  }
+
+  /// Stored duration ratios per routine id.
+  Stream<Map<int, List<double>>> watchEstimateRatios() => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => _ratiosFrom(_toMap(rows)))
+      .distinct(
+        (a, b) =>
+            jsonEncode(_sortedForCompare(a)) ==
+            jsonEncode(_sortedForCompare(b)),
+      );
+
+  static Map<String, List<double>> _sortedForCompare(
+    Map<int, List<double>> m,
+  ) => {for (final k in (m.keys.toList()..sort())) '$k': m[k]!};
 
   static const _sexKey = 'profile.sex';
   static const _heightKey = 'profile.heightCm';

@@ -13,6 +13,7 @@ import '../domain/routine_phase.dart';
 import '../domain/streak.dart';
 import 'achievement_service.dart';
 import 'db.dart';
+import 'estimate_service.dart';
 import 'exercise_repo.dart';
 import 'measurement_repo.dart';
 import 'photo_repo.dart';
@@ -172,6 +173,15 @@ final routineColorsProvider = StreamProvider<Map<int, int>>(
 /// Assumed seconds per rep-based set for routine duration estimates.
 final setSecondsProvider = StreamProvider<int>(
   (ref) => ref.watch(settingsRepoProvider).watchSetSeconds(),
+);
+
+final estimateServiceProvider = Provider<EstimateService>(
+  (ref) => EstimateService(ref.watch(databaseProvider)),
+);
+
+/// Stored actual/base duration ratios per routine id.
+final estimateRatiosProvider = StreamProvider<Map<int, List<double>>>(
+  (ref) => ref.watch(settingsRepoProvider).watchEstimateRatios(),
 );
 
 final workoutLockEnabledProvider = StreamProvider<bool>(

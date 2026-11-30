@@ -182,5 +182,8 @@ class RoutineRepo {
     await (_db.delete(
       _db.settings,
     )..where((s) => s.key.equals(SettingsRepo.routineColorKey(id)))).go();
+    await (_db.delete(
+      _db.settings,
+    )..where((s) => s.key.equals(SettingsRepo.estimateRatioKey(id)))).go();
   });
 }

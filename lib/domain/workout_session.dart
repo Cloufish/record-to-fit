@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/auto_backup.dart';
 import '../data/db.dart';
+import '../data/estimate_service.dart' show routineBaseSeconds;
 import '../data/providers.dart';
+import '../data/routine_repo.dart' show RoutineWithItems;
 import '../platform/reminder_scheduler.dart';
 import 'prefill.dart';
 import 'set_type.dart';
@@ -141,6 +143,7 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     final routine = await ref.read(routineRepoProvider).get(id);
     final workoutId = await ref.read(workoutRepoProvider).start(routineId: id);
     requestReminderRebuild(ref);
+    await _snapshotEstimate(workoutId, routine);
     state = WorkoutSessionState(
       workoutId: workoutId,
       routineId: id,
@@ -446,6 +449,11 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
       return;
     }
     await ref.read(workoutRepoProvider).finish(id);
+    try {
+      await ref.read(estimateServiceProvider).recordFinish(id);
+    } catch (_) {
+      // Learning from this workout is optional; finishing must not fail.
+    }
     requestReminderRebuild(ref);
     requestAutoBackup(ref);
     state = const WorkoutSessionState();
@@ -456,8 +464,29 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     final id = state.workoutId;
     if (id == null) return;
     await ref.read(workoutRepoProvider).discard(id);
+    try {
+      await ref.read(estimateServiceProvider).discardSnapshot(id);
+    } catch (_) {
+      // A leftover snapshot is harmless.
+    }
     requestReminderRebuild(ref);
     state = const WorkoutSessionState();
+  }
+
+  /// Stores the routine's base estimate as it is now, to learn from once the
+  /// workout finishes.
+  Future<void> _snapshotEstimate(
+    int workoutId,
+    RoutineWithItems routine,
+  ) async {
+    try {
+      final setSeconds = await ref.read(settingsRepoProvider).setSeconds();
+      final base = routineBaseSeconds(routine, setSeconds);
+      if (base == null) return;
+      await ref.read(estimateServiceProvider).storeSnapshot(workoutId, base);
+    } catch (_) {
+      // Without a snapshot the workout just teaches nothing.
+    }
   }
 
   Future<DateTime> _startedAt(int workoutId) async {

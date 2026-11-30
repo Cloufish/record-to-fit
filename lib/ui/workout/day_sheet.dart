@@ -62,6 +62,7 @@ class DaySheet extends ConsumerWidget {
     final estimate = routineEstimateText(
       routine,
       ref.watch(setSecondsProvider).value ?? SettingsRepo.defaultSetSeconds,
+      ref.watch(estimateRatiosProvider).value ?? const {},
     );
     return estimate == null ? name : '$name · $estimate';
   }

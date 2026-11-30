@@ -1,13 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/estimate_service.dart';
 import '../../data/providers.dart';
 import '../../data/routine_repo.dart';
 import '../../data/settings_repo.dart';
 import '../../domain/routine_colors.dart';
 import '../../domain/routine_estimate.dart';
-import '../../domain/routine_set_type.dart';
-import '../../domain/set_type.dart';
 import '../workout/start_workout.dart';
 import 'color_swatch_row.dart';
 import 'routine_editor_screen.dart';
@@ -18,19 +17,23 @@ final routinesProvider = StreamProvider<List<RoutineWithItems>>(
   (ref) => ref.watch(routineRepoProvider).watchAll(),
 );
 
-/// "≈ 42 min" for [data], or null for a routine without exercises.
-String? routineEstimateText(RoutineWithItems data, int setSeconds) {
-  final seconds = estimateRoutineSeconds([
-    for (final (item, exercise) in data.items)
-      EstimateItem(
-        sets: item.targetSets,
-        timedSeconds: effectiveLineType(item, exercise) == SetType.timed
-            ? (item.targetSeconds ?? 30)
-            : null,
-        restSeconds: item.restSeconds,
-      ),
-  ], setSeconds: setSeconds);
-  return seconds == null ? null : formatEstimate(seconds);
+/// "≈ 42 min · based on your last 3 workouts" for [data], scaled by the
+/// learned [ratios] (per routine id), or null for a routine without
+/// exercises. Without any ratio it is just "≈ 42 min".
+String? routineEstimateText(
+  RoutineWithItems data,
+  int setSeconds, [
+  Map<int, List<double>> ratios = const {},
+]) {
+  final base = routineBaseSeconds(data, setSeconds);
+  if (base == null) return null;
+  final learned = learnedEstimate(base, ratios[data.routine.id] ?? const [], [
+    for (final list in ratios.values) ...list,
+  ]);
+  final label = estimateLabel(learned.source, learned.samples);
+  return label.isEmpty
+      ? formatEstimate(learned.seconds)
+      : '${formatEstimate(learned.seconds)} $label';
 }
 
 class RoutinesScreen extends ConsumerWidget {
@@ -93,6 +96,7 @@ class _RoutineCard extends ConsumerWidget {
     final estimate = routineEstimateText(
       data,
       ref.watch(setSecondsProvider).value ?? SettingsRepo.defaultSetSeconds,
+      ref.watch(estimateRatiosProvider).value ?? const {},
     );
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
