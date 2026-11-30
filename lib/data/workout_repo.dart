@@ -329,6 +329,25 @@ class WorkoutRepo {
             ..orderBy([(w) => OrderingTerm.asc(w.startedAt)]))
           .get();
 
+  /// Sets of [workoutId] with their exercises, in workout order.
+  Future<List<(WorkoutSet, Exercise)>> setsWithExercisesFor(
+    int workoutId,
+  ) async {
+    final sets = await setsFor(workoutId);
+    final ids = {for (final s in sets) s.exerciseId};
+    if (ids.isEmpty) return const [];
+    final exercises = {
+      for (final e in await (_db.select(
+        _db.exercises,
+      )..where((e) => e.id.isIn(ids))).get())
+        e.id: e,
+    };
+    return [
+      for (final s in sets)
+        if (exercises[s.exerciseId] case final e?) (s, e),
+    ];
+  }
+
   /// Every set with its exercise, oldest first. Unlike [setsBetween] each
   /// exercise row (and its JSON columns) is decoded once, not once per set.
   Future<List<(WorkoutSet, Exercise)>> allSetsWithExercises() async {

@@ -1,12 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/best_set.dart';
 import '../../domain/exercise_records.dart';
 import '../../domain/set_type.dart';
 import '../../domain/units.dart';
 import '../workout/workout_providers.dart';
 import '../workout/workout_detail_screen.dart';
 import 'exercise_progress_chart.dart' show exerciseSessionsProvider;
+import 'exercise_set_type_view.dart';
 
 String _fullDate(DateTime d) => '${d.day}/${d.month}/${d.year}';
 
@@ -27,7 +29,13 @@ class ExerciseRecordsCard extends ConsumerWidget {
     final unit = ref.watch(weightUnitProvider).value ?? WeightUnit.kg;
     final sessions = ref.watch(exerciseSessionsProvider(exerciseId)).value;
     if (sessions == null) return const SizedBox.shrink();
-    final records = exerciseRecords(setType, sessions, unit: unit);
+    final choice = ref.watch(exerciseSetTypeChoiceProvider)[exerciseId];
+    final records = exerciseRecords(
+      viewSetType(setType, sessions, choice),
+      sessions,
+      unit: unit,
+      load: ref.watch(exerciseLoadProvider(exerciseId)),
+    );
     if (records.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
     return Card(

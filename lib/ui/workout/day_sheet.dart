@@ -8,7 +8,9 @@ import '../../domain/plan.dart';
 import '../../platform/reminder_scheduler.dart';
 import '../common/labels.dart';
 import '../routines/routines_screen.dart';
+import '../../domain/units.dart';
 import 'workout_detail_screen.dart';
+import 'workout_providers.dart';
 
 /// The sheet's request to start a workout; the caller (which outlives the
 /// sheet) performs the start. [routineId] null means an empty workout.
@@ -280,6 +282,15 @@ class _PastDay extends ConsumerWidget {
 
   final DayPlan day;
 
+  String _subtitle(WidgetRef ref, Workout w) {
+    final kg = ref.watch(workoutVolumeKgProvider(w.id)).value ?? 0;
+    final unit = ref.watch(weightUnitProvider).value ?? WeightUnit.kg;
+    return [
+      formatDateTime(w.startedAt),
+      if (kg > 0) formatVolume(kg, unit),
+    ].join(' · ');
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return FutureBuilder<List<Workout>>(
@@ -301,7 +312,7 @@ class _PastDay extends ConsumerWidget {
               ListTile(
                 leading: const Icon(Icons.fitness_center),
                 title: Text(w.routineName ?? 'Workout'),
-                subtitle: Text(formatDateTime(w.startedAt)),
+                subtitle: Text(_subtitle(ref, w)),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
                   final nav = Navigator.of(context);

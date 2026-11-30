@@ -76,6 +76,7 @@ class AchievementService {
       workouts: done,
       sets: sets,
       bodyWeights: bodyWeights,
+      shares: await settings.shares(),
       streakSeries: series,
       phaseTags: await phaseTags(),
     );

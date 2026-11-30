@@ -8,6 +8,7 @@ library;
 
 import '../data/db.dart' show Exercise, Workout, WorkoutSet;
 import 'best_set.dart';
+import 'bodyweight_load.dart';
 import 'exercise_metrics.dart';
 import 'muscle_volume.dart' show mondayOf;
 import 'muscles.dart';
@@ -228,6 +229,7 @@ class AchievementHistory {
     required this.workouts,
     required this.sets,
     this.bodyWeights = const [],
+    this.shares = const {},
     this.streakSeries = const [],
     this.phaseTags = const {},
   });
@@ -237,6 +239,9 @@ class AchievementHistory {
 
   /// Body weight readings in kg, ascending by date.
   final List<(DateTime, double)> bodyWeights;
+
+  /// Owner-set body weight shares by exercise id (0-1).
+  final Map<String, double> shares;
 
   /// The streak after each trained day, ascending (see [streakSeries]).
   final List<(DateTime, int)> streakSeries;
@@ -268,14 +273,19 @@ class AchievementResult {
   bool get earned => earnedOn != null;
 }
 
-/// Load moved by one working set, in kg. Assisted and timed sets move none;
-/// bodyweight sets count their added weight only. The single place to change
-/// once body-weight load is tracked.
-double _loadKg(WorkoutSet s) => switch (s.setType) {
-  SetType.weightReps ||
-  SetType.bodyweightReps => (s.weightKg ?? 0) * (s.reps ?? 0),
-  SetType.assisted || SetType.timed => 0,
-};
+/// Load moved by one working set, in kg: the same volume the rest of the app
+/// shows (body weight counted when logged; cardio and stretching give 0).
+double _loadKg(
+  (WorkoutSet, Exercise) e,
+  AchievementHistory h,
+  List<(DateTime, double)> bodyWeights,
+) => setLoadKg(
+  e.$1,
+  name: e.$2.name,
+  category: e.$2.category,
+  share: h.shares[e.$2.id],
+  history: bodyWeights,
+);
 
 const _secondsPerUntimedStretchSet = 30;
 
@@ -423,6 +433,8 @@ Map<String, AchievementResult> evaluate(AchievementHistory h) {
   ];
 
   final series = <String, _Series>{};
+  final bodyWeightsAsc = [...h.bodyWeights]
+    ..sort((a, b) => a.$1.compareTo(b.$1));
 
   // Consistency.
   series['workouts_'] = _cumulative(trained, (_) => 1);
@@ -435,7 +447,12 @@ Map<String, AchievementResult> evaluate(AchievementHistory h) {
   // Lifetime totals.
   series['tonnes_'] = _cumulative(
     sessions,
-    (s) => s.working.fold<double>(0, (sum, e) => sum + _loadKg(e.$1)) / 1000,
+    (s) =>
+        s.working.fold<double>(
+          0,
+          (sum, e) => sum + _loadKg(e, h, bodyWeightsAsc),
+        ) /
+        1000,
   );
   bool cooldown(Exercise e) =>
       phasesFor(e.id, h.phaseTags).contains(RoutinePhase.cooldown);

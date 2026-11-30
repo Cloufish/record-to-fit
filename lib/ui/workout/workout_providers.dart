@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/db.dart';
 import '../../data/providers.dart';
+import '../../domain/bodyweight_load.dart';
 import '../../domain/plates.dart';
 import '../../domain/prefill.dart';
 import '../../domain/units.dart';
@@ -31,7 +32,10 @@ final workoutHistoryProvider = StreamProvider<List<Workout>>(
 );
 
 /// Live set count, so History never shows a stale number after edits.
-final workoutSetCountProvider = StreamProvider.family<int, int>((ref, workoutId) {
+final workoutSetCountProvider = StreamProvider.family<int, int>((
+  ref,
+  workoutId,
+) {
   final db = ref.watch(databaseProvider);
   return (db.select(db.workoutSets)
         ..where((s) => s.workoutId.equals(workoutId)))
@@ -51,3 +55,25 @@ final lastSessionProvider =
 final progressionSettingsProvider = StreamProvider<ProgressionSettings>(
   (ref) => ref.watch(settingsRepoProvider).watchProgressionSettings(),
 );
+
+/// Total volume of a workout's working sets in kg, body weight included.
+/// Live: follows set edits, body weight entries and share changes.
+final workoutVolumeKgProvider = StreamProvider.autoDispose.family<double, int>((
+  ref,
+  workoutId,
+) {
+  final db = ref.watch(databaseProvider);
+  final repo = ref.watch(workoutRepoProvider);
+  final shares = ref.watch(bodyWeightSharesProvider.future);
+  final history = ref.watch(bodyWeightHistoryProvider.future);
+  return db
+      .customSelect('SELECT 1', readsFrom: {db.workoutSets, db.exercises})
+      .watch()
+      .asyncMap(
+        (_) async => workoutVolumeKg(
+          await repo.setsWithExercisesFor(workoutId),
+          shares: await shares,
+          history: await history,
+        ),
+      );
+});

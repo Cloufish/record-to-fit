@@ -35,6 +35,9 @@ String metricLabel(SetType type, ExerciseMetric m) =>
 /// The metric buttons relevant to a set type. Best set (added weight x reps)
 /// is only offered for bodyweight exercises that ever used added weight.
 List<ExerciseMetric> metricsFor(SetType type, List<SessionSets> sessions) =>
+    _metricsFor(type, sessionsOfType(type, sessions));
+
+List<ExerciseMetric> _metricsFor(SetType type, List<SessionSets> sessions) =>
     switch (type) {
       SetType.weightReps => const [
         ExerciseMetric.heaviest,
@@ -58,13 +61,17 @@ List<ExerciseMetric> metricsFor(SetType type, List<SessionSets> sessions) =>
     };
 
 /// One value per session for [metric], sorted by date ascending. Warm-ups are
-/// ignored; sessions without a usable working set are skipped.
+/// ignored; sessions without a usable working set are skipped. Only sets
+/// logged as [type] count. Volume metrics rank sets by [load] (body weight
+/// included); the other metrics use the logged values.
 List<SessionBest> metricPerSession(
   SetType type,
   ExerciseMetric metric,
-  List<SessionSets> sessions, {
+  List<SessionSets> allSessions, {
   WeightUnit unit = WeightUnit.kg,
+  SetLoad load = loggedLoadKg,
 }) {
+  final sessions = sessionsOfType(type, allSessions);
   switch (metric) {
     case ExerciseMetric.heaviest:
     case ExerciseMetric.mostReps:
@@ -78,19 +85,15 @@ List<SessionBest> metricPerSession(
         WorkoutSet? top;
         for (final s in sets) {
           if (s.weightKg == null || s.reps == null) continue;
-          if (top == null ||
-              s.weightKg! * s.reps! > top.weightKg! * top.reps!) {
-            top = s;
-          }
+          if (top == null || load(s) > load(top)) top = s;
         }
         if (top == null) return null;
-        final kg = top.weightKg!;
         return SessionBest(
           date: date,
-          value: toDisplay(kg * top.reps!, unit),
+          value: toDisplay(load(top), unit),
           label:
-              '${formatWeight(kg * top.reps!, unit)} '
-              '(${formatWeight(kg, unit)} × ${top.reps})',
+              '${formatWeight(load(top), unit)} '
+              '(${formatWeight(top.weightKg!, unit)} × ${top.reps})',
         );
       });
     case ExerciseMetric.bestSet:
@@ -98,16 +101,17 @@ List<SessionBest> metricPerSession(
         WorkoutSet? top;
         for (final s in sets) {
           if ((s.weightKg ?? 0) <= 0 || s.reps == null) continue;
-          if (top == null ||
-              s.weightKg! * s.reps! > top.weightKg! * top.reps!) {
-            top = s;
-          }
+          if (top == null || load(s) > load(top)) top = s;
         }
         if (top == null) return null;
+        final counted = load(top);
+        final shown = counted == loggedLoadKg(top)
+            ? ''
+            : ' (${formatWeight(counted, unit)})';
         return SessionBest(
           date: date,
-          value: toDisplay(top.weightKg! * top.reps!, unit),
-          label: '+${formatWeight(top.weightKg!, unit)} × ${top.reps}',
+          value: toDisplay(counted, unit),
+          label: '+${formatWeight(top.weightKg!, unit)} × ${top.reps}$shown',
         );
       });
     case ExerciseMetric.totalReps:

@@ -23,6 +23,49 @@ class SessionBest {
 
 typedef SessionSets = (DateTime, List<WorkoutSet>);
 
+/// [sessions] reduced to the sets logged as [type]; sessions left without a
+/// set are dropped. Charts and records never mix seconds with reps.
+List<SessionSets> sessionsOfType(SetType type, List<SessionSets> sessions) => [
+  for (final (date, all) in sessions)
+    if (all.any((s) => s.setType == type))
+      (
+        date,
+        [
+          for (final s in all)
+            if (s.setType == type) s,
+        ],
+      ),
+];
+
+/// Set types with at least one working set in [sessions]: [first] (when
+/// present), then the rest in declaration order.
+List<SetType> setTypesIn(List<SessionSets> sessions, SetType first) {
+  final present = {
+    for (final (_, all) in sessions)
+      for (final s in all)
+        if (!s.isWarmup) s.setType,
+  };
+  return [
+    if (present.contains(first)) first,
+    for (final t in SetType.values)
+      if (t != first && present.contains(t)) t,
+  ];
+}
+
+/// The type a chart or records view shows: the [choice] when the history has
+/// it, else [own], else the first type that has data.
+SetType viewSetType(SetType own, List<SessionSets> sessions, SetType? choice) {
+  final types = setTypesIn(sessions, own);
+  if (choice != null && types.contains(choice)) return choice;
+  if (types.isEmpty || types.contains(own)) return own;
+  return types.first;
+}
+
+/// Volume of one set in kg; the default counts logged weight x reps only.
+typedef SetLoad = double Function(WorkoutSet s);
+
+double loggedLoadKg(WorkoutSet s) => (s.weightKg ?? 0) * (s.reps ?? 0);
+
 /// Best working set per session, sorted by date ascending. Warm-ups are
 /// ignored and sessions without a usable working set are skipped.
 List<SessionBest> bestPerSession(

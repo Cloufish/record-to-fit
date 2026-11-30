@@ -11,6 +11,7 @@ import '../../domain/units.dart';
 import '../../platform/reminder_scheduler.dart';
 import '../common/labels.dart';
 import 'set_entry.dart';
+import 'workout_providers.dart';
 import '../common/insets.dart';
 
 String describeSet(WorkoutSet s, WeightUnit unit) {
@@ -165,6 +166,17 @@ class _State extends ConsumerState<WorkoutDetailScreen> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  /// "45 min · 1 240 kg": duration once finished, total volume once any.
+  String? _summary(Workout w, WeightUnit unit) {
+    final kg = ref.watch(workoutVolumeKgProvider(w.id)).value ?? 0;
+    final parts = [
+      if (w.finishedAt != null)
+        '${w.finishedAt!.difference(w.startedAt).inMinutes} min',
+      if (kg > 0) formatVolume(kg, unit),
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = _workout;
@@ -208,11 +220,9 @@ class _State extends ConsumerState<WorkoutDetailScreen> {
         children: [
           ListTile(
             title: Text(formatDateTime(w.startedAt)),
-            subtitle: w.finishedAt == null
+            subtitle: _summary(w, unit) == null
                 ? null
-                : Text(
-                    '${w.finishedAt!.difference(w.startedAt).inMinutes} min',
-                  ),
+                : Text(_summary(w, unit)!),
           ),
           for (final entry in groups.entries) ...[
             Padding(

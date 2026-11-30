@@ -469,6 +469,30 @@ void main() {
       },
     );
 
+    test('tonnes count body weight with the owner share', () {
+      final pullUp = ex('pullup'); // share 1.0
+      final bodyWeights = [(DateTime(2025), 80.0)];
+      final sets = [
+        typedLift(pullUp, SetType.bodyweightReps, 20, 10), // (80 + 20) x 10
+        typedLift(pullUp, SetType.assisted, 30, 10), // (80 - 30) x 10
+        lift(bench, 100, 5),
+      ];
+      final h = hist([day(11, 1, sets)], bodyWeights: bodyWeights);
+      final r = evaluate(h);
+      expect(r['tonnes_10']!.label, '2/10 t');
+
+      final half = evaluate(
+        AchievementHistory(
+          workouts: h.workouts,
+          sets: h.sets,
+          bodyWeights: bodyWeights,
+          shares: const {'pullup': 0.5},
+        ),
+      );
+      // (40 + 20) x 10 + (40 - 30) x 10 + 500.
+      expect(half['tonnes_10']!.label, '1.2/10 t');
+    });
+
     test('cardio hours count timed cardio seconds only', () {
       final run = ex('run', category: 'cardio');
       final r = evaluate(

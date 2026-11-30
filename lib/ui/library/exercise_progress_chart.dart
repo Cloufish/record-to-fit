@@ -11,6 +11,7 @@ import '../../domain/set_type.dart';
 import '../../domain/units.dart';
 import '../progress/progress_prefs.dart';
 import '../workout/workout_providers.dart';
+import 'exercise_set_type_view.dart';
 
 /// Personal-record dots: a fixed gold, independent of the theme accent.
 const prGold = Color(0xFFFFB300);
@@ -71,7 +72,8 @@ class _ExerciseProgressChartState extends ConsumerState<ExerciseProgressChart> {
         ref.watch(exerciseChartRangeProvider).value ??
         OverviewPeriod.threeMonths;
     final async = ref.watch(exerciseSessionsProvider(widget.exerciseId));
-    final type = widget.setType;
+    final load = ref.watch(exerciseLoadProvider(widget.exerciseId));
+    final choice = ref.watch(exerciseSetTypeChoiceProvider)[widget.exerciseId];
 
     return Card(
       child: Padding(
@@ -83,9 +85,17 @@ class _ExerciseProgressChartState extends ConsumerState<ExerciseProgressChart> {
           ),
           error: (e, _) => Text('$e'),
           data: (sessions) {
+            final type = viewSetType(widget.setType, sessions, choice);
+            final types = setTypesIn(sessions, widget.setType);
             final metrics = metricsFor(type, sessions);
             final metric = metrics.contains(_chosen) ? _chosen! : metrics.first;
-            final all = metricPerSession(type, metric, sessions, unit: unit);
+            final all = metricPerSession(
+              type,
+              metric,
+              sessions,
+              unit: unit,
+              load: load,
+            );
             final prs = personalRecords(
               all,
               lowerIsBetter: metric.lowerIsBetter,
@@ -100,6 +110,11 @@ class _ExerciseProgressChartState extends ConsumerState<ExerciseProgressChart> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                SetTypeChips(
+                  exerciseId: widget.exerciseId,
+                  types: types,
+                  selected: type,
+                ),
                 Wrap(
                   spacing: 8,
                   children: [

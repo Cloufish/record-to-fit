@@ -26,12 +26,15 @@ class ExerciseRecord {
 }
 
 /// All-time records over working sets of finished workouts, in display order.
-/// Warm-ups are ignored; on ties the earliest session keeps the record.
+/// Warm-ups are ignored and only sets logged as [type] count; on ties the
+/// earliest session keeps the record. Best set volume uses [load].
 List<ExerciseRecord> exerciseRecords(
   SetType type,
-  List<SessionSets> sessions, {
+  List<SessionSets> allSessions, {
   WeightUnit unit = WeightUnit.kg,
+  SetLoad load = loggedLoadKg,
 }) {
+  final sessions = sessionsOfType(type, allSessions);
   // Earliest session first so a strict improvement is needed to take over.
   final ordered = [...sessions]..sort((a, b) => a.$1.compareTo(b.$1));
   final sets = <(DateTime, WorkoutSet)>[
@@ -86,9 +89,8 @@ List<ExerciseRecord> exerciseRecords(
       ),
       record(
         'Best set volume',
-        (s) =>
-            s.weightKg == null || s.reps == null ? null : s.weightKg! * s.reps!,
-        (s) => '${kgReps(s)} = ${w(s.weightKg! * s.reps!)}',
+        (s) => s.weightKg == null || s.reps == null ? null : load(s),
+        (s) => '${kgReps(s)} = ${w(load(s))}',
       ),
       record(
         'Most reps in one set',

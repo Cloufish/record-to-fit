@@ -1,3 +1,4 @@
+import '../data/db.dart' show Exercise, WorkoutSet;
 import 'plan.dart';
 import 'set_type.dart';
 
@@ -80,4 +81,51 @@ double? bodyWeightOn(DateTime day, List<(DateTime, double)> history) {
   }
   if (lo > 0) return history[lo - 1].$2;
   return history.isEmpty ? null : history.first.$2;
+}
+
+/// Volume of one logged [s] of an exercise, body weight on the set's day
+/// included. [share] defaults to the keyword share of [name]; [history] must
+/// be sorted ascending (see [bodyWeightOn]).
+double setLoadKg(
+  WorkoutSet s, {
+  required String name,
+  required String? category,
+  double? share,
+  List<(DateTime, double)> history = const [],
+}) {
+  // Plain weight x reps needs neither share nor body weight.
+  if (s.setType == SetType.weightReps) {
+    return (s.weightKg ?? 0) * (s.reps ?? 0);
+  }
+  return effectiveLoadKg(
+    type: s.setType,
+    category: category,
+    weightKg: s.weightKg,
+    reps: s.reps,
+    seconds: s.seconds,
+    share: share ?? defaultShareFor(name),
+    bodyWeightKg: bodyWeightOn(s.completedAt, history),
+  );
+}
+
+/// Total volume of a workout's working sets in kg (warm-ups excluded), with
+/// body weight counted. [shares] holds the owner's share overrides by
+/// exercise id; [history] must be sorted ascending.
+double workoutVolumeKg(
+  Iterable<(WorkoutSet, Exercise)> sets, {
+  Map<String, double> shares = const {},
+  List<(DateTime, double)> history = const [],
+}) {
+  var total = 0.0;
+  for (final (s, e) in sets) {
+    if (s.isWarmup) continue;
+    total += setLoadKg(
+      s,
+      name: e.name,
+      category: e.category,
+      share: shares[e.id],
+      history: history,
+    );
+  }
+  return total;
 }
