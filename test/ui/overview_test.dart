@@ -300,6 +300,26 @@ void main() {
       expect(find.text('This week by muscle'), findsOneWidget);
     });
 
+    testWidgets('All keeps a selected empty week instead of trimming it', (
+      t,
+    ) async {
+      await _pump(t, const OverviewScreen());
+      await t.tap(find.text('6M'));
+      await _settle(t);
+      await tapBar(t, 0);
+      final label = find.textContaining('Week of ').evaluate().first;
+      final heading = (label.widget as Text).data!;
+      await t.tap(find.text('All'));
+      await _settle(t);
+      expect(t.takeException(), isNull);
+      expect(find.text(heading), findsOneWidget);
+      expect(find.text('0 kg'), findsOneWidget);
+      final primary = Theme.of(t.element(find.byType(BarChart)))
+          .colorScheme
+          .primary;
+      expect(_rods(t).first.color, primary);
+    });
+
     testWidgets('range change that excludes the week resets it', (t) async {
       await _pump(t, const OverviewScreen());
       await t.tap(find.text('6M'));

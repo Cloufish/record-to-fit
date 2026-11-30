@@ -131,10 +131,14 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
       to: to.subtract(const Duration(days: 1)),
     );
     if (_period == OverviewPeriod.all) {
-      final first = buckets.indexWhere(
+      var first = buckets.indexWhere(
         (b) => b.volumeKg > 0 || b.workouts > 0 || b.durationSeconds > 0,
       );
-      buckets = buckets.sublist(first < 0 ? buckets.length - 1 : first);
+      if (first < 0) first = buckets.length - 1;
+      // Never trim away the selected week, even when it is empty.
+      final picked = buckets.indexWhere((b) => b.weekStart == weekStart);
+      if (picked >= 0 && picked < first) first = picked;
+      buckets = buckets.sublist(first);
     }
     final isThisWeek = weekStart == thisWeek;
     final selectedIndex = buckets.indexWhere((b) => b.weekStart == weekStart);
