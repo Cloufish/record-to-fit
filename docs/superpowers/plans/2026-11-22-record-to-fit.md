@@ -1297,3 +1297,149 @@ Execution order now: 50 → 51 → 52 → 53 → 54 → 45 → 47 → 48 → 49 
 
 ### Task 54: Appearance settings — mode, accent colour, wallpaper colours
 Settings → Appearance: Mode (System default / Light / Dark / Black — Black = dark scheme with surface/background pure #000 and near-black containers); Accent: Teal (default, current seed), Blue, Indigo, Purple, Pink, Red, Orange, Green (ColorScheme.fromSeed per brightness); "Wallpaper colours" option using `dynamic_color` (fallback to chosen accent when unavailable). Stored in settings (`appearance.mode`, `appearance.accent`, `appearance.dynamic`); MaterialApp rebuilds live. Semantic colours unchanged across themes: routine palette, missed red (colorScheme.error stays), trained green fallback, PR gold. Audit for hard-coded colours that break in Black mode (e.g. Colors.white text on surfaces). Tests: settings persist; MaterialApp theme reflects mode/accent; Black mode surface is #000; dynamic falls back when null; routine colours unchanged. Commit `feat: appearance themes`.
+
+
+---
+
+# Addendum 25 — Bodyweight load, reps/seconds switch, learned estimates, isometric volume, past weeks (owner approved 2026-11-30)
+
+**Spec:** `docs/superpowers/specs/2026-11-30-bodyweight-timed-estimates-overview-design.md` (implementers read it; its "Decided details" and "Settled after builder review" sections are binding).
+
+Execution order now: 49 → 42 → 43 → 55 → 56 → 57 → 58 → 59.
+
+## Addendum 25 Global Constraints
+- Load formulas (kg):
+  - bodyweightReps: `share × bw + added`
+  - assisted: `max(0, share × bw − assist)`
+  - non-cardio, non-stretching timed hold: `(share × bw + added) × seconds ÷ 3` as the volume of one set. The hold counts as 1 set.
+  - weightReps: unchanged.
+- Default share is chosen by keywords on the lowercased name, first match wins:
+  - `knee push` 0.50
+  - `push-up|pushup|push up` 0.65
+  - `pull-up|pullup|pull up|chin-up|chinup|chin up|dip|muscle-up|muscle up` 1.00
+  - `inverted row` 0.60
+  - `pistol` 0.85
+  - `squat|lunge` 0.70
+  - `sit-up|situp|crunch` 0.30
+  - anything else 0.70
+- Share override key: `bw.share.<exerciseId>`, a value from 0–1 in steps of 0.05.
+- Body weight is the latest `isBodyWeight` measurement on or before the set's local day. If there is none, use the earliest later one. If there is none at all, load = added only (today's behaviour), and show the hint "Log your body weight to count bodyweight exercises".
+- Heaviest weight and One rep max for bodyweight and assisted exercises keep using the logged added/assist weight. Only volume-type numbers use the load.
+- Estimate:
+  - The base gains 60 s × (exercises − 1).
+  - Snapshot key: `estimate.snap.<workoutId>`.
+  - Ratio key: `estimate.ratio.<routineId>`, a JSON list of the last 5 ratios, kept only if each is within 0.5–3.
+  - Fallback is the pooled median of all stored ratios. Label: "· based on your last N workouts" / "· based on your other workouts".
+- Routine line set type: a nullable `routine_exercises.set_type` column. Add it to the v2 migration if Task 49 has not shipped, otherwise a v3 `addColumn`. Old backups without it restore as null.
+
+## Addendum 25 Review Focus
+- Body weight logged only *after* old workouts: older sets use the earliest later weight, not 0 → test in Task 55.
+- An exercise with both timed and rep sets: charts and records never mix seconds and reps → test in Task 56.
+- An overnight-abandoned workout (ratio > 3) or a 2-minute aborted one (ratio < 0.5) does not enter the ratio list → test in Task 58.
+- Toggling a routine line to Seconds and back restores the previous reps target → test in Task 57.
+- Selecting a past week and then switching the range to one that excludes it falls back to the current week without throwing → test in Task 59.
+
+### Task 55: Bodyweight share and load, isometric volume, muscle volume and Overview
+- **Domain:** `lib/domain/bodyweight_load.dart`:
+  - `double defaultShareFor(String name)` (keyword table above)
+  - `double effectiveLoadKg({required SetType type, required String? category, double? weightKg, int? reps, int? seconds, required double share, double? bodyWeightKg})`, which returns the **set's volume** in kg: load × reps for rep sets, and the hold formula for timed sets. Cardio and stretching timed sets give 0. weightReps returns weight × reps.
+  - `double? bodyWeightOn(DateTime day, List<(DateTime, double)> history)`
+- **Data:**
+  - SettingsRepo: `setShare(String exerciseId, double)` / `watchShares()` returning `Map<String,double>`.
+  - A `bodyWeightHistoryProvider` (stream of the isBodyWeight measurements, converted to kg).
+  - `MuscleSet` gains `setType`, `category`, `seconds` and `loadKg` (precomputed). `volumeKg` returns `loadKg`.
+  - The providers that build MuscleSets (muscle volume, Overview, rangeSets) compute `loadKg` with `effectiveLoadKg`.
+- **UI:**
+  - On the exercise page, a "Body weight share" row under Set type. It is shown for bodyweightReps, assisted and timed types, and is a dropdown from 0–100 % in steps of 5, showing the default when unset.
+  - Overview and the muscle volume screen show the hint when bodyweight-type sets exist in range and the body-weight history is empty.
+- **Tests:**
+  - `defaultShareFor`:
+    - "Knee Push-Up" → 0.5
+    - "Push-Ups" → 0.65
+    - "Pullups" → 1.0
+    - "Pistol Squat" → 0.85 (pistol before squat)
+    - "Plank" → 0.7
+  - Load:
+    - bodyweight 80 kg, share 0.65, 10 reps → 520
+    - +10 kg added on a pull-up at share 1 → 900 for 10 reps
+    - assisted 80 kg bw, 30 kg assistance, share 1, 5 reps → 250
+    - assist above the body weight → 0
+    - plank 45 s, share 0.65, 80 kg → 780 (52 × 15)
+    - cardio timed → 0
+  - `bodyWeightOn`: on/before, earliest-later fallback, empty → null.
+  - No body weight → falls back to added weight only.
+  - Muscle totals include plank kg on the primary muscle.
+  - The share override persists and changes the Overview volume.
+  - The hint is shown and hidden correctly.
+- Commit `feat: bodyweight share counts body weight in volume, holds included`.
+
+### Task 56: Load in workout totals, exercise charts and records; set-type selector
+- **Load:**
+  - The workout total volume (summary, workout detail, calendar day sheet) uses the Task 55 load.
+  - The exercise chart's "Best volume"/"Best set" metrics and the Records "Best set volume" use load-based volume per set.
+  - Heaviest weight and 1RM stay on the logged weight.
+- **Set types:**
+  - Metrics and records group by each set's own `setType`.
+  - When an exercise has sets of more than one type, a chip row (labels via `setTypeLabel`) above the metric chips picks the type. It defaults to the exercise's own type, and its choice is in memory only.
+- **Tests:**
+  - Workout total with a 10-rep push-up at 80 kg bw → 520 kg included.
+  - Mixed plank history (timed 45 s and 20 reps): the timed view shows only seconds, the reps view shows only reps, and records stay separate.
+  - The heaviest-weight chart is unchanged for bodyweight.
+- Commit `feat: body weight in totals, charts and records; set-type selector`.
+
+### Task 57: Reps | Seconds switch in the routine editor and during workouts
+- **Schema:**
+  - Add nullable `setType` (textEnum<SetType>) to `RoutineExercises`, as in Global Constraints.
+  - Regenerate `db.g.dart`.
+  - Write a migration test: an old database with routine rows opens, and `setType` is null.
+  - Add a backup round-trip test: an old backup without the key restores.
+- **Routine editor:**
+  - Each line gets a SegmentedButton "Reps | Seconds".
+  - The effective type is `line.setType ?? exercise.setType`. Seconds means timed; Reps means the exercise's type if it is rep-based, otherwise bodyweightReps.
+  - Switching keeps the other target on the row (`targetReps`/`targetSeconds` are both kept), so switching back restores it.
+  - The estimate uses the effective type.
+- **Workout:**
+  - The session seeds each queued exercise's set type from the routine line.
+  - The set entry gets the same toggle. It changes the in-memory type for that exercise in this workout. Logged sets keep their stored type.
+  - The prefill of reps or seconds follows the type.
+- **Tests:**
+  - Toggle → Seconds → back restores reps 12.
+  - Starting the routine logs timed sets for the toggled line.
+  - The in-workout toggle switches the entry fields, and the next set is stored as timed.
+  - The routine itself is unchanged afterwards.
+- Commit `feat: choose reps or seconds per routine line and during workouts`.
+
+### Task 58: Learned duration estimate
+- **Domain:** `lib/domain/routine_estimate.dart`:
+  - The base adds the 60 s changeover.
+  - `enum EstimateSource { own, others, none }`
+  - `({int seconds, EstimateSource source, int samples}) learnedEstimate(int baseSeconds, List<double> own, List<double> pooled)`, where median scaling uses own if non-empty, else pooled, else ×1.
+  - `List<double> pushRatio(List<double> list, double ratio)`: keeps the last 5 and ignores values outside 0.5–3.
+- **Data/session:**
+  - On start from a routine, store the snapshot.
+  - On finish, compute the ratio, push it, and delete the snapshot.
+  - Deleting a routine deletes its ratio key. Discarding a workout deletes the snapshot.
+  - A one-time idempotent backfill (settings flag `estimate.backfilled`) seeds each routine's ratios from its last 5 finished workouts, using the current lines as the base.
+- **UI:** the routine list and editor show `formatEstimate` + the label ("· based on your last N workouts" / "· based on your other workouts", nothing for none).
+- **Tests:**
+  - base 7740 s with ratios [1.4, 1.46, 1.5] → 7740 × 1.46.
+  - The pooled fallback works.
+  - `pushRatio` ignores 3.4 and 0.3 and keeps the last 5.
+  - The finish flow stores a ratio, and discard stores none.
+  - The backfill runs once.
+  - The changeover adds 60 × (n−1).
+- Commit `feat: duration estimate learns from your own workouts`.
+
+### Task 59: Overview — tap a past week
+- **Behaviour:**
+  - Tapping a bar selects `selectedWeekStart`, held as in-memory state on the Overview, and the selected bar is highlighted.
+  - The summary numbers, body map and "by muscle" list use that week's sets.
+  - The heading reads "Week of d/m", and a "Back to this week" chip appears.
+  - "By muscle" opens the muscle volume screen scoped to that week. Add an optional `weekStart` parameter to that screen.
+  - A selection outside the current range resets to this week.
+- **Tests:**
+  - Tapping week 3 shows that week's volume and the heading.
+  - The chip returns to this week.
+  - Changing the range to one excluding the week resets without error.
+  - The muscle volume screen opened from a past week shows that week's totals.
+- Commit `feat: overview shows any past week`.
