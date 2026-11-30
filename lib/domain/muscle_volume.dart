@@ -20,8 +20,8 @@ class MuscleSet {
     this.isWarmup = false,
     this.setType = SetType.weightReps,
     this.category,
-    double? loadKg,
-  }) : _loadKg = loadKg;
+    this.precomputedKg,
+  });
 
   /// Builds a set with its volume resolved: [share] of [bodyWeightKg] counts
   /// for bodyweight, assisted and timed-hold sets.
@@ -41,7 +41,7 @@ class MuscleSet {
     isWarmup: s.isWarmup,
     setType: s.setType,
     category: e.category,
-    loadKg: effectiveLoadKg(
+    precomputedKg: effectiveLoadKg(
       type: s.setType,
       category: e.category,
       weightKg: s.weightKg,
@@ -62,11 +62,11 @@ class MuscleSet {
   final bool isWarmup;
   final SetType setType;
   final String? category;
-  final double? _loadKg;
+  final double? precomputedKg;
 
   /// Volume of this set in kg, body weight included. Built by [from]; sets
   /// made directly count weight x reps.
-  double get loadKg => _loadKg ?? (weightKg ?? 0) * (reps ?? 0);
+  double get loadKg => precomputedKg ?? (weightKg ?? 0) * (reps ?? 0);
 
   double get volumeKg => loadKg;
 

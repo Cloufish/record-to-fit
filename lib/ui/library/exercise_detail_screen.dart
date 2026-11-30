@@ -177,7 +177,10 @@ class _Body extends ConsumerWidget {
           exerciseId: exercise.id,
           setType: exercise.setType,
         ),
-        ExerciseRecordsCard(exerciseId: exercise.id, setType: exercise.setType),
+        ExerciseRecordsCard(
+          exerciseId: exercise.id,
+          setType: exercise.setType,
+        ),
         if (exercise.instructions.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text('Instructions', style: theme.textTheme.titleMedium),

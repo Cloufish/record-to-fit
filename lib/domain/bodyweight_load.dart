@@ -52,7 +52,7 @@ double effectiveLoadKg({
     case SetType.bodyweightReps:
       return ((bw ?? 0) + w) * (reps ?? 0);
     case SetType.assisted:
-      if (bw == null) return w * (reps ?? 0);
+      if (bw == null) return 0; // assistance alone is not load
       final load = bw - w;
       return (load < 0 ? 0.0 : load) * (reps ?? 0);
     case SetType.timed:
@@ -62,18 +62,22 @@ double effectiveLoadKg({
 }
 
 /// Body weight in force on [day]: the latest entry on or before that day,
-/// else the earliest later one, else null. [history] may be in any order.
+/// else the earliest later one, else null.
+///
+/// [history] must be sorted ascending by date (binary search).
 double? bodyWeightOn(DateTime day, List<(DateTime, double)> history) {
   final d = dayOf(day);
-  (DateTime, double)? before;
-  (DateTime, double)? after;
-  for (final e in history) {
-    final t = dayOf(e.$1);
-    if (!t.isAfter(d)) {
-      if (before == null || !t.isBefore(dayOf(before.$1))) before = e;
-    } else if (after == null || t.isBefore(dayOf(after.$1))) {
-      after = e;
+  // First index whose day is after [d].
+  var lo = 0;
+  var hi = history.length;
+  while (lo < hi) {
+    final mid = (lo + hi) >> 1;
+    if (dayOf(history[mid].$1).isAfter(d)) {
+      hi = mid;
+    } else {
+      lo = mid + 1;
     }
   }
-  return (before ?? after)?.$2;
+  if (lo > 0) return history[lo - 1].$2;
+  return history.isEmpty ? null : history.first.$2;
 }

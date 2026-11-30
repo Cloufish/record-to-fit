@@ -202,7 +202,8 @@ final bodyWeightHistoryProvider = StreamProvider<List<(DateTime, double)>>((
       .asyncMap((_) async {
         final types = await db.select(db.measurementTypes).get();
         final id = types.where((t) => t.isBodyWeight).firstOrNull?.id;
-        return repo.valueSeries(id);
+        final series = await repo.valueSeries(id);
+        return [...series]..sort((a, b) => a.$1.compareTo(b.$1));
       });
 });
 

@@ -68,12 +68,15 @@ void main() {
     test('weightReps is weight x reps', () {
       expect(_load(SetType.weightReps, w: 100, reps: 5, bw: 80), 500);
     });
-    test('no body weight falls back to added weight only', () {
-      expect(_load(SetType.bodyweightReps, w: 10, reps: 10), 100);
-      expect(_load(SetType.bodyweightReps, reps: 10), 0);
-      expect(_load(SetType.timed, cat: 'strength', w: 6, secs: 30), 60);
-      expect(_load(SetType.assisted, w: 30, reps: 5), 150);
-    });
+    test(
+      'no body weight falls back to added weight only, assisted gives 0',
+      () {
+        expect(_load(SetType.bodyweightReps, w: 10, reps: 10), 100);
+        expect(_load(SetType.bodyweightReps, reps: 10), 0);
+        expect(_load(SetType.timed, cat: 'strength', w: 6, secs: 30), 60);
+        expect(_load(SetType.assisted, w: 30, reps: 5), 0);
+      },
+    );
   });
 
   group('bodyWeightOn', () {
@@ -85,7 +88,7 @@ void main() {
     test('latest on or before the day', () {
       expect(bodyWeightOn(DateTime(2026, 11, 10, 23), h), 80);
       expect(bodyWeightOn(DateTime(2026, 11, 15), h), 80);
-      expect(bodyWeightOn(DateTime(2026, 12, 1), h.reversed.toList()), 79);
+      expect(bodyWeightOn(DateTime(2026, 12, 1), h), 79);
     });
     test('earliest later entry when none before', () {
       expect(bodyWeightOn(DateTime(2026, 10, 1), h), 82);
