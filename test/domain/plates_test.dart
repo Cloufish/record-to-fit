@@ -166,4 +166,34 @@ void main() {
     expect(PlateConfig.decodeInventory('5:0'), isNull);
     expect(PlateConfig.decodeInventory(''), isEmpty);
   });
+
+  test('an 8000 kg target with 10x10 stock returns fast, at or below', () {
+    final inv = {for (var i = 1; i <= 10; i++) i * 1.25: 10};
+    final sw = Stopwatch()..start();
+    final s = kgSolve(8000, inv: inv)!;
+    expect(sw.elapsedMilliseconds, lessThan(1000));
+    expect(s.totalKg, lessThanOrEqualTo(8000));
+  });
+
+  test('awkward sizes with no common factor stay bounded and below target', () {
+    final inv = {for (var i = 1; i <= 10; i++) i * 1.37 + 0.01: 10};
+    final sw = Stopwatch()..start();
+    final s = kgSolve(8000, inv: inv)!;
+    expect(sw.elapsedMilliseconds, lessThan(2000));
+    expect(s.totalKg, lessThanOrEqualTo(8000));
+  });
+
+  test('GCD scaling gives the same answers on 1.25-multiple plates', () {
+    // Per side 30.625 -> best at or below with {25,5,2.5,1.25}: 30 (25 + 5).
+    final s = kgSolve(81.25, inv: {25: 1, 5: 1, 2.5: 1, 1.25: 1})!;
+    expect(s.perSide, [25, 5]);
+    expect(s.totalKg, 80);
+    final exact = kgSolve(87.5, inv: {25: 1, 5: 1, 2.5: 1, 1.25: 1})!;
+    expect(exact.perSide, [25, 5, 2.5, 1.25]);
+    expect(exact.exact, isTrue);
+  });
+
+  test('decode drops sizes below the 0.25 minimum', () {
+    expect(PlateConfig.decodeInventory('0.1:3,0.25:2'), {0.25: 2});
+  });
 }

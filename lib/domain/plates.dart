@@ -81,7 +81,7 @@ class PlateConfig {
       final pairs = int.tryParse(kv[1]);
       if (size == null || !size.isFinite || size <= 0) return null;
       if (pairs == null || pairs < 1) return null;
-      if ((size * 100).round() <= 0) continue;
+      if (size < minPlate) continue;
       if (out.length >= maxSizes && !out.containsKey(size)) continue;
       out[size] = pairs > maxPairs ? maxPairs : pairs;
     }
@@ -195,22 +195,34 @@ PlateSolution? platesFor(
 /// fast at 10 sizes x 10 pairs. Null when the table would be unreasonably
 /// big (the caller keeps its greedy, still at-or-below, answer).
 List<int>? _bestAtOrBelow(List<({int size, int pairs})> sizes, int limit) {
-  final stock = sizes.fold<int>(0, (a, s) => a + s.size * s.pairs);
-  final top = limit < stock ? limit : stock;
+  // Every reachable sum is a multiple of the sizes' GCD, so work in those
+  // units: the table shrinks by that factor.
+  var g = 0;
+  for (final e in sizes) {
+    g = g == 0 ? e.size : g.gcd(e.size);
+  }
+  if (g == 0) return null;
+  final unitSizes = [for (final e in sizes) e.size ~/ g];
+  final stock = Iterable.generate(sizes.length)
+      .fold<int>(0, (a, i) => a + unitSizes[i] * sizes[i].pairs);
+  final cap = limit ~/ g;
+  final top = cap < stock ? cap : stock;
   final items = [
     for (var i = 0; i < sizes.length; i++)
       for (var k = 0; k < sizes[i].pairs; k++) i,
   ];
-  if (items.length * (top + 1) > 40000000) return null;
+  final width = top + 1;
+  if (items.length * width > 2000000) return null;
   const inf = 1 << 30;
-  final plates = List<int>.filled(top + 1, inf)..[0] = 0;
-  final took = [for (final _ in items) Uint8List(top + 1)];
+  final plates = Int32List(width)..fillRange(1, width, inf);
+  final took = Uint8List(items.length * width);
   for (var j = 0; j < items.length; j++) {
-    final size = sizes[items[j]].size;
+    final size = unitSizes[items[j]];
+    final row = j * width;
     for (var s = top; s >= size; s--) {
       if (plates[s - size] + 1 <= plates[s]) {
         plates[s] = plates[s - size] + 1;
-        took[j][s] = 1;
+        took[row + s] = 1;
       }
     }
   }
@@ -221,9 +233,9 @@ List<int>? _bestAtOrBelow(List<({int size, int pairs})> sizes, int limit) {
   final counts = List<int>.filled(sizes.length, 0);
   var s = best;
   for (var j = items.length - 1; j >= 0; j--) {
-    if (took[j][s] == 1) {
+    if (took[j * width + s] == 1) {
       counts[items[j]]++;
-      s -= sizes[items[j]].size;
+      s -= unitSizes[items[j]];
     }
   }
   return counts;

@@ -91,20 +91,30 @@ class SetEntryState extends State<SetEntry> {
   }
 
   /// The plate line for the typed weight, or null when it should be hidden.
+  String? _plateKey;
+  String? _plateText;
+
   String? get _plateLine {
     final config = widget.plates;
     final v = _parse(_weight.text);
     if (config == null || !_hasWeight || v == null) return null;
     final bar = widget.ezBar ? config.ezBarWeight : config.barWeight;
-    return plateLine(
-      platesFor(
-        toKg(v, widget.unit),
-        barKg: toKg(bar, widget.unit),
-        inventory: config.inventory,
-        unit: widget.unit,
-      ),
-      widget.unit,
-    );
+    // Rebuilds with the same inputs reuse the last answer.
+    final key =
+        '$v|$bar|${widget.unit.name}|${PlateConfig.encodeInventory(config.inventory)}';
+    if (key != _plateKey) {
+      _plateKey = key;
+      _plateText = plateLine(
+        platesFor(
+          toKg(v, widget.unit),
+          barKg: toKg(bar, widget.unit),
+          inventory: config.inventory,
+          unit: widget.unit,
+        ),
+        widget.unit,
+      );
+    }
+    return _plateText;
   }
 
   bool get _hasWeight => widget.type != SetType.timed;
