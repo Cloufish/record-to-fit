@@ -36,7 +36,10 @@ String _sets(double v) {
 
 /// Volume per muscle for a period: kg and sets bars scaled to the top muscle.
 class MuscleVolumeScreen extends ConsumerStatefulWidget {
-  const MuscleVolumeScreen({super.key});
+  const MuscleVolumeScreen({super.key, this.weekStart});
+
+  /// Monday of a single week to show instead of the period selector.
+  final DateTime? weekStart;
 
   @override
   ConsumerState<MuscleVolumeScreen> createState() => _MuscleVolumeScreenState();
@@ -49,10 +52,10 @@ class _MuscleVolumeScreenState extends ConsumerState<MuscleVolumeScreen> {
   Widget build(BuildContext context) {
     final unit = ref.watch(weightUnitProvider).value ?? WeightUnit.kg;
     final thisWeek = mondayOf(ref.watch(workoutClockProvider)());
-    final range = (
-      addDays(thisWeek, -7 * _period.weeksBack),
-      addDays(thisWeek, 7),
-    );
+    final week = widget.weekStart;
+    final range = week != null
+        ? (week, addDays(week, 7))
+        : (addDays(thisWeek, -7 * _period.weeksBack), addDays(thisWeek, 7));
     final sets = ref.watch(rangeSetsProvider(range));
 
     return Scaffold(
@@ -61,14 +64,20 @@ class _MuscleVolumeScreenState extends ConsumerState<MuscleVolumeScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: SegmentedButton<MusclePeriod>(
-              segments: [
-                for (final p in MusclePeriod.values)
-                  ButtonSegment(value: p, label: Text(p.label)),
-              ],
-              selected: {_period},
-              onSelectionChanged: (s) => setState(() => _period = s.first),
-            ),
+            child: week != null
+                ? Text(
+                    'Week of ${week.day}/${week.month}',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  )
+                : SegmentedButton<MusclePeriod>(
+                    segments: [
+                      for (final p in MusclePeriod.values)
+                        ButtonSegment(value: p, label: Text(p.label)),
+                    ],
+                    selected: {_period},
+                    onSelectionChanged: (s) =>
+                        setState(() => _period = s.first),
+                  ),
           ),
           Expanded(
             child: sets.when(

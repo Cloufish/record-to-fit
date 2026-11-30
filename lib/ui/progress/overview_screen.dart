@@ -48,6 +48,10 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
   OverviewPeriod get _period => ref.read(progressRangeProvider);
   OverviewMetric _metric = OverviewMetric.volume;
 
+  /// Monday of the tapped past week; null means the current week. In memory
+  /// only, so reopening the screen starts on this week.
+  DateTime? _selectedWeek;
+
   double _value(WeekBucket b, WeightUnit unit) => switch (_metric) {
     OverviewMetric.volume => toDisplay(b.volumeKg, unit),
     OverviewMetric.duration => b.durationSeconds / 60,
@@ -73,7 +77,23 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     final to = addDays(thisWeek, 7);
     final sets = ref.watch(rangeSetsProvider((from, to)));
     final workouts = ref.watch(rangeWorkoutsProvider((from, to)));
-    final week = ref.watch(rangeSetsProvider((thisWeek, to)));
+    // A selection the range no longer reaches falls back to this week.
+    final picked = _selectedWeek;
+    final selected =
+        picked != null && !picked.isBefore(from) && picked != thisWeek
+        ? picked
+        : null;
+    if (picked != null && selected == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _selectedWeek == picked) {
+          setState(() => _selectedWeek = null);
+        }
+      });
+    }
+    final weekStart = selected ?? thisWeek;
+    final week = ref.watch(
+      rangeSetsProvider((weekStart, addDays(weekStart, 7))),
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Overview')),
@@ -82,6 +102,7 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
               context,
               unit,
               thisWeek,
+              weekStart,
               from,
               to,
               sets.value!,
@@ -96,6 +117,7 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     BuildContext context,
     WeightUnit unit,
     DateTime thisWeek,
+    DateTime weekStart,
     DateTime from,
     DateTime to,
     List<MuscleSet> sets,
@@ -114,7 +136,13 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
       );
       buckets = buckets.sublist(first < 0 ? buckets.length - 1 : first);
     }
-    final current = buckets.last;
+    final isThisWeek = weekStart == thisWeek;
+    final selectedIndex = buckets.indexWhere((b) => b.weekStart == weekStart);
+    final current =
+        buckets[selectedIndex < 0 ? buckets.length - 1 : selectedIndex];
+    final weekLabel = isThisWeek
+        ? 'This week'
+        : 'Week of ${weekStart.day}/${weekStart.month}';
     final theme = Theme.of(context);
     final totals = muscleTotals(weekSets);
     var intensity = normalizedIntensity({
@@ -126,9 +154,12 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
         for (final e in totals.entries) e.key: e.value.sets,
       });
     }
-    void openMuscles() => Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const MuscleVolumeScreen()));
+    void openMuscles() => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            MuscleVolumeScreen(weekStart: isThisWeek ? null : weekStart),
+      ),
+    );
 
     return ListView(
       padding: withBottomInset(context, const EdgeInsets.all(16)),
@@ -153,7 +184,16 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
         ),
         const SizedBox(height: 16),
         BodyWeightHint(sets: sets),
-        Text('This week', style: theme.textTheme.labelLarge),
+        Row(
+          children: [
+            Expanded(child: Text(weekLabel, style: theme.textTheme.labelLarge)),
+            if (!isThisWeek)
+              ActionChip(
+                label: const Text('Back to this week'),
+                onPressed: () => setState(() => _selectedWeek = null),
+              ),
+          ],
+        ),
         Text(
           _text(current, unit),
           key: const Key('overview-header'),
@@ -169,10 +209,17 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
             color: theme.colorScheme.primary,
             dim: theme.colorScheme.primary.withValues(alpha: 0.45),
             wholeNumbers: _metric == OverviewMetric.workouts,
+            selectedIndex: selectedIndex < 0
+                ? buckets.length - 1
+                : selectedIndex,
+            onSelect: (i) => setState(() {
+              final w = buckets[i].weekStart;
+              _selectedWeek = w == thisWeek ? null : w;
+            }),
           ),
         ),
         const SizedBox(height: 24),
-        Text('This week by muscle', style: theme.textTheme.titleMedium),
+        Text('$weekLabel by muscle', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
         InkWell(
           onTap: openMuscles,
@@ -197,8 +244,15 @@ class _Bars extends StatelessWidget {
     required this.textOf,
     required this.color,
     required this.dim,
+    required this.selectedIndex,
+    required this.onSelect,
     this.wholeNumbers = false,
   });
+
+  /// The bar shown in the primary colour; the current week is outlined when
+  /// another week is selected so the two stay distinguishable.
+  final int selectedIndex;
+  final void Function(int index) onSelect;
 
   final List<WeekBucket> buckets;
   final double Function(WeekBucket) valueOf;
@@ -257,6 +311,14 @@ class _Bars extends StatelessWidget {
           ),
         ),
         barTouchData: BarTouchData(
+          // Tapping above a short bar still counts as tapping its week.
+          touchExtraThreshold: const EdgeInsets.fromLTRB(4, 400, 4, 4),
+          touchCallback: (event, response) {
+            final spot = response?.spot;
+            if (event is FlTapUpEvent && spot != null) {
+              onSelect(spot.touchedBarGroupIndex);
+            }
+          },
           touchTooltipData: BarTouchTooltipData(
             getTooltipItem: (group, _, rod, _) {
               final b = buckets[group.x];
@@ -274,8 +336,11 @@ class _Bars extends StatelessWidget {
               barRods: [
                 BarChartRodData(
                   toY: valueOf(buckets[i]),
-                  color: i == last ? color : dim,
+                  color: i == selectedIndex ? color : dim,
                   width: buckets.length > 30 ? 4 : 10,
+                  borderSide: i == last && i != selectedIndex
+                      ? BorderSide(color: color, width: 1.5)
+                      : BorderSide.none,
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(3),
                   ),

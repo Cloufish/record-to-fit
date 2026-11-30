@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind, TapUpDetails;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -241,6 +242,90 @@ void main() {
     });
   });
 
+  group('Overview past week', () {
+    Future<void> tapBar(WidgetTester t, int i) async {
+      final data = t.widget<BarChart>(find.byType(BarChart)).data;
+      final group = data.barGroups[i];
+      data.barTouchData.touchCallback!(
+        FlTapUpEvent(TapUpDetails(kind: PointerDeviceKind.touch)),
+        BarTouchResponse(
+          touchLocation: Offset.zero,
+          touchChartCoordinate: Offset.zero,
+          spot: BarTouchedSpot(
+            group,
+            i,
+            group.barRods.single,
+            0,
+            null,
+            -1,
+            FlSpot(i.toDouble(), group.barRods.single.toY),
+            Offset.zero,
+          ),
+        ),
+      );
+      await _settle(t);
+    }
+
+    testWidgets('tapping last week shows its numbers, heading and chip', (
+      t,
+    ) async {
+      await _pump(t, const OverviewScreen());
+      await tapBar(t, 11);
+      expect(find.text('Week of 16/11'), findsOneWidget);
+      expect(find.text('Week of 16/11 by muscle'), findsOneWidget);
+      expect(find.text('600 kg'), findsOneWidget);
+      expect(find.text('Back to this week'), findsOneWidget);
+      final maps = t.widgetList<BodyMap>(find.byType(BodyMap)).toList();
+      expect(maps.first.intensity[Muscle.chest], 1);
+      expect(maps.first.intensity.containsKey(Muscle.quadriceps), false);
+      final rods = _rods(t);
+      final primary = Theme.of(t.element(find.byType(BarChart)))
+          .colorScheme
+          .primary;
+      expect(rods[11].color, primary);
+      expect(rods[12].color, isNot(primary));
+      expect(rods[12].borderSide.width, greaterThan(0));
+      // the chart itself keeps every week
+      expect(rods.length, 13);
+      expect(rods.last.toY, 2500);
+    });
+
+    testWidgets('the chip returns to this week', (t) async {
+      await _pump(t, const OverviewScreen());
+      await tapBar(t, 11);
+      await t.tap(find.text('Back to this week'));
+      await _settle(t);
+      expect(find.text('Back to this week'), findsNothing);
+      expect(find.text('2 500 kg'), findsOneWidget);
+      expect(find.text('This week by muscle'), findsOneWidget);
+    });
+
+    testWidgets('range change that excludes the week resets it', (t) async {
+      await _pump(t, const OverviewScreen());
+      await t.tap(find.text('6M'));
+      await _settle(t);
+      await tapBar(t, 0);
+      expect(find.text('Back to this week'), findsOneWidget);
+      await t.tap(find.text('3M'));
+      await _settle(t);
+      expect(t.takeException(), isNull);
+      expect(find.text('Back to this week'), findsNothing);
+      expect(find.text('2 500 kg'), findsOneWidget);
+    });
+
+    testWidgets('muscle volume opened from a past week shows that week', (
+      t,
+    ) async {
+      await _pump(t, const OverviewScreen());
+      await tapBar(t, 11);
+      await t.tap(find.byType(BodyMap).first);
+      await _settle(t);
+      expect(find.byType(MuscleVolumeScreen), findsOneWidget);
+      expect(find.text('600 kg'), findsWidgets);
+      expect(find.text('2 000 kg'), findsNothing);
+      expect(find.text('Last 4 weeks'), findsNothing);
+    });
+  });
   group('Muscle volume', () {
     testWidgets('rows sorted by kg then sets, bars scaled to the top', (
       t,
