@@ -10,6 +10,7 @@ import '../domain/appearance.dart';
 import '../domain/popularity.dart';
 import '../domain/routine_phase.dart';
 import '../domain/streak.dart';
+import 'achievement_service.dart';
 import 'db.dart';
 import 'exercise_repo.dart';
 import 'measurement_repo.dart';
@@ -186,4 +187,49 @@ final trackRpeProvider = StreamProvider<bool>(
 
 final appearanceProvider = StreamProvider<Appearance>(
   (ref) => ref.watch(settingsRepoProvider).watchAppearance(),
+);
+
+final achievementServiceProvider = Provider<AchievementService>(
+  (ref) => AchievementService(
+    settings: ref.watch(settingsRepoProvider),
+    workouts: ref.watch(workoutRepoProvider),
+    measurements: ref.watch(measurementRepoProvider),
+    plan: ref.watch(planRepoProvider),
+    phaseTags: () => ref.read(routinePhaseTagsProvider.future),
+    now: ref.watch(workoutClockProvider),
+  ),
+);
+
+/// Every achievement with progress and earned date; backfills stored dates on
+/// first use and refreshes when workouts, measurements or the plan change.
+/// Emits once, then whenever anything achievements are computed from changes.
+Stream<void> _achievementInputChanges(AppDatabase db) async* {
+  yield null;
+  await for (final _ in db.tableUpdates(
+    TableUpdateQuery.onAllTables([
+      db.planVersions,
+      db.planVersionDays,
+      db.dayOverrides,
+      db.workouts,
+      db.workoutSets,
+      db.measurements,
+      db.measurementTypes,
+    ]),
+  )) {
+    yield null;
+  }
+}
+
+/// Every achievement with progress and earned date; backfills stored dates on
+/// first use and refreshes when workouts, measurements or the plan change.
+final achievementsProvider = StreamProvider.autoDispose<List<AchievementState>>(
+  (ref) async* {
+    final service = ref.watch(achievementServiceProvider);
+    await service.backfillIfNeeded();
+    await for (final _ in _achievementInputChanges(
+      ref.watch(databaseProvider),
+    )) {
+      yield await service.load();
+    }
+  },
 );

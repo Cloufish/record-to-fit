@@ -444,6 +444,38 @@ class SettingsRepo {
 
   Future<void> setLockSetupSeen() => _put(_lockSetupKey, 'true');
 
+  static const _achievementPrefix = 'achievement.';
+  static const _achievementsBackfilledKey = 'achievements_backfilled';
+
+  /// Earned dates by achievement id; each is stored under `achievement.<id>`
+  /// as an ISO date and never removed.
+  Future<Map<String, DateTime>> achievementDates() async {
+    final out = <String, DateTime>{};
+    for (final e in (await _all()).entries) {
+      if (!e.key.startsWith(_achievementPrefix)) continue;
+      final d = DateTime.tryParse(e.value);
+      if (d != null) out[e.key.substring(_achievementPrefix.length)] = d;
+    }
+    return out;
+  }
+
+  Future<void> setAchievementDates(Map<String, DateTime> dates) => _putAll({
+    for (final e in dates.entries)
+      '$_achievementPrefix${e.key}': _isoDate(e.value),
+  });
+
+  static String _isoDate(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  /// Whether the one-time achievement backfill has run.
+  Future<bool> achievementsBackfilled() async =>
+      (await _all())[_achievementsBackfilledKey] == 'true';
+
+  Future<void> setAchievementsBackfilled() =>
+      _put(_achievementsBackfilledKey, 'true');
+
   static const _setSecondsKey = 'estimate.setSeconds';
   static const defaultSetSeconds = 30;
   static const minSetSeconds = 5;
