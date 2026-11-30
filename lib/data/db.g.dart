@@ -1140,6 +1140,15 @@ class $RoutineExercisesTable extends RoutineExercises
     requiredDuringInsert: true,
   );
   @override
+  late final GeneratedColumnWithTypeConverter<SetType?, String> setType =
+      GeneratedColumn<String>(
+        'set_type',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<SetType?>($RoutineExercisesTable.$convertersetTypen);
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     routineId,
@@ -1150,6 +1159,7 @@ class $RoutineExercisesTable extends RoutineExercises
     targetWeightKg,
     targetSeconds,
     restSeconds,
+    setType,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1278,6 +1288,12 @@ class $RoutineExercisesTable extends RoutineExercises
         DriftSqlType.int,
         data['${effectivePrefix}rest_seconds'],
       )!,
+      setType: $RoutineExercisesTable.$convertersetTypen.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}set_type'],
+        ),
+      ),
     );
   }
 
@@ -1285,6 +1301,11 @@ class $RoutineExercisesTable extends RoutineExercises
   $RoutineExercisesTable createAlias(String alias) {
     return $RoutineExercisesTable(attachedDatabase, alias);
   }
+
+  static JsonTypeConverter2<SetType, String, String> $convertersetType =
+      const EnumNameConverter<SetType>(SetType.values);
+  static JsonTypeConverter2<SetType?, String?, String?> $convertersetTypen =
+      JsonTypeConverter2.asNullable($convertersetType);
 }
 
 class RoutineExercise extends DataClass implements Insertable<RoutineExercise> {
@@ -1297,6 +1318,10 @@ class RoutineExercise extends DataClass implements Insertable<RoutineExercise> {
   final double? targetWeightKg;
   final int? targetSeconds;
   final int restSeconds;
+
+  /// Per-line override of the exercise's set type (reps or seconds); null
+  /// means use the exercise's own type. Added in schema 3.
+  final SetType? setType;
   const RoutineExercise({
     required this.id,
     required this.routineId,
@@ -1307,6 +1332,7 @@ class RoutineExercise extends DataClass implements Insertable<RoutineExercise> {
     this.targetWeightKg,
     this.targetSeconds,
     required this.restSeconds,
+    this.setType,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1326,6 +1352,11 @@ class RoutineExercise extends DataClass implements Insertable<RoutineExercise> {
       map['target_seconds'] = Variable<int>(targetSeconds);
     }
     map['rest_seconds'] = Variable<int>(restSeconds);
+    if (!nullToAbsent || setType != null) {
+      map['set_type'] = Variable<String>(
+        $RoutineExercisesTable.$convertersetTypen.toSql(setType),
+      );
+    }
     return map;
   }
 
@@ -1346,6 +1377,9 @@ class RoutineExercise extends DataClass implements Insertable<RoutineExercise> {
           ? const Value.absent()
           : Value(targetSeconds),
       restSeconds: Value(restSeconds),
+      setType: setType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(setType),
     );
   }
 
@@ -1364,6 +1398,9 @@ class RoutineExercise extends DataClass implements Insertable<RoutineExercise> {
       targetWeightKg: serializer.fromJson<double?>(json['targetWeightKg']),
       targetSeconds: serializer.fromJson<int?>(json['targetSeconds']),
       restSeconds: serializer.fromJson<int>(json['restSeconds']),
+      setType: $RoutineExercisesTable.$convertersetTypen.fromJson(
+        serializer.fromJson<String?>(json['setType']),
+      ),
     );
   }
   @override
@@ -1379,6 +1416,9 @@ class RoutineExercise extends DataClass implements Insertable<RoutineExercise> {
       'targetWeightKg': serializer.toJson<double?>(targetWeightKg),
       'targetSeconds': serializer.toJson<int?>(targetSeconds),
       'restSeconds': serializer.toJson<int>(restSeconds),
+      'setType': serializer.toJson<String?>(
+        $RoutineExercisesTable.$convertersetTypen.toJson(setType),
+      ),
     };
   }
 
@@ -1392,6 +1432,7 @@ class RoutineExercise extends DataClass implements Insertable<RoutineExercise> {
     Value<double?> targetWeightKg = const Value.absent(),
     Value<int?> targetSeconds = const Value.absent(),
     int? restSeconds,
+    Value<SetType?> setType = const Value.absent(),
   }) => RoutineExercise(
     id: id ?? this.id,
     routineId: routineId ?? this.routineId,
@@ -1406,6 +1447,7 @@ class RoutineExercise extends DataClass implements Insertable<RoutineExercise> {
         ? targetSeconds.value
         : this.targetSeconds,
     restSeconds: restSeconds ?? this.restSeconds,
+    setType: setType.present ? setType.value : this.setType,
   );
   RoutineExercise copyWithCompanion(RoutineExercisesCompanion data) {
     return RoutineExercise(
@@ -1430,6 +1472,7 @@ class RoutineExercise extends DataClass implements Insertable<RoutineExercise> {
       restSeconds: data.restSeconds.present
           ? data.restSeconds.value
           : this.restSeconds,
+      setType: data.setType.present ? data.setType.value : this.setType,
     );
   }
 
@@ -1444,7 +1487,8 @@ class RoutineExercise extends DataClass implements Insertable<RoutineExercise> {
           ..write('targetReps: $targetReps, ')
           ..write('targetWeightKg: $targetWeightKg, ')
           ..write('targetSeconds: $targetSeconds, ')
-          ..write('restSeconds: $restSeconds')
+          ..write('restSeconds: $restSeconds, ')
+          ..write('setType: $setType')
           ..write(')'))
         .toString();
   }
@@ -1460,6 +1504,7 @@ class RoutineExercise extends DataClass implements Insertable<RoutineExercise> {
     targetWeightKg,
     targetSeconds,
     restSeconds,
+    setType,
   );
   @override
   bool operator ==(Object other) =>
@@ -1473,7 +1518,8 @@ class RoutineExercise extends DataClass implements Insertable<RoutineExercise> {
           other.targetReps == this.targetReps &&
           other.targetWeightKg == this.targetWeightKg &&
           other.targetSeconds == this.targetSeconds &&
-          other.restSeconds == this.restSeconds);
+          other.restSeconds == this.restSeconds &&
+          other.setType == this.setType);
 }
 
 class RoutineExercisesCompanion extends UpdateCompanion<RoutineExercise> {
@@ -1486,6 +1532,7 @@ class RoutineExercisesCompanion extends UpdateCompanion<RoutineExercise> {
   final Value<double?> targetWeightKg;
   final Value<int?> targetSeconds;
   final Value<int> restSeconds;
+  final Value<SetType?> setType;
   const RoutineExercisesCompanion({
     this.id = const Value.absent(),
     this.routineId = const Value.absent(),
@@ -1496,6 +1543,7 @@ class RoutineExercisesCompanion extends UpdateCompanion<RoutineExercise> {
     this.targetWeightKg = const Value.absent(),
     this.targetSeconds = const Value.absent(),
     this.restSeconds = const Value.absent(),
+    this.setType = const Value.absent(),
   });
   RoutineExercisesCompanion.insert({
     this.id = const Value.absent(),
@@ -1507,6 +1555,7 @@ class RoutineExercisesCompanion extends UpdateCompanion<RoutineExercise> {
     this.targetWeightKg = const Value.absent(),
     this.targetSeconds = const Value.absent(),
     required int restSeconds,
+    this.setType = const Value.absent(),
   }) : routineId = Value(routineId),
        exerciseId = Value(exerciseId),
        position = Value(position),
@@ -1522,6 +1571,7 @@ class RoutineExercisesCompanion extends UpdateCompanion<RoutineExercise> {
     Expression<double>? targetWeightKg,
     Expression<int>? targetSeconds,
     Expression<int>? restSeconds,
+    Expression<String>? setType,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1533,6 +1583,7 @@ class RoutineExercisesCompanion extends UpdateCompanion<RoutineExercise> {
       if (targetWeightKg != null) 'target_weight_kg': targetWeightKg,
       if (targetSeconds != null) 'target_seconds': targetSeconds,
       if (restSeconds != null) 'rest_seconds': restSeconds,
+      if (setType != null) 'set_type': setType,
     });
   }
 
@@ -1546,6 +1597,7 @@ class RoutineExercisesCompanion extends UpdateCompanion<RoutineExercise> {
     Value<double?>? targetWeightKg,
     Value<int?>? targetSeconds,
     Value<int>? restSeconds,
+    Value<SetType?>? setType,
   }) {
     return RoutineExercisesCompanion(
       id: id ?? this.id,
@@ -1557,6 +1609,7 @@ class RoutineExercisesCompanion extends UpdateCompanion<RoutineExercise> {
       targetWeightKg: targetWeightKg ?? this.targetWeightKg,
       targetSeconds: targetSeconds ?? this.targetSeconds,
       restSeconds: restSeconds ?? this.restSeconds,
+      setType: setType ?? this.setType,
     );
   }
 
@@ -1590,6 +1643,11 @@ class RoutineExercisesCompanion extends UpdateCompanion<RoutineExercise> {
     if (restSeconds.present) {
       map['rest_seconds'] = Variable<int>(restSeconds.value);
     }
+    if (setType.present) {
+      map['set_type'] = Variable<String>(
+        $RoutineExercisesTable.$convertersetTypen.toSql(setType.value),
+      );
+    }
     return map;
   }
 
@@ -1604,7 +1662,8 @@ class RoutineExercisesCompanion extends UpdateCompanion<RoutineExercise> {
           ..write('targetReps: $targetReps, ')
           ..write('targetWeightKg: $targetWeightKg, ')
           ..write('targetSeconds: $targetSeconds, ')
-          ..write('restSeconds: $restSeconds')
+          ..write('restSeconds: $restSeconds, ')
+          ..write('setType: $setType')
           ..write(')'))
         .toString();
   }
@@ -6126,6 +6185,7 @@ typedef $$RoutineExercisesTableCreateCompanionBuilder =
       Value<double?> targetWeightKg,
       Value<int?> targetSeconds,
       required int restSeconds,
+      Value<SetType?> setType,
     });
 typedef $$RoutineExercisesTableUpdateCompanionBuilder =
     RoutineExercisesCompanion Function({
@@ -6138,6 +6198,7 @@ typedef $$RoutineExercisesTableUpdateCompanionBuilder =
       Value<double?> targetWeightKg,
       Value<int?> targetSeconds,
       Value<int> restSeconds,
+      Value<SetType?> setType,
     });
 
 final class $$RoutineExercisesTableReferences
@@ -6227,6 +6288,12 @@ class $$RoutineExercisesTableFilterComposer
     column: $table.restSeconds,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnWithTypeConverterFilters<SetType?, SetType, String> get setType =>
+      $composableBuilder(
+        column: $table.setType,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 
   $$RoutinesTableFilterComposer get routineId {
     final $$RoutinesTableFilterComposer composer = $composerBuilder(
@@ -6319,6 +6386,11 @@ class $$RoutineExercisesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get setType => $composableBuilder(
+    column: $table.setType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$RoutinesTableOrderingComposer get routineId {
     final $$RoutinesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -6406,6 +6478,9 @@ class $$RoutineExercisesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumnWithTypeConverter<SetType?, String> get setType =>
+      $composableBuilder(column: $table.setType, builder: (column) => column);
+
   $$RoutinesTableAnnotationComposer get routineId {
     final $$RoutinesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -6492,6 +6567,7 @@ class $$RoutineExercisesTableTableManager
                 Value<double?> targetWeightKg = const Value.absent(),
                 Value<int?> targetSeconds = const Value.absent(),
                 Value<int> restSeconds = const Value.absent(),
+                Value<SetType?> setType = const Value.absent(),
               }) => RoutineExercisesCompanion(
                 id: id,
                 routineId: routineId,
@@ -6502,6 +6578,7 @@ class $$RoutineExercisesTableTableManager
                 targetWeightKg: targetWeightKg,
                 targetSeconds: targetSeconds,
                 restSeconds: restSeconds,
+                setType: setType,
               ),
           createCompanionCallback:
               ({
@@ -6514,6 +6591,7 @@ class $$RoutineExercisesTableTableManager
                 Value<double?> targetWeightKg = const Value.absent(),
                 Value<int?> targetSeconds = const Value.absent(),
                 required int restSeconds,
+                Value<SetType?> setType = const Value.absent(),
               }) => RoutineExercisesCompanion.insert(
                 id: id,
                 routineId: routineId,
@@ -6524,6 +6602,7 @@ class $$RoutineExercisesTableTableManager
                 targetWeightKg: targetWeightKg,
                 targetSeconds: targetSeconds,
                 restSeconds: restSeconds,
+                setType: setType,
               ),
           withReferenceMapper: (p0) => p0
               .map(

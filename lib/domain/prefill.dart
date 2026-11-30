@@ -20,12 +20,23 @@ String formatRpe(double v) =>
 
 /// Suggested values for the next set: the working set at the same index last
 /// time, else the last working set last time, else the routine target.
+///
+/// With [type], only last-time sets of the same kind (timed or rep-based)
+/// count, so logging a plank as reps does not suggest last time's seconds.
 SetValues prefillFor({
   required int setIndex,
   required List<WorkoutSet> lastSession,
   required RoutineExercise? target,
+  SetType? type,
 }) {
-  final working = lastSession.where((s) => !s.isWarmup).toList();
+  final working = lastSession
+      .where(
+        (s) =>
+            !s.isWarmup &&
+            (type == null ||
+                (s.setType == SetType.timed) == (type == SetType.timed)),
+      )
+      .toList();
   if (working.isNotEmpty) {
     final s = setIndex < working.length ? working[setIndex] : working.last;
     return SetValues(weightKg: s.weightKg, reps: s.reps, seconds: s.seconds);
@@ -106,6 +117,7 @@ class ProgressionHint {
     setIndex: setIndex,
     lastSession: lastSession,
     target: target,
+    type: type,
   );
   ({SetValues values, ProgressionHint? hint}) plain() =>
       (values: base, hint: null);
@@ -117,7 +129,9 @@ class ProgressionHint {
   final timed = type == SetType.timed;
   final goal = timed ? target.targetSeconds : target.targetReps;
   if (goal == null) return plain();
-  final working = lastSession.where((s) => !s.isWarmup).toList();
+  final working = lastSession
+      .where((s) => !s.isWarmup && (s.setType == SetType.timed) == timed)
+      .toList();
   if (working.isEmpty || working.length < target.targetSets) return plain();
   for (final s in working) {
     final done = timed ? s.seconds : s.reps;

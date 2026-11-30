@@ -6,6 +6,7 @@ import '../data/db.dart';
 import '../data/providers.dart';
 import '../platform/reminder_scheduler.dart';
 import 'prefill.dart';
+import 'set_type.dart';
 
 const _defaultPlannedSets = 3;
 const _defaultRestSeconds = 90;
@@ -17,6 +18,7 @@ class SessionExercise {
     required this.plannedSets,
     required this.restSeconds,
     this.target,
+    this.typeOverride,
     this.done = const [],
   });
 
@@ -27,6 +29,14 @@ class SessionExercise {
 
   /// Routine target for this exercise, used for prefill (null if ad hoc).
   final RoutineExercise? target;
+
+  /// How this exercise is logged in this workout when it differs from the
+  /// exercise's own type (seeded from the routine line, changed by the
+  /// Reps | Seconds toggle). Never written back to the routine or exercise.
+  final SetType? typeOverride;
+
+  /// The set type new sets of this exercise are logged with.
+  SetType get type => typeOverride ?? exercise.setType;
 
   /// Every set logged so far, warm-ups included, in completion order.
   final List<WorkoutSet> done;
@@ -41,8 +51,19 @@ class SessionExercise {
         plannedSets: plannedSets ?? this.plannedSets,
         restSeconds: restSeconds,
         target: target,
+        typeOverride: typeOverride,
         done: done ?? this.done,
       );
+
+  SessionExercise withType(SetType t) => SessionExercise(
+    exercise: exercise,
+    order: order,
+    plannedSets: plannedSets,
+    restSeconds: restSeconds,
+    target: target,
+    typeOverride: t,
+    done: done,
+  );
 }
 
 class WorkoutSessionState {
@@ -160,7 +181,14 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
             if (s.exerciseOrder == i && s.exerciseId == ex.id) s,
         ];
         used.addAll(done.map((s) => s.id));
-        exercises.add(_fromItem(item, ex, i).copyWith(done: done));
+        var seeded = _fromItem(item, ex, i).copyWith(done: done);
+        // A toggle made earlier in this workout survives a restart through
+        // the sets it logged.
+        final lastType = done.lastOrNull?.setType;
+        if (lastType != null && lastType != seeded.type) {
+          seeded = seeded.withType(lastType);
+        }
+        exercises.add(seeded);
       }
     }
     // Exercises added ad hoc during the workout, in their logged order.
@@ -223,7 +251,7 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
         exerciseId: cur.exercise.id,
         exerciseOrder: cur.order,
         setIndex: setIndex,
-        setType: cur.exercise.setType,
+        setType: cur.type,
         weightKg: Value(v.weightKg),
         reps: Value(v.reps),
         seconds: Value(v.seconds),
@@ -238,7 +266,7 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
       exerciseId: cur.exercise.id,
       exerciseOrder: cur.order,
       setIndex: setIndex,
-      setType: cur.exercise.setType,
+      setType: cur.type,
       weightKg: v.weightKg,
       reps: v.reps,
       seconds: v.seconds,
@@ -364,6 +392,15 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     state = state.copyWith(exercises: list);
   }
 
+  /// Logs the current exercise as [type] for the rest of this workout.
+  /// Sets already logged keep their stored type; the routine is untouched.
+  void setCurrentType(SetType type) {
+    final cur = state.current;
+    if (cur == null || cur.type == type) return;
+    final list = [...state.exercises]..[cur.order] = cur.withType(type);
+    state = state.copyWith(exercises: list);
+  }
+
   /// Adds one more planned set to the current exercise.
   void addSet() {
     final cur = state.current;
@@ -443,5 +480,6 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
         plannedSets: item.targetSets,
         restSeconds: item.restSeconds,
         target: item,
+        typeOverride: item.setType,
       );
 }

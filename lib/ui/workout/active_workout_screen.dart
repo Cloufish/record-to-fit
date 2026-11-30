@@ -28,6 +28,7 @@ import 'set_entry.dart';
 import 'start_workout.dart';
 import 'workout_providers.dart';
 import '../common/insets.dart';
+import '../common/reps_seconds_toggle.dart';
 
 /// The optional celebrations after a finished workout: the streak milestone
 /// first, then the achievements card.
@@ -569,7 +570,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
                 setIndex: setIndex,
                 lastSession: sets,
                 target: cur.target,
-                type: cur.exercise.setType,
+                type: cur.type,
                 category: cur.exercise.category,
                 settings: progression,
                 unit: unit,
@@ -583,6 +584,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
                       setIndex: setIndex,
                       lastSession: sets,
                       target: cur.target,
+                      type: cur.type,
                     );
               final values = previous == null
                   ? base
@@ -595,13 +597,27 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Center(
+                      child: RepsSecondsToggle(
+                        key: const Key('set-type-toggle'),
+                        exerciseType: cur.exercise.setType,
+                        value: cur.type,
+                        enabled: !_busy,
+                        onChanged: ref
+                            .read(workoutSessionProvider.notifier)
+                            .setCurrentType,
+                      ),
+                    ),
+                  ),
                   SetEntry(
                     // A changed carried weight reaches an untouched weight field
                     // via didUpdateWidget; typed values are never reseeded.
                     key: _entryKeyFor(
-                      '${cur.order}-${cur.done.length}-${unit.name}',
+                      '${cur.order}-${cur.done.length}-${unit.name}-${cur.type.name}',
                     ),
-                    type: cur.exercise.setType,
+                    type: cur.type,
                     unit: unit,
                     busy: _busy,
                     locked: showRest,

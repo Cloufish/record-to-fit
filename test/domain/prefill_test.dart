@@ -38,8 +38,14 @@ void main() {
   });
   test('prefill skips warm-ups and falls back to last working set', () {
     final last = [s(0, 40, 10, warmup: true), s(1, 80, 8)];
-    expect(prefillFor(setIndex: 0, lastSession: last, target: null).weightKg, 80);
-    expect(prefillFor(setIndex: 5, lastSession: last, target: null).weightKg, 80);
+    expect(
+      prefillFor(setIndex: 0, lastSession: last, target: null).weightKg,
+      80,
+    );
+    expect(
+      prefillFor(setIndex: 5, lastSession: last, target: null).weightKg,
+      80,
+    );
   });
   test('prefill falls back to routine target', () {
     final v = prefillFor(
@@ -186,24 +192,27 @@ void main() {
       );
     });
 
-    test('no hint for cardio even when the target was met; long goals use m:ss', () {
-      final met = [ts(0, 600), ts(1, 600), ts(2, 600)];
-      final r = run(
-        met,
-        t(seconds: 600),
-        type: SetType.timed,
-        category: 'cardio',
-      );
-      expect(r.hint, isNull);
-      expect(r.values.seconds, 600);
-      final plank = run(
-        [ts(0, 90), ts(1, 90), ts(2, 90)],
-        t(seconds: 90),
-        type: SetType.timed,
-        category: 'strength',
-      );
-      expect(plank.hint!.text, '↑ +5 s — you hit 3 × 1:30 last time');
-    });
+    test(
+      'no hint for cardio even when the target was met; long goals use m:ss',
+      () {
+        final met = [ts(0, 600), ts(1, 600), ts(2, 600)];
+        final r = run(
+          met,
+          t(seconds: 600),
+          type: SetType.timed,
+          category: 'cardio',
+        );
+        expect(r.hint, isNull);
+        expect(r.values.seconds, 600);
+        final plank = run(
+          [ts(0, 90), ts(1, 90), ts(2, 90)],
+          t(seconds: 90),
+          type: SetType.timed,
+          category: 'strength',
+        );
+        expect(plank.hint!.text, '↑ +5 s — you hit 3 × 1:30 last time');
+      },
+    );
 
     test('assisted lowers the assistance and floors at 0', () {
       WorkoutSet as(int i, double w) => WorkoutSet(
@@ -249,5 +258,25 @@ void main() {
       expect(r.hint!.text, '↑ +5 lb — you hit 3 × 10 last time');
       expect(r.values.weightKg, closeTo(80 + 2.26796, 1e-4));
     });
+  });
+  test('prefill for a type ignores last-time sets of the other kind', () {
+    final lastReps = [s(0, 80, 8)];
+    final timedTarget = t(reps: 8, seconds: 45);
+    final v = prefillFor(
+      setIndex: 0,
+      lastSession: lastReps,
+      target: timedTarget,
+      type: SetType.timed,
+    );
+    expect(v.seconds, 45, reason: 'seconds come from the target, not null');
+    expect(
+      prefillFor(
+        setIndex: 0,
+        lastSession: lastReps,
+        target: timedTarget,
+        type: SetType.weightReps,
+      ).reps,
+      8,
+    );
   });
 }

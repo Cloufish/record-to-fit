@@ -6,9 +6,11 @@ import '../../data/db.dart';
 import '../../data/providers.dart';
 import '../../data/settings_repo.dart';
 import '../../domain/duration_format.dart';
+import '../../domain/routine_set_type.dart';
 import '../../domain/set_type.dart';
 import '../../domain/units.dart';
 import '../common/exercise_image.dart';
+import '../common/reps_seconds_toggle.dart';
 import '../common/volume_panel.dart';
 import '../progress/volume_providers.dart';
 import 'color_swatch_row.dart';
@@ -22,7 +24,7 @@ String formatRest(int seconds) =>
 
 /// "4 sets × 8", "3 × 30 s" or "4 sets".
 String routineTargetSummary(RoutineExercise item, Exercise exercise) {
-  if (exercise.setType == SetType.timed) {
+  if (effectiveLineType(item, exercise) == SetType.timed) {
     return '${item.targetSets} × ${formatDuration(item.targetSeconds ?? 30)}';
   }
   if (item.targetReps != null) {
@@ -330,7 +332,7 @@ class _ItemEditSheetState extends ConsumerState<_ItemEditSheet> {
   }();
   late final _weight = TextEditingController(text: _initialWeightText);
 
-  SetType get _type => widget.exercise.setType;
+  late SetType _type = effectiveLineType(widget.item, widget.exercise);
   bool get _hasWeight =>
       _type == SetType.weightReps || _type == SetType.assisted;
 
@@ -341,6 +343,17 @@ class _ItemEditSheetState extends ConsumerState<_ItemEditSheet> {
     }
     super.dispose();
   }
+
+  void _switchType(SetType t) => setState(() {
+    _type = t;
+    // A row that never had a duration starts from the 30 s default.
+    if (t == SetType.timed &&
+        _minutes.text.trim().isEmpty &&
+        _seconds.text.trim().isEmpty) {
+      _minutes.text = '0';
+      _seconds.text = '30';
+    }
+  });
 
   Future<void> _save() async {
     final unit = widget.unit;
@@ -356,6 +369,8 @@ class _ItemEditSheetState extends ConsumerState<_ItemEditSheet> {
         : (widget.item.targetSeconds ?? 30);
     final weight = double.tryParse(_weight.text.trim().replaceAll(',', '.'));
     final timed = _type == SetType.timed;
+    // Both targets stay on the row; only the active one is rewritten, so
+    // switching Reps | Seconds and back restores the other.
     await ref
         .read(routineRepoProvider)
         .updateItem(
@@ -367,11 +382,14 @@ class _ItemEditSheetState extends ConsumerState<_ItemEditSheet> {
             restSeconds: Value(
               rest != null && rest >= 0 ? rest : widget.item.restSeconds,
             ),
-            targetReps: Value(timed ? null : reps),
-            targetSeconds: Value(timed ? seconds : null),
+            setType: Value(lineTypeToStore(_type, widget.exercise.setType)),
+            targetReps: timed ? const Value.absent() : Value(reps),
+            targetSeconds: timed ? Value(seconds) : const Value.absent(),
             // Only rewrite the weight if the user changed the text, so a
             // plain re-save never drifts the stored kg value.
-            targetWeightKg: !_hasWeight
+            targetWeightKg: timed
+                ? const Value.absent()
+                : !_hasWeight
                 ? const Value(null)
                 : _weight.text.trim() == _initialWeightText
                 ? const Value.absent()
@@ -409,6 +427,13 @@ class _ItemEditSheetState extends ConsumerState<_ItemEditSheet> {
               Text(
                 widget.exercise.name,
                 style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              RepsSecondsToggle(
+                key: const Key('line-type'),
+                exerciseType: widget.exercise.setType,
+                value: _type,
+                onChanged: _switchType,
               ),
               const SizedBox(height: 12),
               _field(_sets, 'Sets'),

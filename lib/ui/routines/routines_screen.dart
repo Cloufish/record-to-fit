@@ -6,6 +6,7 @@ import '../../data/routine_repo.dart';
 import '../../data/settings_repo.dart';
 import '../../domain/routine_colors.dart';
 import '../../domain/routine_estimate.dart';
+import '../../domain/routine_set_type.dart';
 import '../../domain/set_type.dart';
 import '../workout/start_workout.dart';
 import 'color_swatch_row.dart';
@@ -23,7 +24,7 @@ String? routineEstimateText(RoutineWithItems data, int setSeconds) {
     for (final (item, exercise) in data.items)
       EstimateItem(
         sets: item.targetSets,
-        timedSeconds: exercise.setType == SetType.timed
+        timedSeconds: effectiveLineType(item, exercise) == SetType.timed
             ? (item.targetSeconds ?? 30)
             : null,
         restSeconds: item.restSeconds,

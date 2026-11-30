@@ -76,6 +76,10 @@ class RoutineExercises extends Table {
   RealColumn get targetWeightKg => real().nullable()();
   IntColumn get targetSeconds => integer().nullable()();
   IntColumn get restSeconds => integer()();
+
+  /// Per-line override of the exercise's set type (reps or seconds); null
+  /// means use the exercise's own type. Added in schema 3.
+  TextColumn get setType => textEnum<SetType>().nullable()();
 }
 
 class Workouts extends Table {
@@ -217,15 +221,18 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
-      // Stepwise: each block upgrades one version, so a v3 step is
-      // appended below as `if (from < 3) {...}`.
+      // Stepwise: each block upgrades one version, so a v4 step is
+      // appended below as `if (from < 4) {...}`.
       if (from < 2) {
         await m.addColumn(workoutSets, workoutSets.rpe);
+      }
+      if (from < 3) {
+        await m.addColumn(routineExercises, routineExercises.setType);
       }
     },
     onCreate: (m) async {
