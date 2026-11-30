@@ -43,12 +43,22 @@ class AchievementService {
   final Future<Map<String, Set<RoutinePhase>>> Function() phaseTags;
   final DateTime Function() now;
 
+  Future<void> _lock = Future.value();
+
+  /// Runs [body] after every earlier call has finished, so overlapping
+  /// backfills and checks cannot both announce the same achievement.
+  Future<T> _serialized<T>(Future<T> Function() body) {
+    final run = _lock.then((_) => body());
+    _lock = run.then<void>((_) {}, onError: (_) {});
+    return run;
+  }
+
   Future<AchievementHistory> _history() async {
     final today = dayOf(now());
     final from = DateTime(1970);
     final to = DateTime(2200);
     final done = await workouts.finishedWorkoutsBetween(from, to);
-    final sets = await workouts.setsBetween(from, to);
+    final sets = await workouts.allSetsWithExercises();
 
     final types = await measurements.watchAllTypes().first;
     final bodyType = types.where((t) => t.isBodyWeight).firstOrNull;
@@ -88,21 +98,21 @@ class AchievementService {
 
   /// Stores the dates of everything already earned in the history without
   /// reporting it, once. Safe to call repeatedly.
-  Future<void> backfillIfNeeded() async {
+  Future<void> backfillIfNeeded() => _serialized(() async {
     if (await settings.achievementsBackfilled()) return;
     await _store(silentBefore: null);
     await settings.setAchievementsBackfilled();
-  }
+  });
 
   /// Stores newly earned achievements and returns their ids in catalogue
   /// order. Call after a workout is finished. Before the first backfill only
   /// achievements earned today are reported; older ones are stored silently.
-  Future<List<String>> checkAfterWorkout() async {
+  Future<List<String>> checkAfterWorkout() => _serialized(() async {
     final backfilled = await settings.achievementsBackfilled();
     final fresh = await _store(silentBefore: backfilled ? null : dayOf(now()));
     if (!backfilled) await settings.setAchievementsBackfilled();
     return fresh;
-  }
+  });
 
   /// Persists computed dates that are not stored yet; returns the ids to
   /// announce (those whose date is not before [silentBefore]).

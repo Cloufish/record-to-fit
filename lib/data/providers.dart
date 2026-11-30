@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -200,24 +201,41 @@ final achievementServiceProvider = Provider<AchievementService>(
   ),
 );
 
-/// Every achievement with progress and earned date; backfills stored dates on
-/// first use and refreshes when workouts, measurements or the plan change.
-/// Emits once, then whenever anything achievements are computed from changes.
-Stream<void> _achievementInputChanges(AppDatabase db) async* {
-  yield null;
-  await for (final _ in db.tableUpdates(
-    TableUpdateQuery.onAllTables([
-      db.planVersions,
-      db.planVersionDays,
-      db.dayOverrides,
-      db.workouts,
-      db.workoutSets,
-      db.measurements,
-      db.measurementTypes,
-    ]),
-  )) {
-    yield null;
-  }
+/// Emits at once, then after a quiet period of [_achievementDebounce] whenever
+/// anything achievements are computed from changes (a workout writes many
+/// rows in quick succession).
+const _achievementDebounce = Duration(milliseconds: 500);
+
+Stream<void> _achievementInputChanges(AppDatabase db) {
+  late final StreamController<void> out;
+  StreamSubscription<void>? sub;
+  Timer? timer;
+  out = StreamController<void>(
+    onListen: () {
+      out.add(null);
+      sub = db
+          .tableUpdates(
+            TableUpdateQuery.onAllTables([
+              db.planVersions,
+              db.planVersionDays,
+              db.dayOverrides,
+              db.workouts,
+              db.workoutSets,
+              db.measurements,
+              db.measurementTypes,
+            ]),
+          )
+          .listen((_) {
+            timer?.cancel();
+            timer = Timer(_achievementDebounce, () => out.add(null));
+          });
+    },
+    onCancel: () async {
+      timer?.cancel();
+      await sub?.cancel();
+    },
+  );
+  return out.stream;
 }
 
 /// Every achievement with progress and earned date; backfills stored dates on

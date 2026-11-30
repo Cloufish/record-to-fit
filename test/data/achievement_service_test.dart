@@ -189,4 +189,27 @@ void main() {
       expect(bench.label, '0 %');
     },
   );
+
+  test('concurrent checks announce an achievement only once', () async {
+    await workout(DateTime(2026, 11, 20, 9));
+    await settings.setAchievementsBackfilled();
+    final results = await Future.wait([
+      service.checkAfterWorkout(),
+      service.checkAfterWorkout(),
+      service.checkAfterWorkout(),
+    ]);
+    final all = [for (final r in results) ...r];
+    expect(all.where((id) => id == 'workouts_1'), hasLength(1));
+  });
+
+  test('concurrent backfill and check do not double-announce', () async {
+    await workout(DateTime(2026, 11, 20, 9));
+    final results = await Future.wait([
+      service.backfillIfNeeded().then((_) => <String>[]),
+      service.checkAfterWorkout(),
+      service.checkAfterWorkout(),
+    ]);
+    final all = [for (final r in results) ...r];
+    expect(all.where((id) => id == 'workouts_1').length, lessThanOrEqualTo(1));
+  });
 }

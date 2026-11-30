@@ -14,7 +14,6 @@ import 'muscles.dart';
 import 'plan.dart';
 import 'routine_phase.dart';
 import 'set_type.dart';
-import 'streak.dart';
 
 enum AchievementGroup {
   consistency('Consistency'),
@@ -26,9 +25,9 @@ enum AchievementGroup {
   final String label;
 }
 
-/// Families with three levels use bronze, silver and gold; families with four
-/// add platinum on top.
-enum Tier { bronze, silver, gold, platinum }
+/// Families with three levels use bronze, silver and gold. Families with four
+/// start with an untiered first milestone, then bronze, silver and gold.
+enum Tier { bronze, silver, gold }
 
 class AchievementDef {
   const AchievementDef({
@@ -68,8 +67,9 @@ List<AchievementDef> _family({
   required String Function(int n) description,
   String unit = '',
 }) {
-  const tiers = [Tier.bronze, Tier.silver, Tier.gold, Tier.platinum];
-  // Three levels map to bronze..gold, four to bronze..platinum.
+  const tiers = [Tier.bronze, Tier.silver, Tier.gold];
+  // Four levels: the first is untiered, the rest bronze..gold.
+  final offset = thresholds.length - tiers.length;
   return [
     for (var i = 0; i < thresholds.length; i++)
       AchievementDef(
@@ -78,7 +78,7 @@ List<AchievementDef> _family({
         description: description(thresholds[i]),
         group: group,
         threshold: thresholds[i].toDouble(),
-        tier: tiers[i],
+        tier: i < offset ? null : tiers[i - offset],
         unit: unit,
       ),
   ];
@@ -268,6 +268,15 @@ class AchievementResult {
   bool get earned => earnedOn != null;
 }
 
+/// Load moved by one working set, in kg. Assisted and timed sets move none;
+/// bodyweight sets count their added weight only. The single place to change
+/// once body-weight load is tracked.
+double _loadKg(WorkoutSet s) => switch (s.setType) {
+  SetType.weightReps ||
+  SetType.bodyweightReps => (s.weightKg ?? 0) * (s.reps ?? 0),
+  SetType.assisted || SetType.timed => 0,
+};
+
 const _secondsPerUntimedStretchSet = 30;
 
 class _Session {
@@ -320,30 +329,71 @@ AchievementResult _result(AchievementDef def, _Series series) {
   );
 }
 
-/// The streak after each trained day (ascending), found by replaying the
-/// streak as of every day with a workout. Only workouts up to that day count.
+/// The streak as of each trained day (ascending): what `computeStreak` would
+/// report with "today" on that day, found in one pass.
+///
+/// Which planned days a workout keeps does not depend on the day asked
+/// about, so it is worked out once. Only the last two days can still change
+/// state: an unkept planned day is pending until the day after it, then
+/// missed. Older days are settled and folded into a running count.
 List<(DateTime, int)> streakSeries({
   required List<DayPlan> days,
   required Map<DateTime, int> trainedCounts,
 }) {
+  final counts = {for (final e in trainedCounts.entries) dayOf(e.key): e.value};
+  final sorted = [...days]..sort((a, b) => a.date.compareTo(b.date));
+  final planned = [
+    for (final p in sorted)
+      if (p.planned) p,
+  ];
+  final remaining = {...counts};
+  final kept = <DateTime>{};
+  for (final p in planned) {
+    final left = remaining[p.date] ?? 0;
+    if (left > 0) {
+      remaining[p.date] = left - 1;
+      kept.add(p.date);
+    }
+  }
+  for (final p in planned) {
+    if (kept.contains(p.date)) continue;
+    final next = addDays(p.date, 1);
+    final left = remaining[next] ?? 0;
+    if (left > 0) {
+      remaining[next] = left - 1;
+      kept.add(p.date);
+    }
+  }
+  bool missedSkip(DayPlan p) => !p.planned && p.skipped && !p.neutral;
+
   final trained = [
-    for (final e in trainedCounts.entries)
-      if (e.value > 0) dayOf(e.key),
+    for (final e in counts.entries)
+      if (e.value > 0) e.key,
   ]..sort();
   final out = <(DateTime, int)>[];
-  for (final d in trained.toSet()) {
-    final s = computeStreak(
-      days: [
-        for (final p in days)
-          if (!p.date.isAfter(d)) p,
-      ],
-      trainedCounts: {
-        for (final e in trainedCounts.entries)
-          if (!dayOf(e.key).isAfter(d)) e.key: e.value,
-      },
-      asOf: d,
-    );
-    out.add((d, s.streak));
+  var i = 0;
+  var run = 0;
+  for (final d in trained) {
+    final settled = addDays(d, -2);
+    while (i < sorted.length && !sorted[i].date.isAfter(settled)) {
+      final p = sorted[i++];
+      if (p.planned) {
+        run = kept.contains(p.date) ? run + 1 : 0;
+      } else if (missedSkip(p)) {
+        run = 0;
+      }
+    }
+    var streak = run;
+    for (var j = i; j < sorted.length && !sorted[j].date.isAfter(d); j++) {
+      final p = sorted[j];
+      if (p.planned) {
+        if (kept.contains(p.date)) streak++;
+        // An unkept planned day this close is still pending: no effect.
+      } else if (missedSkip(p)) {
+        streak = 0;
+      }
+    }
+    out.add((d, streak));
   }
   return out;
 }
@@ -385,12 +435,7 @@ Map<String, AchievementResult> evaluate(AchievementHistory h) {
   // Lifetime totals.
   series['tonnes_'] = _cumulative(
     sessions,
-    (s) =>
-        s.working.fold<double>(
-          0,
-          (sum, e) => sum + (e.$1.weightKg ?? 0) * (e.$1.reps ?? 0),
-        ) /
-        1000,
+    (s) => s.working.fold<double>(0, (sum, e) => sum + _loadKg(e.$1)) / 1000,
   );
   bool cooldown(Exercise e) =>
       phasesFor(e.id, h.phaseTags).contains(RoutinePhase.cooldown);

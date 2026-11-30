@@ -1,9 +1,12 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:record_to_fit/data/db.dart';
 import 'package:record_to_fit/domain/achievements.dart';
 import 'package:record_to_fit/domain/plan.dart';
 import 'package:record_to_fit/domain/routine_phase.dart';
 import 'package:record_to_fit/domain/set_type.dart';
+import 'package:record_to_fit/domain/streak.dart';
 
 var _nextId = 1;
 
@@ -50,6 +53,29 @@ class Sess {
     reps: reps,
     seconds: null,
     isWarmup: warmup,
+    completedAt: DateTime(2026),
+    rpe: null,
+  ),
+  e,
+);
+
+(WorkoutSet, Exercise) typedLift(
+  Exercise e,
+  SetType type,
+  double kg,
+  int reps,
+) => (
+  WorkoutSet(
+    id: _nextId++,
+    workoutId: 0,
+    exerciseId: e.id,
+    exerciseOrder: 0,
+    setIndex: 0,
+    setType: type,
+    weightKg: kg,
+    reps: reps,
+    seconds: null,
+    isWarmup: false,
     completedAt: DateTime(2026),
     rpe: null,
   ),
@@ -127,13 +153,21 @@ void main() {
       expect(achievementCatalogue.length, 33);
     });
 
-    test('tiers: three levels bronze..gold, four add platinum', () {
+    test('tiers: first milestones are untiered, then bronze..gold', () {
       Tier? t(String id) => achievementById(id)!.tier;
       expect(t('weeks_4'), Tier.bronze);
       expect(t('weeks_26'), Tier.gold);
-      expect(t('workouts_250'), Tier.platinum);
-      expect(t('workouts_1'), Tier.bronze);
+      expect(t('workouts_1'), isNull);
+      expect(t('workouts_25'), Tier.bronze);
+      expect(t('workouts_100'), Tier.silver);
+      expect(t('workouts_250'), Tier.gold);
+      expect(t('prs_1'), isNull);
+      expect(t('tonnes_1'), isNull);
+      expect(t('tonnes_500'), Tier.gold);
+      expect(t('streak_5'), isNull);
+      expect(t('streak_50'), Tier.gold);
       expect(t(idBench), isNull);
+      expect(Tier.values, [Tier.bronze, Tier.silver, Tier.gold]);
     });
   });
 
@@ -201,6 +235,70 @@ void main() {
     });
   });
 
+  group('streakSeries equivalence', () {
+    // The straightforward definition: the streak as of each trained day.
+    List<(DateTime, int)> reference(
+      List<DayPlan> days,
+      Map<DateTime, int> trained,
+    ) {
+      final out = <(DateTime, int)>[];
+      final ds = [
+        for (final e in trained.entries)
+          if (e.value > 0) dayOf(e.key),
+      ]..sort();
+      for (final d in ds.toSet()) {
+        out.add((
+          d,
+          computeStreak(
+            days: [
+              for (final p in days)
+                if (!p.date.isAfter(d)) p,
+            ],
+            trainedCounts: {
+              for (final e in trained.entries)
+                if (!dayOf(e.key).isAfter(d)) e.key: e.value,
+            },
+            asOf: d,
+          ).streak,
+        ));
+      }
+      return out;
+    }
+
+    test('matches computeStreak on random histories', () {
+      for (var seed = 0; seed < 25; seed++) {
+        final rnd = Random(seed);
+        final start = DateTime(2026, 1, 1);
+        final days = <DayPlan>[];
+        final trained = <DateTime, int>{};
+        for (var i = 0; i < 150; i++) {
+          final date = addDays(start, i);
+          final r = rnd.nextInt(10);
+          if (r < 5) {
+            days.add(DayPlan(date: date, planned: true));
+          } else if (r == 5) {
+            days.add(
+              DayPlan(
+                date: date,
+                planned: false,
+                skipped: true,
+                neutral: rnd.nextBool(),
+              ),
+            );
+          } else {
+            days.add(DayPlan(date: date, planned: false));
+          }
+          if (rnd.nextInt(10) < 6) trained[date] = 1 + rnd.nextInt(2);
+        }
+        expect(
+          streakSeries(days: days, trainedCounts: trained),
+          reference(days, trained),
+          reason: 'seed $seed',
+        );
+      }
+    });
+  });
+
   group('weeks in a row', () {
     test('four consecutive weeks, dated by the first session of week four', () {
       final r = evaluate(
@@ -214,6 +312,14 @@ void main() {
       );
       expect(r['weeks_4']!.earnedOn, d(11, 25));
       expect(r['weeks_12']!.label, '4/12');
+    });
+
+    test('runs continue across the autumn DST change', () {
+      // Europe/Warsaw clocks go back on 2026-10-25 (in the week of Oct 19).
+      final r = evaluate(
+        hist([day(10, 12), day(10, 21), day(10, 27), day(11, 3)]),
+      );
+      expect(r['weeks_4']!.earnedOn, d(11, 3));
     });
 
     test('a missed week resets the run', () {
@@ -334,6 +440,35 @@ void main() {
       expect(r['tonnes_10']!.label, '1.5/10 t');
     });
 
+    test(
+      'tonnes ignore assisted and timed sets, add bodyweight extra load',
+      () {
+        final pullUp = ex('pullup');
+        final plank = ex('plank');
+        final assisted = evaluate(
+          hist([
+            day(11, 1, [
+              typedLift(pullUp, SetType.assisted, 40, 10),
+              timed(plank, 600),
+            ]),
+          ]),
+        );
+        expect(assisted['tonnes_1']!.label, '0/1 t');
+
+        final weighted = evaluate(
+          hist([
+            day(11, 1, [
+              typedLift(pullUp, SetType.bodyweightReps, 0, 10),
+              typedLift(pullUp, SetType.bodyweightReps, 20, 10),
+              lift(bench, 100, 5),
+            ]),
+          ]),
+        );
+        // 0 + 200 added + 500.
+        expect(weighted['tonnes_1']!.label, '0.7/1 t');
+      },
+    );
+
     test('cardio hours count timed cardio seconds only', () {
       final run = ex('run', category: 'cardio');
       final r = evaluate(
@@ -438,5 +573,46 @@ void main() {
       expect(r[idWarmupCooldown]!.earnedOn, isNull);
       expect(r[idWarmupCooldown]!.label, '1/2');
     });
+  });
+
+  test('evaluating about 400 workouts and 10k sets is fast', () {
+    final rnd = Random(7);
+    final exercises = [
+      for (var i = 0; i < 60; i++)
+        ex('e$i', primary: [if (i % 3 == 0) 'chest' else 'quadriceps']),
+    ];
+    final sessions = <Sess>[];
+    for (var i = 0; i < 400; i++) {
+      sessions.add(
+        Sess(DateTime(2025, 1, 1).add(Duration(days: i)), [
+          for (var j = 0; j < 25; j++)
+            lift(
+              exercises[rnd.nextInt(exercises.length)],
+              20 + rnd.nextInt(80).toDouble(),
+              1 + rnd.nextInt(12),
+              warmup: j % 8 == 0,
+            ),
+        ]),
+      );
+    }
+    final days = [
+      for (var i = 0; i < 400; i++)
+        DayPlan(
+          date: DateTime(2025, 1, 1).add(Duration(days: i)),
+          planned: i % 2 == 0,
+        ),
+    ];
+    final trained = {
+      for (var i = 0; i < 400; i++)
+        DateTime(2025, 1, 1).add(Duration(days: i)): 1,
+    };
+    final sw = Stopwatch()..start();
+    final series = streakSeries(days: days, trainedCounts: trained);
+    final r = evaluate(
+      hist(sessions, bodyWeights: [(DateTime(2025), 80)], streak: series),
+    );
+    sw.stop();
+    expect(r['workouts_250']!.earnedOn, isNotNull);
+    expect(sw.elapsedMilliseconds, lessThan(300));
   });
 }
