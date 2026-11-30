@@ -227,6 +227,7 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
         weightKg: Value(v.weightKg),
         reps: Value(v.reps),
         seconds: Value(v.seconds),
+        rpe: Value(v.rpe),
         isWarmup: Value(warmup),
         completedAt: completedAt,
       ),
@@ -241,6 +242,7 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
       weightKg: v.weightKg,
       reps: v.reps,
       seconds: v.seconds,
+      rpe: v.rpe,
       isWarmup: warmup,
       completedAt: completedAt,
     );
@@ -314,6 +316,7 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
             weightKg: Value(v.weightKg),
             reps: Value(v.reps),
             seconds: Value(v.seconds),
+            rpe: Value(v.rpe),
             isWarmup: Value(warmup),
           ),
         );

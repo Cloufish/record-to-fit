@@ -80,9 +80,11 @@ class RoutineExercises extends Table {
 
 class Workouts extends Table {
   IntColumn get id => integer().autoIncrement()();
-  IntColumn get routineId => integer()
-      .nullable()
-      .references(Routines, #id, onDelete: KeyAction.setNull)();
+  IntColumn get routineId => integer().nullable().references(
+    Routines,
+    #id,
+    onDelete: KeyAction.setNull,
+  )();
 
   /// Snapshot of the routine name at the time of the workout.
   TextColumn get routineName => text().nullable()();
@@ -106,6 +108,9 @@ class WorkoutSets extends Table {
   IntColumn get seconds => integer().nullable()();
   BoolColumn get isWarmup => boolean().withDefault(const Constant(false))();
   DateTimeColumn get completedAt => dateTime()();
+
+  /// Rate of perceived exertion (6-10, halves allowed). Added in schema 2.
+  RealColumn get rpe => real().nullable()();
 }
 
 class MeasurementTypes extends Table {
@@ -114,16 +119,18 @@ class MeasurementTypes extends Table {
 
   /// 'kg' or 'cm'.
   TextColumn get unit => text()();
-  BoolColumn get isBodyWeight =>
-      boolean().withDefault(const Constant(false))();
+  BoolColumn get isBodyWeight => boolean().withDefault(const Constant(false))();
   IntColumn get sortOrder => integer()();
   BoolColumn get active => boolean().withDefault(const Constant(true))();
 }
 
 class Measurements extends Table {
   IntColumn get id => integer().autoIncrement()();
-  IntColumn get typeId =>
-      integer().references(MeasurementTypes, #id, onDelete: KeyAction.cascade)();
+  IntColumn get typeId => integer().references(
+    MeasurementTypes,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
   RealColumn get value => real()();
   DateTimeColumn get takenAt => dateTime()();
 }
@@ -159,9 +166,11 @@ class PlanVersionDays extends Table {
   /// DateTime.monday (1) .. DateTime.sunday (7).
   IntColumn get weekday => integer()();
   BoolColumn get planned => boolean()();
-  IntColumn get routineId => integer()
-      .nullable()
-      .references(Routines, #id, onDelete: KeyAction.setNull)();
+  IntColumn get routineId => integer().nullable().references(
+    Routines,
+    #id,
+    onDelete: KeyAction.setNull,
+  )();
 
   @override
   Set<Column> get primaryKey => {versionId, weekday};
@@ -174,9 +183,11 @@ class DayOverrides extends Table {
 
   /// 'skip' or 'planned'.
   TextColumn get kind => text()();
-  IntColumn get routineId => integer()
-      .nullable()
-      .references(Routines, #id, onDelete: KeyAction.setNull)();
+  IntColumn get routineId => integer().nullable().references(
+    Routines,
+    #id,
+    onDelete: KeyAction.setNull,
+  )();
   BoolColumn get freeSkip => boolean().withDefault(const Constant(false))();
   BoolColumn get moved => boolean().withDefault(const Constant(false))();
 
@@ -184,52 +195,63 @@ class DayOverrides extends Table {
   Set<Column> get primaryKey => {date};
 }
 
-@DriftDatabase(tables: [
-  Exercises,
-  Routines,
-  RoutineExercises,
-  Workouts,
-  WorkoutSets,
-  MeasurementTypes,
-  Measurements,
-  ProgressPhotos,
-  Settings,
-  PlanVersions,
-  PlanVersionDays,
-  DayOverrides,
-])
+@DriftDatabase(
+  tables: [
+    Exercises,
+    Routines,
+    RoutineExercises,
+    Workouts,
+    WorkoutSets,
+    MeasurementTypes,
+    Measurements,
+    ProgressPhotos,
+    Settings,
+    PlanVersions,
+    PlanVersionDays,
+    DayOverrides,
+  ],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   AppDatabase.forTesting() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) async {
-          await m.createAll();
-          const defaults = [
-            ('Body weight', 'kg', true),
-            ('Waist', 'cm', false),
-            ('Chest', 'cm', false),
-            ('Hips', 'cm', false),
-            ('Arms', 'cm', false),
-            ('Thighs', 'cm', false),
-          ];
-          for (var i = 0; i < defaults.length; i++) {
-            final (name, unit, isBodyWeight) = defaults[i];
-            await into(measurementTypes).insert(MeasurementTypesCompanion.insert(
-              name: name,
-              unit: unit,
-              isBodyWeight: Value(isBodyWeight),
-              sortOrder: i,
-            ));
-          }
-        },
-        beforeOpen: (details) async {
-          await customStatement('PRAGMA foreign_keys = ON');
-        },
-      );
+    onUpgrade: (m, from, to) async {
+      // Stepwise: each block upgrades one version, so a v3 step is
+      // appended below as `if (from < 3) {...}`.
+      if (from < 2) {
+        await m.addColumn(workoutSets, workoutSets.rpe);
+      }
+    },
+    onCreate: (m) async {
+      await m.createAll();
+      const defaults = [
+        ('Body weight', 'kg', true),
+        ('Waist', 'cm', false),
+        ('Chest', 'cm', false),
+        ('Hips', 'cm', false),
+        ('Arms', 'cm', false),
+        ('Thighs', 'cm', false),
+      ];
+      for (var i = 0; i < defaults.length; i++) {
+        final (name, unit, isBodyWeight) = defaults[i];
+        await into(measurementTypes).insert(
+          MeasurementTypesCompanion.insert(
+            name: name,
+            unit: unit,
+            isBodyWeight: Value(isBodyWeight),
+            sortOrder: i,
+          ),
+        );
+      }
+    },
+    beforeOpen: (details) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+    },
+  );
 }

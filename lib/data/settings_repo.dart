@@ -377,6 +377,22 @@ class SettingsRepo {
       .map((rows) => _restSoundFrom(_toMap(rows)))
       .distinct();
 
+  static const _trackRpeKey = 'rpe.track';
+
+  static bool _trackRpeFrom(Map<String, String> m) =>
+      m[_trackRpeKey] != 'false';
+
+  /// Whether the set entry offers an RPE row (default on).
+  Future<bool> trackRpe() async => _trackRpeFrom(await _all());
+
+  Future<void> setTrackRpe(bool on) => _put(_trackRpeKey, '$on');
+
+  Stream<bool> watchTrackRpe() => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => _trackRpeFrom(_toMap(rows)))
+      .distinct();
+
   static const _modeKey = 'appearance.mode';
   static const _accentKey = 'appearance.accent';
   static const _dynamicKey = 'appearance.dynamic';

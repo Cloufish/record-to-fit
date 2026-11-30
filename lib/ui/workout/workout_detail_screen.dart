@@ -23,7 +23,8 @@ String describeSet(WorkoutSet s, WeightUnit unit) {
     SetType.assisted =>
       '${s.reps ?? 0} reps, ${s.weightKg == null ? '-' : formatWeight(s.weightKg!, unit)} assist',
   };
-  return s.isWarmup ? '$text (warm-up)' : text;
+  final withRpe = s.rpe == null ? text : '$text @ ${formatRpe(s.rpe!)}';
+  return s.isWarmup ? '$withRpe (warm-up)' : withRpe;
 }
 
 /// A finished workout: edit or delete sets, change the date, or delete it.
@@ -78,9 +79,11 @@ class _State extends ConsumerState<WorkoutDetailScreen> {
             weightKg: s.weightKg,
             reps: s.reps,
             seconds: s.seconds,
+            rpe: s.rpe,
           ),
           unit: unit,
           showWarmupToggle: false,
+          trackRpe: ref.watch(trackRpeProvider).value ?? true,
           doneLabel: 'Save',
           onDone: (v, {warmup = false}) => Navigator.of(ctx).pop(v),
         ),
@@ -95,6 +98,7 @@ class _State extends ConsumerState<WorkoutDetailScreen> {
             weightKg: Value(values.weightKg),
             reps: Value(values.reps),
             seconds: Value(values.seconds),
+            rpe: Value(values.rpe),
           ),
         );
     await _load();

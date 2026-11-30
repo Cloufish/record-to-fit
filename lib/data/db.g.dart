@@ -2156,6 +2156,15 @@ class $WorkoutSetsTable extends WorkoutSets
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _rpeMeta = const VerificationMeta('rpe');
+  @override
+  late final GeneratedColumn<double> rpe = GeneratedColumn<double>(
+    'rpe',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2169,6 +2178,7 @@ class $WorkoutSetsTable extends WorkoutSets
     seconds,
     isWarmup,
     completedAt,
+    rpe,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2255,6 +2265,12 @@ class $WorkoutSetsTable extends WorkoutSets
     } else if (isInserting) {
       context.missing(_completedAtMeta);
     }
+    if (data.containsKey('rpe')) {
+      context.handle(
+        _rpeMeta,
+        rpe.isAcceptableOrUnknown(data['rpe']!, _rpeMeta),
+      );
+    }
     return context;
   }
 
@@ -2310,6 +2326,10 @@ class $WorkoutSetsTable extends WorkoutSets
         DriftSqlType.dateTime,
         data['${effectivePrefix}completed_at'],
       )!,
+      rpe: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}rpe'],
+      ),
     );
   }
 
@@ -2334,6 +2354,9 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
   final int? seconds;
   final bool isWarmup;
   final DateTime completedAt;
+
+  /// Rate of perceived exertion (6-10, halves allowed). Added in schema 2.
+  final double? rpe;
   const WorkoutSet({
     required this.id,
     required this.workoutId,
@@ -2346,6 +2369,7 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
     this.seconds,
     required this.isWarmup,
     required this.completedAt,
+    this.rpe,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2371,6 +2395,9 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
     }
     map['is_warmup'] = Variable<bool>(isWarmup);
     map['completed_at'] = Variable<DateTime>(completedAt);
+    if (!nullToAbsent || rpe != null) {
+      map['rpe'] = Variable<double>(rpe);
+    }
     return map;
   }
 
@@ -2391,6 +2418,7 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
           : Value(seconds),
       isWarmup: Value(isWarmup),
       completedAt: Value(completedAt),
+      rpe: rpe == null && nullToAbsent ? const Value.absent() : Value(rpe),
     );
   }
 
@@ -2413,6 +2441,7 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
       seconds: serializer.fromJson<int?>(json['seconds']),
       isWarmup: serializer.fromJson<bool>(json['isWarmup']),
       completedAt: serializer.fromJson<DateTime>(json['completedAt']),
+      rpe: serializer.fromJson<double?>(json['rpe']),
     );
   }
   @override
@@ -2432,6 +2461,7 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
       'seconds': serializer.toJson<int?>(seconds),
       'isWarmup': serializer.toJson<bool>(isWarmup),
       'completedAt': serializer.toJson<DateTime>(completedAt),
+      'rpe': serializer.toJson<double?>(rpe),
     };
   }
 
@@ -2447,6 +2477,7 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
     Value<int?> seconds = const Value.absent(),
     bool? isWarmup,
     DateTime? completedAt,
+    Value<double?> rpe = const Value.absent(),
   }) => WorkoutSet(
     id: id ?? this.id,
     workoutId: workoutId ?? this.workoutId,
@@ -2459,6 +2490,7 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
     seconds: seconds.present ? seconds.value : this.seconds,
     isWarmup: isWarmup ?? this.isWarmup,
     completedAt: completedAt ?? this.completedAt,
+    rpe: rpe.present ? rpe.value : this.rpe,
   );
   WorkoutSet copyWithCompanion(WorkoutSetsCompanion data) {
     return WorkoutSet(
@@ -2479,6 +2511,7 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
       completedAt: data.completedAt.present
           ? data.completedAt.value
           : this.completedAt,
+      rpe: data.rpe.present ? data.rpe.value : this.rpe,
     );
   }
 
@@ -2495,7 +2528,8 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
           ..write('reps: $reps, ')
           ..write('seconds: $seconds, ')
           ..write('isWarmup: $isWarmup, ')
-          ..write('completedAt: $completedAt')
+          ..write('completedAt: $completedAt, ')
+          ..write('rpe: $rpe')
           ..write(')'))
         .toString();
   }
@@ -2513,6 +2547,7 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
     seconds,
     isWarmup,
     completedAt,
+    rpe,
   );
   @override
   bool operator ==(Object other) =>
@@ -2528,7 +2563,8 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
           other.reps == this.reps &&
           other.seconds == this.seconds &&
           other.isWarmup == this.isWarmup &&
-          other.completedAt == this.completedAt);
+          other.completedAt == this.completedAt &&
+          other.rpe == this.rpe);
 }
 
 class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
@@ -2543,6 +2579,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
   final Value<int?> seconds;
   final Value<bool> isWarmup;
   final Value<DateTime> completedAt;
+  final Value<double?> rpe;
   const WorkoutSetsCompanion({
     this.id = const Value.absent(),
     this.workoutId = const Value.absent(),
@@ -2555,6 +2592,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
     this.seconds = const Value.absent(),
     this.isWarmup = const Value.absent(),
     this.completedAt = const Value.absent(),
+    this.rpe = const Value.absent(),
   });
   WorkoutSetsCompanion.insert({
     this.id = const Value.absent(),
@@ -2568,6 +2606,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
     this.seconds = const Value.absent(),
     this.isWarmup = const Value.absent(),
     required DateTime completedAt,
+    this.rpe = const Value.absent(),
   }) : workoutId = Value(workoutId),
        exerciseId = Value(exerciseId),
        exerciseOrder = Value(exerciseOrder),
@@ -2586,6 +2625,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
     Expression<int>? seconds,
     Expression<bool>? isWarmup,
     Expression<DateTime>? completedAt,
+    Expression<double>? rpe,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2599,6 +2639,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
       if (seconds != null) 'seconds': seconds,
       if (isWarmup != null) 'is_warmup': isWarmup,
       if (completedAt != null) 'completed_at': completedAt,
+      if (rpe != null) 'rpe': rpe,
     });
   }
 
@@ -2614,6 +2655,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
     Value<int?>? seconds,
     Value<bool>? isWarmup,
     Value<DateTime>? completedAt,
+    Value<double?>? rpe,
   }) {
     return WorkoutSetsCompanion(
       id: id ?? this.id,
@@ -2627,6 +2669,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
       seconds: seconds ?? this.seconds,
       isWarmup: isWarmup ?? this.isWarmup,
       completedAt: completedAt ?? this.completedAt,
+      rpe: rpe ?? this.rpe,
     );
   }
 
@@ -2668,6 +2711,9 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
     if (completedAt.present) {
       map['completed_at'] = Variable<DateTime>(completedAt.value);
     }
+    if (rpe.present) {
+      map['rpe'] = Variable<double>(rpe.value);
+    }
     return map;
   }
 
@@ -2684,7 +2730,8 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
           ..write('reps: $reps, ')
           ..write('seconds: $seconds, ')
           ..write('isWarmup: $isWarmup, ')
-          ..write('completedAt: $completedAt')
+          ..write('completedAt: $completedAt, ')
+          ..write('rpe: $rpe')
           ..write(')'))
         .toString();
   }
@@ -6989,6 +7036,7 @@ typedef $$WorkoutSetsTableCreateCompanionBuilder =
       Value<int?> seconds,
       Value<bool> isWarmup,
       required DateTime completedAt,
+      Value<double?> rpe,
     });
 typedef $$WorkoutSetsTableUpdateCompanionBuilder =
     WorkoutSetsCompanion Function({
@@ -7003,6 +7051,7 @@ typedef $$WorkoutSetsTableUpdateCompanionBuilder =
       Value<int?> seconds,
       Value<bool> isWarmup,
       Value<DateTime> completedAt,
+      Value<double?> rpe,
     });
 
 final class $$WorkoutSetsTableReferences
@@ -7096,6 +7145,11 @@ class $$WorkoutSetsTableFilterComposer
 
   ColumnFilters<DateTime> get completedAt => $composableBuilder(
     column: $table.completedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get rpe => $composableBuilder(
+    column: $table.rpe,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7200,6 +7254,11 @@ class $$WorkoutSetsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get rpe => $composableBuilder(
+    column: $table.rpe,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$WorkoutsTableOrderingComposer get workoutId {
     final $$WorkoutsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -7287,6 +7346,9 @@ class $$WorkoutSetsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<double> get rpe =>
+      $composableBuilder(column: $table.rpe, builder: (column) => column);
+
   $$WorkoutsTableAnnotationComposer get workoutId {
     final $$WorkoutsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -7373,6 +7435,7 @@ class $$WorkoutSetsTableTableManager
                 Value<int?> seconds = const Value.absent(),
                 Value<bool> isWarmup = const Value.absent(),
                 Value<DateTime> completedAt = const Value.absent(),
+                Value<double?> rpe = const Value.absent(),
               }) => WorkoutSetsCompanion(
                 id: id,
                 workoutId: workoutId,
@@ -7385,6 +7448,7 @@ class $$WorkoutSetsTableTableManager
                 seconds: seconds,
                 isWarmup: isWarmup,
                 completedAt: completedAt,
+                rpe: rpe,
               ),
           createCompanionCallback:
               ({
@@ -7399,6 +7463,7 @@ class $$WorkoutSetsTableTableManager
                 Value<int?> seconds = const Value.absent(),
                 Value<bool> isWarmup = const Value.absent(),
                 required DateTime completedAt,
+                Value<double?> rpe = const Value.absent(),
               }) => WorkoutSetsCompanion.insert(
                 id: id,
                 workoutId: workoutId,
@@ -7411,6 +7476,7 @@ class $$WorkoutSetsTableTableManager
                 seconds: seconds,
                 isWarmup: isWarmup,
                 completedAt: completedAt,
+                rpe: rpe,
               ),
           withReferenceMapper: (p0) => p0
               .map(

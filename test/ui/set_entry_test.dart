@@ -21,7 +21,7 @@ void main() {
       onDone: (v, {warmup = false}) => got = v,
     )));
     expect(find.text('80'), findsOneWidget);
-    expect(find.text('8'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '8'), findsOneWidget);
     await t.tap(find.byKey(const Key('set-done')));
     expect(got!.weightKg, 80);
     expect(got!.reps, 8);

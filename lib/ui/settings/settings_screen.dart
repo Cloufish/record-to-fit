@@ -89,6 +89,14 @@ class SettingsScreen extends ConsumerWidget {
             value: ref.watch(restSoundProvider).value ?? false,
             onChanged: repo.setRestSoundEnabled,
           ),
+          SwitchListTile(
+            key: const Key('track-rpe'),
+            secondary: const Icon(Icons.speed_outlined),
+            title: const Text('Track RPE'),
+            subtitle: const Text('Rate how hard each set felt'),
+            value: ref.watch(trackRpeProvider).value ?? true,
+            onChanged: repo.setTrackRpe,
+          ),
           const _Header('Controller'),
           ListTile(
             leading: const Icon(Icons.sports_esports_outlined),

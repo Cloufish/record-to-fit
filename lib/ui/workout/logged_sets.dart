@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/db.dart';
+import '../../data/providers.dart';
 import '../../domain/prefill.dart';
 import '../../domain/units.dart';
 import '../../domain/workout_session.dart';
@@ -86,9 +87,11 @@ class LoggedSets extends ConsumerWidget {
                   weightKg: s.weightKg,
                   reps: s.reps,
                   seconds: s.seconds,
+                  rpe: s.rpe,
                 ),
                 unit: unit,
                 initialWarmup: s.isWarmup,
+                trackRpe: ref.read(trackRpeProvider).value ?? true,
                 doneLabel: 'Save',
                 onDone: (v, {warmup = false}) =>
                     Navigator.of(ctx).pop(_EditResult(v, warmup)),

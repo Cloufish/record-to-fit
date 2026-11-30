@@ -180,6 +180,10 @@ final restSoundProvider = StreamProvider<bool>(
   (ref) => ref.watch(settingsRepoProvider).watchRestSoundEnabled(),
 );
 
+final trackRpeProvider = StreamProvider<bool>(
+  (ref) => ref.watch(settingsRepoProvider).watchTrackRpe(),
+);
+
 final appearanceProvider = StreamProvider<Appearance>(
   (ref) => ref.watch(settingsRepoProvider).watchAppearance(),
 );

@@ -53,11 +53,12 @@ String lastTimeText(List<WorkoutSet> sets, WeightUnit unit) {
         : s.seconds != null
         ? formatDuration(s.seconds!)
         : '';
+    final rpe = s.rpe == null ? '' : ' @ ${formatRpe(s.rpe!)}';
     if (s.weightKg == null) {
-      parts.add(amount);
+      parts.add('$amount$rpe');
     } else {
       final w = formatWeight(s.weightKg!, unit);
-      parts.add('${i == 0 ? w : w.split(' ').first} × $amount');
+      parts.add('${i == 0 ? w : w.split(' ').first} × $amount$rpe');
     }
   }
   return 'Last time: ${parts.join(', ')}';
@@ -577,6 +578,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
                     initial: values,
                     plates: plateConfig,
                     ezBar: equipment == 'e-z curl bar',
+                    trackRpe: ref.watch(trackRpeProvider).value ?? true,
                     onDone: _complete,
                   ),
                   if (hint != null)

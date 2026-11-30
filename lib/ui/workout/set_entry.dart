@@ -30,6 +30,7 @@ class SetEntry extends StatefulWidget {
     this.doneLabel = 'Done',
     this.plates,
     this.ezBar = false,
+    this.trackRpe = true,
   });
 
   final SetType type;
@@ -51,6 +52,9 @@ class SetEntry extends StatefulWidget {
   final PlateConfig? plates;
   final bool ezBar;
 
+  /// Shows the RPE chips. When false the set keeps its initial RPE.
+  final bool trackRpe;
+
   @override
   State<SetEntry> createState() => SetEntryState();
 }
@@ -62,6 +66,9 @@ class SetEntryState extends State<SetEntry> {
   late final TextEditingController _seconds;
   late String _seededWeight;
   late bool _warmup = widget.initialWarmup;
+  late double? _rpe = widget.initial.rpe;
+
+  static const _rpeChoices = [6.0, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0];
 
   /// Parses a typed weight, accepting a decimal comma. Null when malformed.
   static double? _parse(String text) =>
@@ -191,10 +198,11 @@ class SetEntryState extends State<SetEntry> {
   ({SetValues values, bool warmup})? get pending {
     if (_weightInvalid || _timedInvalid) return null;
     final values = widget.type == SetType.timed
-        ? SetValues(seconds: _timedTotal)
+        ? SetValues(seconds: _timedTotal, rpe: _rpe)
         : SetValues(
             weightKg: _weightKg(),
             reps: int.tryParse(_reps.text.trim()),
+            rpe: _rpe,
           );
     return (values: values, warmup: _warmup);
   }
@@ -203,6 +211,38 @@ class SetEntryState extends State<SetEntry> {
     final p = pending;
     if (p != null) widget.onDone(p.values, warmup: p.warmup);
   }
+
+  Widget _rpeRow() => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('RPE', style: Theme.of(context).textTheme.labelMedium),
+        Wrap(
+          spacing: 6,
+          children: [
+            ChoiceChip(
+              key: const Key('rpe-none'),
+              label: const Text('–'),
+              selected: _rpe == null,
+              onSelected: widget.locked
+                  ? null
+                  : (_) => setState(() => _rpe = null),
+            ),
+            for (final v in _rpeChoices)
+              ChoiceChip(
+                key: Key('rpe-${formatRpe(v)}'),
+                label: Text(formatRpe(v)),
+                selected: _rpe == v,
+                onSelected: widget.locked
+                    ? null
+                    : (_) => setState(() => _rpe = v),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -316,6 +356,7 @@ class SetEntryState extends State<SetEntry> {
               ),
             ],
           ),
+        if (widget.trackRpe) _rpeRow(),
         const SizedBox(height: 12),
         Row(
           children: [

@@ -4,12 +4,19 @@ import 'set_type.dart';
 import 'units.dart';
 
 class SetValues {
-  const SetValues({this.weightKg, this.reps, this.seconds});
+  const SetValues({this.weightKg, this.reps, this.seconds, this.rpe});
 
   final double? weightKg;
   final int? reps;
   final int? seconds;
+
+  /// Rate of perceived exertion, never prefilled.
+  final double? rpe;
 }
+
+/// "8" or "8.5".
+String formatRpe(double v) =>
+    v == v.truncateToDouble() ? v.toInt().toString() : v.toString();
 
 /// Suggested values for the next set: the working set at the same index last
 /// time, else the last working set last time, else the routine target.
