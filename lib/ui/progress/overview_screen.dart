@@ -9,6 +9,7 @@ import '../../domain/plan.dart';
 import '../../domain/units.dart';
 import '../common/body_map.dart';
 import '../workout/workout_providers.dart';
+import 'bodyweight_hint.dart';
 import 'muscle_volume_providers.dart';
 import 'muscle_volume_screen.dart';
 import 'progress_prefs.dart';
@@ -151,6 +152,7 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
           onSelectionChanged: (s) => setState(() => _metric = s.first),
         ),
         const SizedBox(height: 16),
+        BodyWeightHint(sets: sets),
         Text('This week', style: theme.textTheme.labelLarge),
         Text(
           _text(current, unit),

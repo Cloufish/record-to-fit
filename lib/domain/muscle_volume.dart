@@ -1,6 +1,8 @@
 import '../data/db.dart';
+import 'bodyweight_load.dart';
 import 'muscles.dart';
 import 'plan.dart';
+import 'set_type.dart';
 
 /// Share of a set credited to a secondary muscle.
 const double secondaryCredit = 0.5;
@@ -14,17 +16,40 @@ class MuscleSet {
     required this.completedAt,
     this.weightKg,
     this.reps,
+    this.seconds,
     this.isWarmup = false,
-  });
+    this.setType = SetType.weightReps,
+    this.category,
+    double? loadKg,
+  }) : _loadKg = loadKg;
 
-  factory MuscleSet.from(WorkoutSet s, Exercise e) => MuscleSet(
+  /// Builds a set with its volume resolved: [share] of [bodyWeightKg] counts
+  /// for bodyweight, assisted and timed-hold sets.
+  factory MuscleSet.from(
+    WorkoutSet s,
+    Exercise e, {
+    double? share,
+    double? bodyWeightKg,
+  }) => MuscleSet(
     exerciseName: e.name,
     primary: [for (final n in e.primaryMuscles) ?Muscle.fromDb(n)],
     secondary: [for (final n in e.secondaryMuscles) ?Muscle.fromDb(n)],
     completedAt: s.completedAt,
     weightKg: s.weightKg,
     reps: s.reps,
+    seconds: s.seconds,
     isWarmup: s.isWarmup,
+    setType: s.setType,
+    category: e.category,
+    loadKg: effectiveLoadKg(
+      type: s.setType,
+      category: e.category,
+      weightKg: s.weightKg,
+      reps: s.reps,
+      seconds: s.seconds,
+      share: share ?? defaultShareFor(e.name),
+      bodyWeightKg: bodyWeightKg,
+    ),
   );
 
   final String exerciseName;
@@ -33,10 +58,24 @@ class MuscleSet {
   final DateTime completedAt;
   final double? weightKg;
   final int? reps;
+  final int? seconds;
   final bool isWarmup;
+  final SetType setType;
+  final String? category;
+  final double? _loadKg;
 
-  /// Load moved by this set; 0 without weight or reps.
-  double get volumeKg => (weightKg ?? 0) * (reps ?? 0);
+  /// Volume of this set in kg, body weight included. Built by [from]; sets
+  /// made directly count weight x reps.
+  double get loadKg => _loadKg ?? (weightKg ?? 0) * (reps ?? 0);
+
+  double get volumeKg => loadKg;
+
+  /// Whether the set's volume depends on the body weight.
+  bool get usesBodyWeight => switch (setType) {
+    SetType.weightReps => false,
+    SetType.bodyweightReps || SetType.assisted => true,
+    SetType.timed => category != 'cardio' && category != 'stretching',
+  };
 }
 
 /// Credited volume: kilograms (weight x reps) and sets.

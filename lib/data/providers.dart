@@ -182,6 +182,30 @@ final restSoundProvider = StreamProvider<bool>(
   (ref) => ref.watch(settingsRepoProvider).watchRestSoundEnabled(),
 );
 
+/// Owner-set body weight shares per exercise id (0-1).
+final bodyWeightSharesProvider = StreamProvider<Map<String, double>>(
+  (ref) => ref.watch(settingsRepoProvider).watchShares(),
+);
+
+/// Body weight entries in kg, oldest first, one per day (latest of the day).
+final bodyWeightHistoryProvider = StreamProvider<List<(DateTime, double)>>((
+  ref,
+) {
+  final db = ref.watch(databaseProvider);
+  final repo = ref.watch(measurementRepoProvider);
+  return db
+      .customSelect(
+        'SELECT 1',
+        readsFrom: {db.measurements, db.measurementTypes},
+      )
+      .watch()
+      .asyncMap((_) async {
+        final types = await db.select(db.measurementTypes).get();
+        final id = types.where((t) => t.isBodyWeight).firstOrNull?.id;
+        return repo.valueSeries(id);
+      });
+});
+
 final trackRpeProvider = StreamProvider<bool>(
   (ref) => ref.watch(settingsRepoProvider).watchTrackRpe(),
 );

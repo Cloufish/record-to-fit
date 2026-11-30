@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/db.dart';
 import '../../data/providers.dart';
+import '../../domain/bodyweight_load.dart';
 import '../../domain/set_type.dart';
 import '../common/exercise_image.dart';
 import '../common/labels.dart';
@@ -167,15 +168,16 @@ class _Body extends ConsumerWidget {
             ref.invalidate(exerciseProvider(exercise.id));
           },
         ),
+        if (exercise.setType != SetType.weightReps) ...[
+          const SizedBox(height: 12),
+          _ShareField(exercise: exercise),
+        ],
         const SizedBox(height: 16),
         ExerciseProgressChart(
           exerciseId: exercise.id,
           setType: exercise.setType,
         ),
-        ExerciseRecordsCard(
-          exerciseId: exercise.id,
-          setType: exercise.setType,
-        ),
+        ExerciseRecordsCard(exerciseId: exercise.id, setType: exercise.setType),
         if (exercise.instructions.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text('Instructions', style: theme.textTheme.titleMedium),
@@ -333,4 +335,36 @@ class _PickerAddButtonState extends ConsumerState<_PickerAddButton> {
     label: const Text('Add to routine'),
     onPressed: _busy ? null : _add,
   );
+}
+
+/// Share of body weight this exercise moves, 0-100 % in steps of 5.
+class _ShareField extends ConsumerWidget {
+  const _ShareField({required this.exercise});
+
+  final Exercise exercise;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final owned = ref.watch(bodyWeightSharesProvider).value;
+    if (owned == null) return const SizedBox.shrink();
+    final share = owned[exercise.id] ?? defaultShareFor(exercise.name);
+    final pct = (share * 20).round() * 5;
+    return DropdownButtonFormField<int>(
+      key: ValueKey('share-$pct'),
+      initialValue: pct,
+      decoration: InputDecoration(
+        labelText: 'Body weight share',
+        helperText: owned.containsKey(exercise.id) ? null : 'Default',
+        border: const OutlineInputBorder(),
+      ),
+      items: [
+        for (var p = 0; p <= 100; p += 5)
+          DropdownMenuItem(value: p, child: Text('$p %')),
+      ],
+      onChanged: (p) {
+        if (p == null) return;
+        ref.read(settingsRepoProvider).setShare(exercise.id, p / 100);
+      },
+    );
+  }
 }

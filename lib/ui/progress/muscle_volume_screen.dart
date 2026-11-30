@@ -8,6 +8,7 @@ import '../../domain/plan.dart';
 import '../../domain/units.dart';
 import '../common/body_map.dart';
 import '../workout/workout_providers.dart';
+import 'bodyweight_hint.dart';
 import 'muscle_volume_providers.dart';
 import '../common/insets.dart';
 
@@ -73,7 +74,17 @@ class _MuscleVolumeScreenState extends ConsumerState<MuscleVolumeScreen> {
             child: sets.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Center(child: Text('$e')),
-              data: (data) => _List(totals: muscleTotals(data), unit: unit),
+              data: (data) => Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: BodyWeightHint(sets: data),
+                  ),
+                  Expanded(
+                    child: _List(totals: muscleTotals(data), unit: unit),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

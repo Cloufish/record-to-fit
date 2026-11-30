@@ -393,6 +393,27 @@ class SettingsRepo {
       .map((rows) => _trackRpeFrom(_toMap(rows)))
       .distinct();
 
+  static const _sharePrefix = 'bw.share.';
+
+  static Map<String, double> _sharesFrom(Map<String, String> m) => {
+    for (final e in m.entries)
+      if (e.key.startsWith(_sharePrefix))
+        if (double.tryParse(e.value) case final v?)
+          e.key.substring(_sharePrefix.length): v.clamp(0.0, 1.0),
+  };
+
+  /// Body weight share (0-1) per exercise id, for the ones the owner set.
+  Future<Map<String, double>> shares() async => _sharesFrom(await _all());
+
+  Future<void> setShare(String exerciseId, double share) =>
+      _put('$_sharePrefix$exerciseId', '${share.clamp(0.0, 1.0)}');
+
+  Stream<Map<String, double>> watchShares() => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => _sharesFrom(_toMap(rows)))
+      .distinct(mapEquals);
+
   static const _modeKey = 'appearance.mode';
   static const _accentKey = 'appearance.accent';
   static const _dynamicKey = 'appearance.dynamic';
