@@ -64,6 +64,11 @@ When the owner misses a planned workout, it shouldn't just be lost. The app move
   - The reconcile runs at most once per app day: settings `automove.lastRun` holds the date. It must be idempotent, so running it twice never moves a day twice.
 - **Setting:** "Move missed workouts to the next free day", default **on**, in Settings next to the plan options.
 
+6. **Choosing routines (owner request, 2026-12-01).**
+   - Each routine has a switch in the routine editor, "Move to the next free day if missed", default on. It is stored as `automove.routine.<id>` = 'false' when off.
+   - A miss moves only when the global setting and the routine's switch are both on. A routine with the switch off stays ✗ when missed.
+   - Stale keys of deleted routines are cleaned up.
+
 ### Non-goals
 Shifting the whole schedule forward. Moving into days that already have a planned routine. Background jobs while the app is closed. Moving days older than 7 days.
 
