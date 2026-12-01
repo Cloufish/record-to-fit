@@ -882,7 +882,16 @@ extension AutoMoveSettings on SettingsRepo {
 
   Future<bool> autoMoveEnabled() async => (await _all())[enabledKey] != 'false';
 
-  Future<void> setAutoMoveEnabled(bool on) => _put(enabledKey, '$on');
+  /// Turning it on restarts the window, so misses from the off period
+  /// never move.
+  Future<void> setAutoMoveEnabled(bool on) => _db.transaction(() async {
+    await _put(enabledKey, '$on');
+    if (on) {
+      await (_db.delete(
+        _db.settings,
+      )..where((s) => s.key.equals(sinceKey))).go();
+    }
+  });
 
   Stream<bool> watchAutoMoveEnabled() => _db
       .select(_db.settings)

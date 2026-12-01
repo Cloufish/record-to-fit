@@ -87,10 +87,17 @@ class AutoMoveService {
       autoTargets: await _plan.autoTargets(),
       excludedRoutines: await _settings.autoMoveExcludedRoutines(),
     );
+    // One move failing (the plan changed meanwhile) must not block the rest.
+    final applied = <AutoMove>[];
     for (final m in moves) {
-      await _plan.autoMove(m.from, m.to);
+      try {
+        await _plan.autoMove(m.from, m.to);
+        applied.add(m);
+      } on Object {
+        continue;
+      }
     }
-    return moves;
+    return applied;
   }
 }
 

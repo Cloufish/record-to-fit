@@ -127,8 +127,12 @@ void main() {
     await settings.setAutoMoveEnabled(false);
     expect(await service.runIfDue(), isEmpty);
     expect(await settings.autoMoveLastRun(), isNull);
+    // Switching back on restarts the window: the miss from the off
+    // period stays missed.
     await settings.setAutoMoveEnabled(true);
-    expect(await service.runIfDue(), hasLength(1));
+    expect(await settings.autoMoveSince(), isNull);
+    expect(await service.runIfDue(), isEmpty);
+    expect(await settings.autoMoveSince(), DateTime(2026, 11, 4));
   });
 
   test('an excluded routine does not move; others still do', () async {
