@@ -233,6 +233,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
                       .setRoutineColorIndex(routine.id, i),
                 ),
               ),
+              _AutoMoveSwitch(routineId: routine.id),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -317,7 +318,6 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
                   thresholds: thresholds.value!,
                 );
               },
-              _AutoMoveSwitch(routineId: routine.id),
             ),
           ],
         ),
