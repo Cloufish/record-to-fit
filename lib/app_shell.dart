@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/auto_backup.dart';
+import 'data/auto_move_service.dart';
+import 'domain/auto_move.dart';
 import 'data/providers.dart';
 import 'platform/notifications.dart';
 import 'platform/reminder_scheduler.dart';
@@ -50,6 +52,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           .backfillIfNeeded()
           .catchError((Object _) {});
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _runAutoMove());
     // A weekly automatic backup runs shortly after launch and on every return
     // to the app, if one is due.
     requestAutoBackupFromUi(ref);
@@ -60,6 +63,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       onResume: () {
         requestReminderRebuildFromUi(ref);
         requestAutoBackupFromUi(ref);
+        _runAutoMove();
       },
     );
     _taps = notificationTaps.listen(_onNotificationPayload);
@@ -78,6 +82,24 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (payload == openWorkoutPayload && mounted) {
       setState(() => _index = _workoutTab);
     }
+  }
+
+  /// Moves recently missed workouts to the next free day and says so.
+  Future<void> _runAutoMove() async {
+    try {
+      final moves = await ref.read(autoMoveServiceProvider).runIfDue();
+      if (moves.isEmpty || !mounted) return;
+      final names = {
+        for (final r in await ref.read(routineRepoProvider).watchAll().first)
+          r.routine.id: r.routine.name,
+      };
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(autoMoveNotice(moves, (id) => names[id] ?? 'Workout')),
+        ),
+      );
+    } catch (_) {}
   }
 
   /// A failed automatic backup is never silent: say so once per launch.

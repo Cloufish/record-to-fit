@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/auto_move_service.dart';
 import '../../data/providers.dart';
 import '../../data/settings_repo.dart';
 import '../../domain/muscles.dart';
@@ -88,6 +89,14 @@ class SettingsScreen extends ConsumerWidget {
             ),
             value: ref.watch(restSoundProvider).value ?? false,
             onChanged: repo.setRestSoundEnabled,
+          ),
+          SwitchListTile(
+            key: const Key('auto-move'),
+            secondary: const Icon(Icons.event_repeat_outlined),
+            title: const Text('Move missed workouts to the next free day'),
+            subtitle: const Text('Checked when you open the app'),
+            value: ref.watch(autoMoveEnabledProvider).value ?? true,
+            onChanged: repo.setAutoMoveEnabled,
           ),
           SwitchListTile(
             key: const Key('track-rpe'),

@@ -870,3 +870,66 @@ class ProgressPrefs {
   @override
   int get hashCode => Object.hash(tab, metric, range);
 }
+
+/// Auto-move of missed workouts (see `domain/auto_move.dart`).
+extension AutoMoveSettings on SettingsRepo {
+  static const enabledKey = 'automove.enabled';
+  static const sinceKey = 'automove.since';
+  static const lastRunKey = 'automove.lastRun';
+  static const routinePrefix = 'automove.routine.';
+
+  static String routineKey(int id) => '$routinePrefix$id';
+
+  Future<bool> autoMoveEnabled() async => (await _all())[enabledKey] != 'false';
+
+  Future<void> setAutoMoveEnabled(bool on) => _put(enabledKey, '$on');
+
+  Stream<bool> watchAutoMoveEnabled() => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => SettingsRepo._toMap(rows)[enabledKey] != 'false')
+      .distinct();
+
+  Future<DateTime?> autoMoveSince() async =>
+      DateTime.tryParse((await _all())[sinceKey] ?? '');
+
+  Future<void> setAutoMoveSince(DateTime d) =>
+      _put(sinceKey, SettingsRepo._isoDate(d));
+
+  Future<DateTime?> autoMoveLastRun() async =>
+      DateTime.tryParse((await _all())[lastRunKey] ?? '');
+
+  Future<void> setAutoMoveLastRun(DateTime d) =>
+      _put(lastRunKey, SettingsRepo._isoDate(d));
+
+  /// Routines the owner switched off ('false'); absent means included.
+  Future<Set<int>> autoMoveExcludedRoutines() async =>
+      _excludedFrom(SettingsRepo._toMap(await _db.select(_db.settings).get()));
+
+  Future<void> setRoutineAutoMove(int routineId, bool on) =>
+      _put(routineKey(routineId), '$on');
+
+  Stream<Set<int>> watchAutoMoveExcluded() => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => _excludedFrom(SettingsRepo._toMap(rows)))
+      .distinct(setEquals);
+
+  Future<void> pruneRoutineAutoMove(Iterable<int> existingIds) async {
+    final keep = existingIds.toSet();
+    final stale = _excludedFrom(
+      SettingsRepo._toMap(await _db.select(_db.settings).get()),
+    ).where((id) => !keep.contains(id));
+    for (final id in stale) {
+      await (_db.delete(
+        _db.settings,
+      )..where((s) => s.key.equals(routineKey(id)))).go();
+    }
+  }
+
+  static Set<int> _excludedFrom(Map<String, String> m) => {
+    for (final e in m.entries)
+      if (e.key.startsWith(routinePrefix) && e.value == 'false')
+        ?int.tryParse(e.key.substring(routinePrefix.length)),
+  };
+}

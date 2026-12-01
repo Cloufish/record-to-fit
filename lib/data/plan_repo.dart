@@ -100,6 +100,44 @@ class PlanRepo {
   Future<int> freeSkipsLeft(DateTime date) async =>
       plan.freeSkipsLeft(dayOf(date), await _overrides());
 
+  /// Settings key marking a day as the target of an auto-move.
+  static const autoTargetPrefix = 'automove.target.';
+
+  static String _iso(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  static String _targetKey(DateTime d) => '$autoTargetPrefix${_iso(dayOf(d))}';
+
+  /// Days that received a missed workout from an auto-move.
+  Future<Set<DateTime>> autoTargets() async => {
+    for (final r in await _db.select(_db.settings).get())
+      if (r.key.startsWith(autoTargetPrefix))
+        if (DateTime.tryParse(r.key.substring(autoTargetPrefix.length))
+            case final d?)
+          dayOf(d),
+  };
+
+  Future<bool> _hasTarget(DateTime d) async =>
+      await (_db.select(
+        _db.settings,
+      )..where((s) => s.key.equals(_targetKey(d)))).getSingleOrNull() !=
+      null;
+
+  Future<void> _setTarget(DateTime d, bool on) async {
+    final key = _targetKey(d);
+    if (on) {
+      await _db
+          .into(_db.settings)
+          .insertOnConflictUpdate(
+            SettingsCompanion.insert(key: key, value: 'true'),
+          );
+    } else {
+      await (_db.delete(_db.settings)..where((s) => s.key.equals(key))).go();
+    }
+  }
+
   Future<void> _put(DayOverridesCompanion c) =>
       _db.into(_db.dayOverrides).insertOnConflictUpdate(c);
 
@@ -148,6 +186,16 @@ class PlanRepo {
     if (dstPlan.planned) {
       throw ArgumentError('The target day is already planned');
     }
+    // An auto-moved day stays "moved once" wherever it is moved to.
+    final carry = await _hasTarget(src);
+    await _writeMove(src, dst, srcPlan.routineId);
+    if (carry) {
+      await _setTarget(src, false);
+      await _setTarget(dst, true);
+    }
+  });
+
+  Future<void> _writeMove(DateTime src, DateTime dst, int? routineId) async {
     await _put(
       DayOverridesCompanion(
         date: Value(src),
@@ -161,12 +209,36 @@ class PlanRepo {
       DayOverridesCompanion(
         date: Value(dst),
         kind: const Value('planned'),
-        routineId: Value(srcPlan.routineId),
+        routineId: Value(routineId),
         freeSkip: const Value(false),
         moved: const Value(false),
       ),
     );
-  });
+  }
+
+  /// Like [moveDay] but [from] may be a past (missed) day. Marks [to] as an
+  /// auto-move target so it is never auto-moved again.
+  Future<void> autoMove(DateTime from, DateTime to) =>
+      _db.transaction(() async {
+        final src = dayOf(from);
+        final dst = dayOf(to);
+        if (dst.isBefore(_today)) {
+          throw ArgumentError('Cannot move a day into the past');
+        }
+        final lo = src.isBefore(dst) ? src : dst;
+        final hi = src.isBefore(dst) ? dst : src;
+        final plans = await planBetween(lo, hi);
+        final srcPlan = plans.firstWhere((p) => p.date == src);
+        final dstPlan = plans.firstWhere((p) => p.date == dst);
+        if (!srcPlan.planned) {
+          throw ArgumentError('The day being moved is not planned');
+        }
+        if (dstPlan.planned || dstPlan.skipped) {
+          throw ArgumentError('The target day is not free');
+        }
+        await _writeMove(src, dst, srcPlan.routineId);
+        await _setTarget(dst, true);
+      });
 
   Future<void> planOn(DateTime date, int routineId) => _put(
     DayOverridesCompanion(
@@ -178,9 +250,12 @@ class PlanRepo {
     ),
   );
 
-  Future<void> clearOverride(DateTime date) => (_db.delete(
-    _db.dayOverrides,
-  )..where((o) => o.date.equalsValue(dayOf(date)))).go();
+  Future<void> clearOverride(DateTime date) => _db.transaction(() async {
+    await (_db.delete(
+      _db.dayOverrides,
+    )..where((o) => o.date.equalsValue(dayOf(date)))).go();
+    await _setTarget(date, false);
+  });
 
   /// Emits whenever the pattern or an override changes.
   Stream<void> watchChanges() => _db

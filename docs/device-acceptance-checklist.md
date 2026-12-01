@@ -99,3 +99,6 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 - [ ] Exercise detail chart: metric chips and 3M/6M/Year/All range read well on a narrow phone; gold PR dots are visible in light, dark and Black themes; tapping a point shows its date and value.
 - [ ] Plate calculator: on a barbell and an e-z curl bar exercise the line under the weight field reads "per side: ..." and fits on a narrow phone with the emoji rendering; Settings > Plate calculator edits (bar weights, plate pairs, add/remove sizes) persist and switching kg/lb shows that unit's own defaults.
 - Learned estimate: after finishing a workout started from a routine, the routine's estimate shows "· based on your last N workouts"; a routine with none shows "· based on your other workouts".
+
+## Auto-move missed workouts
+- [ ] Miss a planned workout (don't train that day or the next), open the app two days later: a SnackBar "<Routine> moved to <day> (missed <day>)" appears, the calendar shows the old day as moved (no streak break) and the target day as planned, and reminders follow the new day. Several misses show "N missed workouts moved — see calendar". Settings > "Move missed workouts to the next free day" off stops it; a routine's "Move to the next free day if missed" switch off leaves that routine's miss as a normal miss.

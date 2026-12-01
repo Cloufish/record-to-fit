@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/auto_move_service.dart';
 import '../../data/db.dart';
 import '../../data/providers.dart';
 import '../../data/settings_repo.dart';
@@ -232,6 +233,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
                   thresholds: thresholds.value!,
                 );
               },
+              _AutoMoveSwitch(routineId: routine.id),
             ),
           ],
         ),
@@ -468,4 +470,23 @@ class _ItemEditSheetState extends ConsumerState<_ItemEditSheet> {
       ),
     );
   }
+}
+
+/// Whether a missed workout of this routine moves to the next free day.
+class _AutoMoveSwitch extends ConsumerWidget {
+  const _AutoMoveSwitch({required this.routineId});
+
+  final int routineId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => SwitchListTile(
+    key: const Key('routine-auto-move'),
+    contentPadding: EdgeInsets.zero,
+    title: const Text('Move to the next free day if missed'),
+    value: !(ref.watch(autoMoveExcludedProvider).value ?? {}).contains(
+      routineId,
+    ),
+    onChanged: (on) =>
+        ref.read(settingsRepoProvider).setRoutineAutoMove(routineId, on),
+  );
 }
