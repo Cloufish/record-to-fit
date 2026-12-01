@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/routine_repo.dart' show expandedExerciseCount;
 import '../routines/routines_screen.dart';
 import '../common/labels.dart';
 import 'calendar_section.dart';
@@ -53,7 +54,7 @@ class WorkoutTab extends ConsumerWidget {
           for (final r in routines)
             ListTile(
               title: Text(r.routine.name),
-              subtitle: Text('${r.items.length} exercises'),
+              subtitle: Text('${expandedExerciseCount(r)} exercises'),
               trailing: FilledButton.tonal(
                 onPressed: () =>
                     startWorkout(context, ref, routineId: r.routine.id),

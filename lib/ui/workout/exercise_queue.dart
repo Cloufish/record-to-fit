@@ -149,7 +149,16 @@ class _QueueCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                         ],
-                        Text(label, style: theme.textTheme.labelSmall),
+                        Flexible(
+                          child: Text(
+                            exercise.group == null
+                                ? label
+                                : '$label · ${exercise.group}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall,
+                          ),
+                        ),
                       ],
                     ),
                     Text(
@@ -207,7 +216,18 @@ class _QueueSheet extends ConsumerWidget {
         key: const Key('queue-sheet'),
         shrinkWrap: true,
         children: [
-          for (final e in session.exercises)
+          for (final e in session.exercises) ...[
+            if (e.group != null &&
+                (e.order == 0 ||
+                    session.exercises[e.order - 1].group != e.group))
+              Padding(
+                key: Key('queue-group-${e.order}'),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Text(
+                  e.group!,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ),
             ListTile(
               key: Key('queue-row-${e.order}'),
               selected: e.order == session.currentOrder,
@@ -220,6 +240,7 @@ class _QueueSheet extends ConsumerWidget {
                 Navigator.of(context).pop();
               },
             ),
+          ],
         ],
       ),
     );

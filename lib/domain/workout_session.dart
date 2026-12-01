@@ -3,11 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/auto_backup.dart';
 import '../data/db.dart';
-import '../data/estimate_service.dart' show routineBaseSeconds;
+import '../data/estimate_service.dart' show expandedBaseSeconds;
 import '../data/providers.dart';
-import '../data/routine_repo.dart' show RoutineWithItems;
 import '../platform/reminder_scheduler.dart';
 import 'prefill.dart';
+import 'routine_expansion.dart';
 import 'set_type.dart';
 
 const _defaultPlannedSets = 3;
@@ -21,6 +21,7 @@ class SessionExercise {
     required this.restSeconds,
     this.target,
     this.typeOverride,
+    this.group,
     this.done = const [],
   });
 
@@ -36,6 +37,9 @@ class SessionExercise {
   /// exercise's own type (seeded from the routine line, changed by the
   /// Reps | Seconds toggle). Never written back to the routine or exercise.
   final SetType? typeOverride;
+
+  /// The linked routine this exercise came from (a block's name), if any.
+  final String? group;
 
   /// The set type new sets of this exercise are logged with.
   SetType get type => typeOverride ?? exercise.setType;
@@ -54,6 +58,7 @@ class SessionExercise {
         restSeconds: restSeconds,
         target: target,
         typeOverride: typeOverride,
+        group: group,
         done: done ?? this.done,
       );
 
@@ -64,6 +69,7 @@ class SessionExercise {
     restSeconds: restSeconds,
     target: target,
     typeOverride: t,
+    group: group,
     done: done,
   );
 }
@@ -141,16 +147,20 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
 
   Future<void> startFromRoutine(int id) async {
     final routine = await ref.read(routineRepoProvider).get(id);
+    final expanded = expandRoutine(routine);
     final workoutId = await ref.read(workoutRepoProvider).start(routineId: id);
     requestReminderRebuild(ref);
-    await _snapshotEstimate(workoutId, routine);
+    await _snapshotEstimate(workoutId, expanded);
+    await ref
+        .read(settingsRepoProvider)
+        .setExpansion(workoutId, encodeExpansion(expanded));
     state = WorkoutSessionState(
       workoutId: workoutId,
       routineId: id,
       startedAt: await _startedAt(workoutId),
       exercises: [
-        for (var i = 0; i < routine.items.length; i++)
-          _fromItem(routine.items[i].$1, routine.items[i].$2, i),
+        for (var i = 0; i < expanded.length; i++)
+          await _fromExpanded(expanded[i], id, i),
       ],
     );
   }
@@ -175,23 +185,39 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     final exercises = <SessionExercise>[];
     final used = <int>{};
     final routineId = workout.routineId;
+    void addSeeded(SessionExercise base) {
+      final done = [
+        for (final s in sets)
+          if (s.exerciseOrder == base.order && s.exerciseId == base.exercise.id)
+            s,
+      ];
+      used.addAll(done.map((s) => s.id));
+      var seeded = base.copyWith(done: done);
+      // A toggle made earlier in this workout survives a restart through
+      // the sets it logged.
+      final lastType = done.lastOrNull?.setType;
+      if (lastType != null && lastType != seeded.type) {
+        seeded = seeded.withType(lastType);
+      }
+      exercises.add(seeded);
+    }
+
     if (routineId != null) {
-      final routine = await ref.read(routineRepoProvider).get(routineId);
-      for (var i = 0; i < routine.items.length; i++) {
-        final (item, ex) = routine.items[i];
-        final done = [
-          for (final s in sets)
-            if (s.exerciseOrder == i && s.exerciseId == ex.id) s,
-        ];
-        used.addAll(done.map((s) => s.id));
-        var seeded = _fromItem(item, ex, i).copyWith(done: done);
-        // A toggle made earlier in this workout survives a restart through
-        // the sets it logged.
-        final lastType = done.lastOrNull?.setType;
-        if (lastType != null && lastType != seeded.type) {
-          seeded = seeded.withType(lastType);
+      // The list the workout started with, so editing a linked routine
+      // mid-workout cannot shift the logged sets. Workouts from before the
+      // snapshot existed fall back to the routine's current lines.
+      final snapshot = decodeExpansion(
+        await ref.read(settingsRepoProvider).expansionFor(workoutId),
+      );
+      if (snapshot != null) {
+        for (var i = 0; i < snapshot.length; i++) {
+          addSeeded(await _fromExpanded(snapshot[i], routineId, i));
         }
-        exercises.add(seeded);
+      } else {
+        final routine = await ref.read(routineRepoProvider).get(routineId);
+        for (var i = 0; i < routine.items.length; i++) {
+          addSeeded(_fromItem(routine.items[i].$1, routine.items[i].$2, i));
+        }
       }
     }
     // Exercises added ad hoc during the workout, in their logged order.
@@ -449,6 +475,7 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
       return;
     }
     await ref.read(workoutRepoProvider).finish(id);
+    await _clearExpansion(id);
     try {
       await ref.read(estimateServiceProvider).recordFinish(id);
     } catch (_) {
@@ -464,6 +491,7 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     final id = state.workoutId;
     if (id == null) return;
     await ref.read(workoutRepoProvider).discard(id);
+    await _clearExpansion(id);
     try {
       await ref.read(estimateServiceProvider).discardSnapshot(id);
     } catch (_) {
@@ -477,15 +505,23 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
   /// workout finishes.
   Future<void> _snapshotEstimate(
     int workoutId,
-    RoutineWithItems routine,
+    List<ExpandedItem> expanded,
   ) async {
     try {
       final setSeconds = await ref.read(settingsRepoProvider).setSeconds();
-      final base = routineBaseSeconds(routine, setSeconds);
+      final base = expandedBaseSeconds(expanded, setSeconds);
       if (base == null) return;
       await ref.read(estimateServiceProvider).storeSnapshot(workoutId, base);
     } catch (_) {
       // Without a snapshot the workout just teaches nothing.
+    }
+  }
+
+  Future<void> _clearExpansion(int workoutId) async {
+    try {
+      await ref.read(settingsRepoProvider).clearExpansion(workoutId);
+    } catch (_) {
+      // A leftover snapshot is harmless.
     }
   }
 
@@ -501,6 +537,20 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     final db = ref.read(databaseProvider);
     return (db.select(db.exercises)..where((e) => e.id.equals(id))).getSingle();
   }
+
+  Future<SessionExercise> _fromExpanded(
+    ExpandedItem item,
+    int routineId,
+    int order,
+  ) async => SessionExercise(
+    exercise: await _exercise(item.exerciseId),
+    order: order,
+    plannedSets: item.targetSets,
+    restSeconds: item.restSeconds,
+    target: item.toTarget(routineId, order),
+    typeOverride: item.setType,
+    group: item.group,
+  );
 
   SessionExercise _fromItem(RoutineExercise item, Exercise ex, int order) =>
       SessionExercise(

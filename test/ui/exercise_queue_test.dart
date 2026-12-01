@@ -105,7 +105,7 @@ void main() {
       ),
     );
     await settle(t);
-    await t.tap(find.text('Start'));
+    await t.tap(find.text('Start').first);
     await settle(t);
   }
 
@@ -217,11 +217,35 @@ void main() {
     await teardown(t);
   });
 
+  testWidgets('the group label shows above the first exercise of a block', (
+    t,
+  ) async {
+    final repo = RoutineRepo(db);
+    final warm = await repo.create('Warm-up');
+    await repo.addExercise(warm, 'c');
+    await repo.addBlock(routineId, warm);
+    await pumpShell(t);
+    await t.tap(find.byKey(const Key('queue-expand')));
+    await t.pumpAndSettle();
+    final sheet = find.byKey(const Key('queue-sheet'));
+    // Bench Press, Squat, then the block's Deadlift under one group label.
+    expect(
+      find.descendant(of: sheet, matching: find.text('Warm-up')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('queue-group-2')), findsOneWidget);
+    expect(find.byKey(const Key('queue-group-0')), findsNothing);
+    await teardown(t);
+  });
+
   testWidgets('strip shows the routine colour dot on both cards', (t) async {
     await pumpShell(t);
     for (final key in ['queue-now-dot', 'queue-next-dot']) {
       final dot = t.widget<Container>(
-        find.descendant(of: find.byKey(Key(key)), matching: find.byType(Container)),
+        find.descendant(
+          of: find.byKey(Key(key)),
+          matching: find.byType(Container),
+        ),
       );
       expect((dot.decoration! as BoxDecoration).color, routineColors[0]);
     }

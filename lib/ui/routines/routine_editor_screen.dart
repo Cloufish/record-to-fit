@@ -110,7 +110,13 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
       ),
     );
     if (picked == null || !mounted) return;
-    await ref.read(routineRepoProvider).addBlock(widget.routineId, picked);
+    try {
+      await ref.read(routineRepoProvider).addBlock(widget.routineId, picked);
+    } on ArgumentError catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('${e.message}')));
+    }
   }
 
   Future<void> _delete(String name) async {
@@ -166,18 +172,15 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
     _name ??= TextEditingController(text: routine.name);
     final setSeconds =
         ref.watch(setSecondsProvider).value ?? SettingsRepo.defaultSetSeconds;
-    final estimate = routineEstimateText(
-      data,
-      setSeconds,
-      ref.watch(estimateRatiosProvider).value ?? const {},
-    );
+    final ratios = ref.watch(estimateRatiosProvider).value ?? const {};
+    final estimate = routineEstimateText(data, setSeconds, ratios);
     final lines = linesOf(data);
     final usedIn = [
       for (final r in all.value ?? const <RoutineWithItems>[])
         if (r.blocks.any((b) => b.$2.routine.id == routine.id)) r.routine.name,
     ];
-    final totalSets = data.items.fold<int>(0, (n, e) => n + e.$1.targetSets);
-    final exerciseCount = data.items.length;
+    final totalSets = expandedSetCount(data);
+    final exerciseCount = expandedExerciseCount(data);
 
     return Scaffold(
       appBar: AppBar(
@@ -331,7 +334,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
           final line = lines[i];
           if (line case BlockLine(:final block, :final linked)) {
             final name = linked.routine.name;
-            final minutes = routineEstimateText(linked, setSeconds);
+            final minutes = routineEstimateText(linked, setSeconds, ratios);
             return ListTile(
               key: ValueKey('block-${block.id}'),
               title: Text(

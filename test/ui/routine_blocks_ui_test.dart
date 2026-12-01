@@ -60,6 +60,26 @@ Future<void> _show(WidgetTester t, AppDatabase db, int id) async {
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  testWidgets('the header counts the exercises and sets of its blocks', (
+    t,
+  ) async {
+    final db = AppDatabase.forTesting();
+    late int push;
+    await t.runAsync(() async {
+      await _exercise(db, 'a');
+      await _exercise(db, 'b');
+      final repo = RoutineRepo(db);
+      push = await repo.create('Push');
+      final warm = await repo.create('Warm-up');
+      await repo.addExercise(warm, 'a');
+      await repo.addExercise(push, 'b');
+      await repo.addBlock(push, warm);
+    });
+    await _show(t, db, push);
+    expect(find.textContaining('2 exercises · 6 sets'), findsOneWidget);
+    await _close(t, db);
+  });
+
   testWidgets('a block row reads name, exercise count and estimate', (t) async {
     final db = AppDatabase.forTesting();
     late int push;

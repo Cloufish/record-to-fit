@@ -91,7 +91,7 @@ class _RoutineCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final r = data.routine;
-    final n = data.items.length;
+    final n = expandedExerciseCount(data);
     final colorIndex = ref.watch(routineColorsProvider).value?[r.id];
     final estimate = routineEstimateText(
       data,

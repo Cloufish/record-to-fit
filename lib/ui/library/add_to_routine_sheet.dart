@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/db.dart';
 import '../../data/providers.dart';
+import '../../data/routine_repo.dart' show expandedExerciseCount;
 import '../routines/routine_editor_screen.dart';
 import '../routines/routine_name_dialog.dart';
 
@@ -56,7 +57,7 @@ Future<void> showAddToRoutineSheet(
             ListTile(
               title: Text(r.routine.name),
               subtitle: Text(
-                '${r.items.length} ${r.items.length == 1 ? 'exercise' : 'exercises'}',
+                '${expandedExerciseCount(r)} ${expandedExerciseCount(r) == 1 ? 'exercise' : 'exercises'}',
               ),
               onTap: () => Navigator.pop(ctx, r.routine.id),
             ),

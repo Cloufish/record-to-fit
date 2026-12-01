@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../domain/routine_estimate.dart';
-import '../domain/routine_set_type.dart';
+import '../domain/routine_expansion.dart';
 import '../domain/set_type.dart';
 import 'db.dart';
 import 'routine_repo.dart';
@@ -10,11 +10,15 @@ import 'settings_repo.dart';
 /// The routine's base estimate in seconds (see [estimateRoutineSeconds]), or
 /// null for a routine without exercises.
 int? routineBaseSeconds(RoutineWithItems data, int setSeconds) =>
+    expandedBaseSeconds(expandRoutine(data), setSeconds);
+
+/// The base estimate of an already expanded exercise list.
+int? expandedBaseSeconds(List<ExpandedItem> items, int setSeconds) =>
     estimateRoutineSeconds([
-      for (final (item, exercise) in data.items)
+      for (final item in items)
         EstimateItem(
           sets: item.targetSets,
-          timedSeconds: effectiveLineType(item, exercise) == SetType.timed
+          timedSeconds: item.setType == SetType.timed
               ? (item.targetSeconds ?? 30)
               : null,
           restSeconds: item.restSeconds,

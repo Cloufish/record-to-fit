@@ -543,6 +543,23 @@ class SettingsRepo {
       .map((rows) => _setSecondsFrom(_toMap(rows)))
       .distinct();
 
+  /// The expanded exercise list a workout started with (JSON), kept until the
+  /// workout finishes or is discarded.
+  static String expansionKey(int workoutId) => 'workout.expansion.$workoutId';
+
+  Future<String?> expansionFor(int workoutId) async =>
+      (await (_db.select(_db.settings)
+                ..where((s) => s.key.equals(expansionKey(workoutId))))
+              .getSingleOrNull())
+          ?.value;
+
+  Future<void> setExpansion(int workoutId, String json) =>
+      _put(expansionKey(workoutId), json);
+
+  Future<void> clearExpansion(int workoutId) => (_db.delete(
+    _db.settings,
+  )..where((s) => s.key.equals(expansionKey(workoutId)))).go();
+
   static const _ratioPrefix = 'estimate.ratio.';
 
   /// Base estimate (seconds) of a workout started from a routine, kept until

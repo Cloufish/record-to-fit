@@ -21,7 +21,10 @@ final plannedVolumeProvider = Provider<AsyncValue<Map<MuscleGroup, double>>>(
       .whenData(
         (routines) => plannedWeeklySets([
           for (final r in routines)
-            for (final (item, ex) in r.items)
+            for (final (item, ex) in [
+              ...r.items,
+              for (final (_, linked) in r.blocks) ...linked.items,
+            ])
               PlannedItem(
                 _muscles(ex.primaryMuscles),
                 _muscles(ex.secondaryMuscles),
@@ -39,16 +42,17 @@ final plannedVolumeProvider = Provider<AsyncValue<Map<MuscleGroup, double>>>(
 final actualVolumeProvider =
     StreamProvider.autoDispose<Map<MuscleGroup, double>>((ref) {
       final db = ref.watch(databaseProvider);
-      final q = db.select(db.workoutSets).join([
-        innerJoin(
-          db.exercises,
-          db.exercises.id.equalsExp(db.workoutSets.exerciseId),
-        ),
-      ])..where(
-        db.workoutSets.completedAt.isBiggerThanValue(
-          DateTime.now().subtract(const Duration(days: 8)),
-        ),
-      );
+      final q =
+          db.select(db.workoutSets).join([
+            innerJoin(
+              db.exercises,
+              db.exercises.id.equalsExp(db.workoutSets.exerciseId),
+            ),
+          ])..where(
+            db.workoutSets.completedAt.isBiggerThanValue(
+              DateTime.now().subtract(const Duration(days: 8)),
+            ),
+          );
       return q.watch().map((rows) {
         final logged = <LoggedSet>[];
         for (final row in rows) {

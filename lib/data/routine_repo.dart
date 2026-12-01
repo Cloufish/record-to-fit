@@ -45,12 +45,36 @@ class BlockLine extends RoutineLine {
   int get position => block.position;
 }
 
-/// The routine's exercise lines and blocks merged into one list by position
-/// (an exercise comes before a block at the same position).
-List<RoutineLine> linesOf(RoutineWithItems r) => [
-  for (final (item, exercise) in r.items) ExerciseLine(item, exercise),
-  for (final (block, linked) in r.blocks) BlockLine(block, linked),
-]..sort((a, b) => a.position.compareTo(b.position));
+/// The routine's exercise lines and blocks merged into one list by position.
+/// Ties are deterministic: an exercise comes before a block, then by id.
+List<RoutineLine> linesOf(RoutineWithItems r) =>
+    [
+      for (final (item, exercise) in r.items) ExerciseLine(item, exercise),
+      for (final (block, linked) in r.blocks) BlockLine(block, linked),
+    ]..sort((a, b) {
+      final byPosition = a.position.compareTo(b.position);
+      if (byPosition != 0) return byPosition;
+      final byKind = (a is BlockLine ? 1 : 0).compareTo(b is BlockLine ? 1 : 0);
+      if (byKind != 0) return byKind;
+      return _lineId(a).compareTo(_lineId(b));
+    });
+
+int _lineId(RoutineLine l) => switch (l) {
+  ExerciseLine(:final item) => item.id,
+  BlockLine(:final block) => block.id,
+};
+
+/// How many exercises a workout from [r] contains: its own plus its blocks'.
+int expandedExerciseCount(RoutineWithItems r) =>
+    r.items.length + r.blocks.fold(0, (n, b) => n + b.$2.items.length);
+
+/// Total target sets of a workout from [r], blocks included.
+int expandedSetCount(RoutineWithItems r) =>
+    r.items.fold<int>(0, (n, e) => n + e.$1.targetSets) +
+    r.blocks.fold<int>(
+      0,
+      (n, b) => n + b.$2.items.fold<int>(0, (m, e) => m + e.$1.targetSets),
+    );
 
 class RoutineRepo {
   RoutineRepo(this._db);
