@@ -82,6 +82,25 @@ class RoutineExercises extends Table {
   TextColumn get setType => textEnum<SetType>().nullable()();
 }
 
+/// A routine line that links another routine, expanded when a workout
+/// starts. Shares its `position` ordering with [RoutineExercises]. Added in
+/// schema 4.
+class RoutineBlocks extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  @ReferenceName('blocks')
+  IntColumn get routineId =>
+      integer().references(Routines, #id, onDelete: KeyAction.cascade)();
+  IntColumn get position => integer()();
+  @ReferenceName('usedAsBlock')
+  IntColumn get blockRoutineId =>
+      integer().references(Routines, #id, onDelete: KeyAction.cascade)();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {routineId, blockRoutineId},
+  ];
+}
+
 class Workouts extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get routineId => integer().nullable().references(
@@ -204,6 +223,7 @@ class DayOverrides extends Table {
     Exercises,
     Routines,
     RoutineExercises,
+    RoutineBlocks,
     Workouts,
     WorkoutSets,
     MeasurementTypes,
@@ -221,18 +241,21 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
-      // Stepwise: each block upgrades one version, so a v4 step is
-      // appended below as `if (from < 4) {...}`.
+      // Stepwise: each block upgrades one version, so a v5 step is
+      // appended below as `if (from < 5) {...}`.
       if (from < 2) {
         await m.addColumn(workoutSets, workoutSets.rpe);
       }
       if (from < 3) {
         await m.addColumn(routineExercises, routineExercises.setType);
+      }
+      if (from < 4) {
+        await m.createTable(routineBlocks);
       }
     },
     onCreate: (m) async {

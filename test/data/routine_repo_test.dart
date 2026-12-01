@@ -52,28 +52,33 @@ void main() {
     expect(t.position, 1);
   });
 
-  test('addExercise for a cardio exercise defaults to one 10 min set', () async {
-    await db.into(db.exercises).insert(
-          ExercisesCompanion.insert(
-            id: 'row',
-            name: 'Rowing',
-            category: 'cardio',
-            primaryMuscles: const ['quadriceps'],
-            secondaryMuscles: const [],
-            instructions: const [],
-            images: const [],
-            setType: SetType.timed,
-            isCustom: false,
-          ),
-        );
-    final r = await repo.create('Cardio');
-    await repo.addExercise(r, 'row');
-    final i = (await repo.get(r)).items.single.$1;
-    expect(i.targetSets, 1);
-    expect(i.targetSeconds, 600);
-    expect(i.restSeconds, 60);
-    expect(i.targetReps, isNull);
-  });
+  test(
+    'addExercise for a cardio exercise defaults to one 10 min set',
+    () async {
+      await db
+          .into(db.exercises)
+          .insert(
+            ExercisesCompanion.insert(
+              id: 'row',
+              name: 'Rowing',
+              category: 'cardio',
+              primaryMuscles: const ['quadriceps'],
+              secondaryMuscles: const [],
+              instructions: const [],
+              images: const [],
+              setType: SetType.timed,
+              isCustom: false,
+            ),
+          );
+      final r = await repo.create('Cardio');
+      await repo.addExercise(r, 'row');
+      final i = (await repo.get(r)).items.single.$1;
+      expect(i.targetSets, 1);
+      expect(i.targetSeconds, 600);
+      expect(i.restSeconds, 60);
+      expect(i.targetReps, isNull);
+    },
+  );
 
   test('create assigns increasing sortOrder', () async {
     final r1 = await repo.create('One');
@@ -88,10 +93,101 @@ void main() {
     await repo.addExercise(r, 'a');
     await repo.addExercise(r, 'b');
     await repo.addExercise(r, 'c');
-    final ids = (await repo.get(r)).items.map((i) => i.$1.id).toList();
-    await repo.reorder(r, [ids[2], ids[0], ids[1]]);
+    final lines = linesOf(await repo.get(r));
+    await repo.reorder(r, [lines[2], lines[0], lines[1]]);
     final after = (await repo.get(r)).items.map((i) => i.$2.id).toList();
     expect(after, ['c', 'a', 'b']);
+  });
+
+  group('blocks', () {
+    Future<List<String>> order(int id) async => [
+      for (final l in linesOf(await repo.get(id)))
+        switch (l) {
+          ExerciseLine(:final exercise) => exercise.id,
+          BlockLine(:final linked) => '[${linked.routine.name}]',
+        },
+    ];
+
+    test(
+      'addBlock appends after exercises and loads the linked routine',
+      () async {
+        final push = await repo.create('Push');
+        final warm = await repo.create('Warm-up');
+        await repo.addExercise(warm, 'c');
+        await repo.addExercise(push, 'a');
+        await repo.addBlock(push, warm);
+        await repo.addExercise(push, 'b');
+        expect(await order(push), ['a', '[Warm-up]', 'b']);
+        final got = await repo.get(push);
+        expect(got.blocks.single.$2.items.single.$2.id, 'c');
+        expect(got.blocks.single.$2.blocks, isEmpty);
+        expect((await repo.watchAll().first).first.blocks, hasLength(1));
+      },
+    );
+
+    test('addBlock throws for a self-link, a duplicate and depth', () async {
+      final a = await repo.create('A');
+      final b = await repo.create('B');
+      final c = await repo.create('C');
+      expect(() => repo.addBlock(a, a), throwsArgumentError);
+      await repo.addBlock(a, b);
+      expect(() => repo.addBlock(a, b), throwsArgumentError);
+      // A has blocks, so it cannot be a block; B is a block, so it can't
+      // gain blocks.
+      expect(() => repo.addBlock(c, a), throwsArgumentError);
+      expect(() => repo.addBlock(b, c), throwsArgumentError);
+      expect(() => repo.addBlock(b, a), throwsArgumentError);
+      expect((await repo.get(a)).blocks, hasLength(1));
+      expect((await repo.get(b)).blocks, isEmpty);
+      expect((await repo.get(c)).blocks, isEmpty);
+    });
+
+    test(
+      'reorder keeps the merged order across exercises and blocks',
+      () async {
+        final push = await repo.create('Push');
+        final warm = await repo.create('Warm-up');
+        final cool = await repo.create('Cool-down');
+        await repo.addExercise(push, 'a');
+        await repo.addBlock(push, warm);
+        await repo.addExercise(push, 'b');
+        await repo.addBlock(push, cool);
+        expect(await order(push), ['a', '[Warm-up]', 'b', '[Cool-down]']);
+        final lines = linesOf(await repo.get(push));
+        await repo.reorder(push, [lines[3], lines[1], lines[0], lines[2]]);
+        expect(await order(push), ['[Cool-down]', '[Warm-up]', 'a', 'b']);
+        // A new exercise lands after every existing line.
+        await repo.addExercise(push, 'c');
+        expect(await order(push), ['[Cool-down]', '[Warm-up]', 'a', 'b', 'c']);
+      },
+    );
+
+    test('removeBlock and parentsOf', () async {
+      final push = await repo.create('Push');
+      final pull = await repo.create('Pull');
+      final warm = await repo.create('Warm-up');
+      await repo.addBlock(pull, warm);
+      await repo.addBlock(push, warm);
+      expect((await repo.parentsOf(warm)).map((r) => r.name), ['Push', 'Pull']);
+      expect(await repo.parentsOf(push), isEmpty);
+      await repo.removeBlock((await repo.get(push)).blocks.single.$1.id);
+      expect((await repo.parentsOf(warm)).map((r) => r.name), ['Pull']);
+      // After removal the routine may take blocks again.
+      expect(await repo.get(push).then((r) => r.blocks), isEmpty);
+    });
+
+    test('deleting a linked routine keeps the parents other lines', () async {
+      final push = await repo.create('Push');
+      final pull = await repo.create('Pull');
+      final warm = await repo.create('Warm-up');
+      await repo.addExercise(push, 'a');
+      await repo.addBlock(push, warm);
+      await repo.addExercise(pull, 'b');
+      await repo.addBlock(pull, warm);
+      await repo.delete(warm);
+      expect(await order(push), ['a']);
+      expect(await order(pull), ['b']);
+    });
   });
 
   test('removeItem, updateItem, rename, setTimesPerWeek', () async {

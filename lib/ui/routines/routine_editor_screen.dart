@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/auto_move_service.dart';
 import '../../data/db.dart';
 import '../../data/providers.dart';
+import '../../data/routine_repo.dart';
 import '../../data/settings_repo.dart';
 import '../../domain/duration_format.dart';
 import '../../domain/routine_set_type.dart';
@@ -38,6 +39,15 @@ String routineTargetSummary(RoutineExercise item, Exercise exercise) {
 String routineItemSummary(RoutineExercise item, Exercise exercise) =>
     '${routineTargetSummary(item, exercise)} · rest ${formatRest(item.restSeconds)}';
 
+String _exerciseCount(int n) => '$n ${n == 1 ? 'exercise' : 'exercises'}';
+
+/// "A", "A and B" or "A, B and C" with [sep] before the last name.
+String _joinNames(List<String> names, String sep) => sep == ' and '
+    ? (names.length < 2
+          ? names.join()
+          : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}')
+    : names.join(sep);
+
 class RoutineEditorScreen extends ConsumerStatefulWidget {
   const RoutineEditorScreen({super.key, required this.routineId});
 
@@ -66,12 +76,59 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
     );
   }
 
-  Future<void> _delete() async {
+  Future<void> _addBlock(
+    RoutineWithItems data,
+    List<RoutineWithItems> all,
+  ) async {
+    final linked = {for (final (_, l) in data.blocks) l.routine.id};
+    final eligible = [
+      for (final r in all)
+        if (r.routine.id != data.routine.id &&
+            r.blocks.isEmpty &&
+            !linked.contains(r.routine.id))
+          r,
+    ];
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: eligible.isEmpty
+            ? const Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('No routines available to link'),
+              )
+            : ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final r in eligible)
+                    ListTile(
+                      title: Text(r.routine.name),
+                      subtitle: Text(_exerciseCount(r.items.length)),
+                      onTap: () => Navigator.of(ctx).pop(r.routine.id),
+                    ),
+                ],
+              ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    await ref.read(routineRepoProvider).addBlock(widget.routineId, picked);
+  }
+
+  Future<void> _delete(String name) async {
+    final parents = await ref
+        .read(routineRepoProvider)
+        .parentsOf(widget.routineId);
+    if (!mounted) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Delete routine?'),
-        content: const Text('Past workouts are kept.'),
+        content: Text(
+          parents.isEmpty
+              ? 'Past workouts are kept.'
+              : '$name is used in '
+                    '${_joinNames([for (final p in parents) p.name], ' and ')}. '
+                    'Delete it and remove it from those routines?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -107,11 +164,18 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
     }
     final routine = data.routine;
     _name ??= TextEditingController(text: routine.name);
+    final setSeconds =
+        ref.watch(setSecondsProvider).value ?? SettingsRepo.defaultSetSeconds;
     final estimate = routineEstimateText(
       data,
-      ref.watch(setSecondsProvider).value ?? SettingsRepo.defaultSetSeconds,
+      setSeconds,
       ref.watch(estimateRatiosProvider).value ?? const {},
     );
+    final lines = linesOf(data);
+    final usedIn = [
+      for (final r in all.value ?? const <RoutineWithItems>[])
+        if (r.blocks.any((b) => b.$2.routine.id == routine.id)) r.routine.name,
+    ];
     final totalSets = data.items.fold<int>(0, (n, e) => n + e.$1.targetSets);
     final exerciseCount = data.items.length;
 
@@ -122,7 +186,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
           IconButton(
             tooltip: 'Delete routine',
             icon: const Icon(Icons.delete_outline),
-            onPressed: _delete,
+            onPressed: () => _delete(routine.name),
           ),
         ],
       ),
@@ -203,10 +267,30 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.all(8),
-              child: TextButton.icon(
-                onPressed: _addExercise,
-                icon: const Icon(Icons.add),
-                label: const Text('Add exercise'),
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  TextButton.icon(
+                    onPressed: _addExercise,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add exercise'),
+                  ),
+                  if (usedIn.isEmpty)
+                    TextButton.icon(
+                      onPressed: () => _addBlock(data, all.value!),
+                      icon: const Icon(Icons.link),
+                      label: const Text('Add routine block'),
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Text(
+                        'Used inside ${_joinNames(usedIn, ', ')}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                ],
               ),
             ),
             const Divider(),
@@ -237,14 +321,46 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
             ),
           ],
         ),
-        itemCount: data.items.length,
+        itemCount: lines.length,
         onReorderItem: (oldIndex, newIndex) {
-          final ids = [for (final (item, _) in data.items) item.id];
-          ids.insert(newIndex, ids.removeAt(oldIndex));
-          repo.reorder(routine.id, ids);
+          final order = [...lines];
+          order.insert(newIndex, order.removeAt(oldIndex));
+          repo.reorder(routine.id, order);
         },
         itemBuilder: (context, i) {
-          final (item, exercise) = data.items[i];
+          final line = lines[i];
+          if (line case BlockLine(:final block, :final linked)) {
+            final name = linked.routine.name;
+            final minutes = routineEstimateText(linked, setSeconds);
+            return ListTile(
+              key: ValueKey('block-${block.id}'),
+              title: Text(
+                '🔗 $name · ${_exerciseCount(linked.items.length)}'
+                '${minutes == null ? '' : ' · $minutes'}',
+              ),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      RoutineEditorScreen(routineId: linked.routine.id),
+                ),
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Remove $name',
+                    icon: const Icon(Icons.close),
+                    onPressed: () => repo.removeBlock(block.id),
+                  ),
+                  ReorderableDragStartListener(
+                    index: i,
+                    child: const Icon(Icons.drag_handle),
+                  ),
+                ],
+              ),
+            );
+          }
+          final ExerciseLine(:item, :exercise) = line as ExerciseLine;
           return ListTile(
             key: ValueKey(item.id),
             leading: ClipRRect(

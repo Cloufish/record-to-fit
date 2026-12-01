@@ -1669,6 +1669,326 @@ class RoutineExercisesCompanion extends UpdateCompanion<RoutineExercise> {
   }
 }
 
+class $RoutineBlocksTable extends RoutineBlocks
+    with TableInfo<$RoutineBlocksTable, RoutineBlock> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RoutineBlocksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _routineIdMeta = const VerificationMeta(
+    'routineId',
+  );
+  @override
+  late final GeneratedColumn<int> routineId = GeneratedColumn<int>(
+    'routine_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES routines (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _blockRoutineIdMeta = const VerificationMeta(
+    'blockRoutineId',
+  );
+  @override
+  late final GeneratedColumn<int> blockRoutineId = GeneratedColumn<int>(
+    'block_routine_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES routines (id) ON DELETE CASCADE',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    routineId,
+    position,
+    blockRoutineId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'routine_blocks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RoutineBlock> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('routine_id')) {
+      context.handle(
+        _routineIdMeta,
+        routineId.isAcceptableOrUnknown(data['routine_id']!, _routineIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_routineIdMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    if (data.containsKey('block_routine_id')) {
+      context.handle(
+        _blockRoutineIdMeta,
+        blockRoutineId.isAcceptableOrUnknown(
+          data['block_routine_id']!,
+          _blockRoutineIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_blockRoutineIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {routineId, blockRoutineId},
+  ];
+  @override
+  RoutineBlock map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RoutineBlock(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      routineId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}routine_id'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      blockRoutineId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}block_routine_id'],
+      )!,
+    );
+  }
+
+  @override
+  $RoutineBlocksTable createAlias(String alias) {
+    return $RoutineBlocksTable(attachedDatabase, alias);
+  }
+}
+
+class RoutineBlock extends DataClass implements Insertable<RoutineBlock> {
+  final int id;
+  final int routineId;
+  final int position;
+  final int blockRoutineId;
+  const RoutineBlock({
+    required this.id,
+    required this.routineId,
+    required this.position,
+    required this.blockRoutineId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['routine_id'] = Variable<int>(routineId);
+    map['position'] = Variable<int>(position);
+    map['block_routine_id'] = Variable<int>(blockRoutineId);
+    return map;
+  }
+
+  RoutineBlocksCompanion toCompanion(bool nullToAbsent) {
+    return RoutineBlocksCompanion(
+      id: Value(id),
+      routineId: Value(routineId),
+      position: Value(position),
+      blockRoutineId: Value(blockRoutineId),
+    );
+  }
+
+  factory RoutineBlock.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RoutineBlock(
+      id: serializer.fromJson<int>(json['id']),
+      routineId: serializer.fromJson<int>(json['routineId']),
+      position: serializer.fromJson<int>(json['position']),
+      blockRoutineId: serializer.fromJson<int>(json['blockRoutineId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'routineId': serializer.toJson<int>(routineId),
+      'position': serializer.toJson<int>(position),
+      'blockRoutineId': serializer.toJson<int>(blockRoutineId),
+    };
+  }
+
+  RoutineBlock copyWith({
+    int? id,
+    int? routineId,
+    int? position,
+    int? blockRoutineId,
+  }) => RoutineBlock(
+    id: id ?? this.id,
+    routineId: routineId ?? this.routineId,
+    position: position ?? this.position,
+    blockRoutineId: blockRoutineId ?? this.blockRoutineId,
+  );
+  RoutineBlock copyWithCompanion(RoutineBlocksCompanion data) {
+    return RoutineBlock(
+      id: data.id.present ? data.id.value : this.id,
+      routineId: data.routineId.present ? data.routineId.value : this.routineId,
+      position: data.position.present ? data.position.value : this.position,
+      blockRoutineId: data.blockRoutineId.present
+          ? data.blockRoutineId.value
+          : this.blockRoutineId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RoutineBlock(')
+          ..write('id: $id, ')
+          ..write('routineId: $routineId, ')
+          ..write('position: $position, ')
+          ..write('blockRoutineId: $blockRoutineId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, routineId, position, blockRoutineId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RoutineBlock &&
+          other.id == this.id &&
+          other.routineId == this.routineId &&
+          other.position == this.position &&
+          other.blockRoutineId == this.blockRoutineId);
+}
+
+class RoutineBlocksCompanion extends UpdateCompanion<RoutineBlock> {
+  final Value<int> id;
+  final Value<int> routineId;
+  final Value<int> position;
+  final Value<int> blockRoutineId;
+  const RoutineBlocksCompanion({
+    this.id = const Value.absent(),
+    this.routineId = const Value.absent(),
+    this.position = const Value.absent(),
+    this.blockRoutineId = const Value.absent(),
+  });
+  RoutineBlocksCompanion.insert({
+    this.id = const Value.absent(),
+    required int routineId,
+    required int position,
+    required int blockRoutineId,
+  }) : routineId = Value(routineId),
+       position = Value(position),
+       blockRoutineId = Value(blockRoutineId);
+  static Insertable<RoutineBlock> custom({
+    Expression<int>? id,
+    Expression<int>? routineId,
+    Expression<int>? position,
+    Expression<int>? blockRoutineId,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (routineId != null) 'routine_id': routineId,
+      if (position != null) 'position': position,
+      if (blockRoutineId != null) 'block_routine_id': blockRoutineId,
+    });
+  }
+
+  RoutineBlocksCompanion copyWith({
+    Value<int>? id,
+    Value<int>? routineId,
+    Value<int>? position,
+    Value<int>? blockRoutineId,
+  }) {
+    return RoutineBlocksCompanion(
+      id: id ?? this.id,
+      routineId: routineId ?? this.routineId,
+      position: position ?? this.position,
+      blockRoutineId: blockRoutineId ?? this.blockRoutineId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (routineId.present) {
+      map['routine_id'] = Variable<int>(routineId.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (blockRoutineId.present) {
+      map['block_routine_id'] = Variable<int>(blockRoutineId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RoutineBlocksCompanion(')
+          ..write('id: $id, ')
+          ..write('routineId: $routineId, ')
+          ..write('position: $position, ')
+          ..write('blockRoutineId: $blockRoutineId')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $WorkoutsTable extends Workouts with TableInfo<$WorkoutsTable, Workout> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -4968,6 +5288,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $RoutineExercisesTable routineExercises = $RoutineExercisesTable(
     this,
   );
+  late final $RoutineBlocksTable routineBlocks = $RoutineBlocksTable(this);
   late final $WorkoutsTable workouts = $WorkoutsTable(this);
   late final $WorkoutSetsTable workoutSets = $WorkoutSetsTable(this);
   late final $MeasurementTypesTable measurementTypes = $MeasurementTypesTable(
@@ -4997,6 +5318,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     exercises,
     routines,
     routineExercises,
+    routineBlocks,
     workouts,
     workoutSets,
     measurementTypes,
@@ -5017,6 +5339,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('routine_exercises', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'routines',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('routine_blocks', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'routines',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('routine_blocks', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -5644,6 +5980,42 @@ final class $$RoutinesTableReferences
     );
   }
 
+  static MultiTypedResultKey<$RoutineBlocksTable, List<RoutineBlock>>
+  _blocksTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.routineBlocks,
+    aliasName: 'routines__id__routine_blocks__routine_id',
+  );
+
+  $$RoutineBlocksTableProcessedTableManager get blocks {
+    final manager = $$RoutineBlocksTableTableManager(
+      $_db,
+      $_db.routineBlocks,
+    ).filter((f) => f.routineId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_blocksTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$RoutineBlocksTable, List<RoutineBlock>>
+  _usedAsBlockTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.routineBlocks,
+    aliasName: 'routines__id__routine_blocks__block_routine_id',
+  );
+
+  $$RoutineBlocksTableProcessedTableManager get usedAsBlock {
+    final manager = $$RoutineBlocksTableTableManager(
+      $_db,
+      $_db.routineBlocks,
+    ).filter((f) => f.blockRoutineId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_usedAsBlockTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$WorkoutsTable, List<Workout>> _workoutsRefsTable(
     _$AppDatabase db,
   ) => MultiTypedResultKey.fromTable(
@@ -5747,6 +6119,56 @@ class $$RoutinesTableFilterComposer
           }) => $$RoutineExercisesTableFilterComposer(
             $db: $db,
             $table: $db.routineExercises,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> blocks(
+    Expression<bool> Function($$RoutineBlocksTableFilterComposer f) f,
+  ) {
+    final $$RoutineBlocksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.routineBlocks,
+      getReferencedColumn: (t) => t.routineId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutineBlocksTableFilterComposer(
+            $db: $db,
+            $table: $db.routineBlocks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> usedAsBlock(
+    Expression<bool> Function($$RoutineBlocksTableFilterComposer f) f,
+  ) {
+    final $$RoutineBlocksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.routineBlocks,
+      getReferencedColumn: (t) => t.blockRoutineId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutineBlocksTableFilterComposer(
+            $db: $db,
+            $table: $db.routineBlocks,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -5910,6 +6332,56 @@ class $$RoutinesTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> blocks<T extends Object>(
+    Expression<T> Function($$RoutineBlocksTableAnnotationComposer a) f,
+  ) {
+    final $$RoutineBlocksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.routineBlocks,
+      getReferencedColumn: (t) => t.routineId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutineBlocksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.routineBlocks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> usedAsBlock<T extends Object>(
+    Expression<T> Function($$RoutineBlocksTableAnnotationComposer a) f,
+  ) {
+    final $$RoutineBlocksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.routineBlocks,
+      getReferencedColumn: (t) => t.blockRoutineId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutineBlocksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.routineBlocks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> workoutsRefs<T extends Object>(
     Expression<T> Function($$WorkoutsTableAnnotationComposer a) f,
   ) {
@@ -6001,6 +6473,8 @@ class $$RoutinesTableTableManager
           Routine,
           PrefetchHooks Function({
             bool routineExercisesRefs,
+            bool blocks,
+            bool usedAsBlock,
             bool workoutsRefs,
             bool planVersionDaysRefs,
             bool dayOverridesRefs,
@@ -6052,6 +6526,8 @@ class $$RoutinesTableTableManager
           prefetchHooksCallback:
               ({
                 routineExercisesRefs = false,
+                blocks = false,
+                usedAsBlock = false,
                 workoutsRefs = false,
                 planVersionDaysRefs = false,
                 dayOverridesRefs = false,
@@ -6060,6 +6536,8 @@ class $$RoutinesTableTableManager
                   db: db,
                   explicitlyWatchedTables: [
                     if (routineExercisesRefs) db.routineExercises,
+                    if (blocks) db.routineBlocks,
+                    if (usedAsBlock) db.routineBlocks,
                     if (workoutsRefs) db.workouts,
                     if (planVersionDaysRefs) db.planVersionDays,
                     if (dayOverridesRefs) db.dayOverrides,
@@ -6085,6 +6563,42 @@ class $$RoutinesTableTableManager
                               ).routineExercisesRefs,
                           currentColumn: 'id',
                           referencedColumn: 'routine_id',
+                          typedResults: items,
+                        ),
+                      if (blocks)
+                        await $_getPrefetchedDataByColumns<
+                          Routine,
+                          $RoutinesTable,
+                          RoutineBlock,
+                          $RoutineBlocksTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$RoutinesTableReferences
+                              ._blocksTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$RoutinesTableReferences(db, table, p0).blocks,
+                          currentColumn: 'id',
+                          referencedColumn: 'routine_id',
+                          typedResults: items,
+                        ),
+                      if (usedAsBlock)
+                        await $_getPrefetchedDataByColumns<
+                          Routine,
+                          $RoutinesTable,
+                          RoutineBlock,
+                          $RoutineBlocksTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$RoutinesTableReferences
+                              ._usedAsBlockTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$RoutinesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).usedAsBlock,
+                          currentColumn: 'id',
+                          referencedColumn: 'block_routine_id',
                           typedResults: items,
                         ),
                       if (workoutsRefs)
@@ -6169,6 +6683,8 @@ typedef $$RoutinesTableProcessedTableManager =
       Routine,
       PrefetchHooks Function({
         bool routineExercisesRefs,
+        bool blocks,
+        bool usedAsBlock,
         bool workoutsRefs,
         bool planVersionDaysRefs,
         bool dayOverridesRefs,
@@ -6679,6 +7195,384 @@ typedef $$RoutineExercisesTableProcessedTableManager =
       (RoutineExercise, $$RoutineExercisesTableReferences),
       RoutineExercise,
       PrefetchHooks Function({bool routineId, bool exerciseId})
+    >;
+typedef $$RoutineBlocksTableCreateCompanionBuilder =
+    RoutineBlocksCompanion Function({
+      Value<int> id,
+      required int routineId,
+      required int position,
+      required int blockRoutineId,
+    });
+typedef $$RoutineBlocksTableUpdateCompanionBuilder =
+    RoutineBlocksCompanion Function({
+      Value<int> id,
+      Value<int> routineId,
+      Value<int> position,
+      Value<int> blockRoutineId,
+    });
+
+final class $$RoutineBlocksTableReferences
+    extends BaseReferences<_$AppDatabase, $RoutineBlocksTable, RoutineBlock> {
+  $$RoutineBlocksTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $RoutinesTable _routineIdTable(_$AppDatabase db) =>
+      db.routines.createAlias('routine_blocks__routine_id__routines__id');
+
+  $$RoutinesTableProcessedTableManager get routineId {
+    final $_column = $_itemColumn<int>('routine_id')!;
+
+    final manager = $$RoutinesTableTableManager(
+      $_db,
+      $_db.routines,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_routineIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $RoutinesTable _blockRoutineIdTable(_$AppDatabase db) =>
+      db.routines.createAlias('routine_blocks__block_routine_id__routines__id');
+
+  $$RoutinesTableProcessedTableManager get blockRoutineId {
+    final $_column = $_itemColumn<int>('block_routine_id')!;
+
+    final manager = $$RoutinesTableTableManager(
+      $_db,
+      $_db.routines,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_blockRoutineIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$RoutineBlocksTableFilterComposer
+    extends Composer<_$AppDatabase, $RoutineBlocksTable> {
+  $$RoutineBlocksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$RoutinesTableFilterComposer get routineId {
+    final $$RoutinesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.routineId,
+      referencedTable: $db.routines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutinesTableFilterComposer(
+            $db: $db,
+            $table: $db.routines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$RoutinesTableFilterComposer get blockRoutineId {
+    final $$RoutinesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.blockRoutineId,
+      referencedTable: $db.routines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutinesTableFilterComposer(
+            $db: $db,
+            $table: $db.routines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$RoutineBlocksTableOrderingComposer
+    extends Composer<_$AppDatabase, $RoutineBlocksTable> {
+  $$RoutineBlocksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$RoutinesTableOrderingComposer get routineId {
+    final $$RoutinesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.routineId,
+      referencedTable: $db.routines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutinesTableOrderingComposer(
+            $db: $db,
+            $table: $db.routines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$RoutinesTableOrderingComposer get blockRoutineId {
+    final $$RoutinesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.blockRoutineId,
+      referencedTable: $db.routines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutinesTableOrderingComposer(
+            $db: $db,
+            $table: $db.routines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$RoutineBlocksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RoutineBlocksTable> {
+  $$RoutineBlocksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  $$RoutinesTableAnnotationComposer get routineId {
+    final $$RoutinesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.routineId,
+      referencedTable: $db.routines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutinesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.routines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$RoutinesTableAnnotationComposer get blockRoutineId {
+    final $$RoutinesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.blockRoutineId,
+      referencedTable: $db.routines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutinesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.routines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$RoutineBlocksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RoutineBlocksTable,
+          RoutineBlock,
+          $$RoutineBlocksTableFilterComposer,
+          $$RoutineBlocksTableOrderingComposer,
+          $$RoutineBlocksTableAnnotationComposer,
+          $$RoutineBlocksTableCreateCompanionBuilder,
+          $$RoutineBlocksTableUpdateCompanionBuilder,
+          (RoutineBlock, $$RoutineBlocksTableReferences),
+          RoutineBlock,
+          PrefetchHooks Function({bool routineId, bool blockRoutineId})
+        > {
+  $$RoutineBlocksTableTableManager(_$AppDatabase db, $RoutineBlocksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RoutineBlocksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RoutineBlocksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RoutineBlocksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> routineId = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<int> blockRoutineId = const Value.absent(),
+              }) => RoutineBlocksCompanion(
+                id: id,
+                routineId: routineId,
+                position: position,
+                blockRoutineId: blockRoutineId,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int routineId,
+                required int position,
+                required int blockRoutineId,
+              }) => RoutineBlocksCompanion.insert(
+                id: id,
+                routineId: routineId,
+                position: position,
+                blockRoutineId: blockRoutineId,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$RoutineBlocksTable, RoutineBlock>(table),
+                  $$RoutineBlocksTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({routineId = false, blockRoutineId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (routineId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.routineId,
+                        referencedTable: $$RoutineBlocksTableReferences
+                            ._routineIdTable(db),
+                        referencedColumn: $$RoutineBlocksTableReferences
+                            ._routineIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (blockRoutineId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.blockRoutineId,
+                        referencedTable: $$RoutineBlocksTableReferences
+                            ._blockRoutineIdTable(db),
+                        referencedColumn: $$RoutineBlocksTableReferences
+                            ._blockRoutineIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$RoutineBlocksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RoutineBlocksTable,
+      RoutineBlock,
+      $$RoutineBlocksTableFilterComposer,
+      $$RoutineBlocksTableOrderingComposer,
+      $$RoutineBlocksTableAnnotationComposer,
+      $$RoutineBlocksTableCreateCompanionBuilder,
+      $$RoutineBlocksTableUpdateCompanionBuilder,
+      (RoutineBlock, $$RoutineBlocksTableReferences),
+      RoutineBlock,
+      PrefetchHooks Function({bool routineId, bool blockRoutineId})
     >;
 typedef $$WorkoutsTableCreateCompanionBuilder = WorkoutsCompanion Function({
   Value<int> id,
@@ -9545,6 +10439,8 @@ class $AppDatabaseManager {
       $$RoutinesTableTableManager(_db, _db.routines);
   $$RoutineExercisesTableTableManager get routineExercises =>
       $$RoutineExercisesTableTableManager(_db, _db.routineExercises);
+  $$RoutineBlocksTableTableManager get routineBlocks =>
+      $$RoutineBlocksTableTableManager(_db, _db.routineBlocks);
   $$WorkoutsTableTableManager get workouts =>
       $$WorkoutsTableTableManager(_db, _db.workouts);
   $$WorkoutSetsTableTableManager get workoutSets =>

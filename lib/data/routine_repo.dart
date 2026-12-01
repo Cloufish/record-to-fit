@@ -6,11 +6,51 @@ import 'db.dart';
 import 'settings_repo.dart' show SettingsRepo;
 
 class RoutineWithItems {
-  const RoutineWithItems(this.routine, this.items);
+  const RoutineWithItems(this.routine, this.items, [this.blocks = const []]);
 
   final Routine routine;
+
+  /// The routine's own exercise lines, in position order.
   final List<(RoutineExercise item, Exercise exercise)> items;
+
+  /// Linked routines, in position order, each loaded one level deep (a linked
+  /// routine never has blocks of its own).
+  final List<(RoutineBlock block, RoutineWithItems linked)> blocks;
 }
+
+/// One line of a routine: an exercise or a linked routine.
+sealed class RoutineLine {
+  const RoutineLine();
+
+  int get position;
+}
+
+class ExerciseLine extends RoutineLine {
+  const ExerciseLine(this.item, this.exercise);
+
+  final RoutineExercise item;
+  final Exercise exercise;
+
+  @override
+  int get position => item.position;
+}
+
+class BlockLine extends RoutineLine {
+  const BlockLine(this.block, this.linked);
+
+  final RoutineBlock block;
+  final RoutineWithItems linked;
+
+  @override
+  int get position => block.position;
+}
+
+/// The routine's exercise lines and blocks merged into one list by position
+/// (an exercise comes before a block at the same position).
+List<RoutineLine> linesOf(RoutineWithItems r) => [
+  for (final (item, exercise) in r.items) ExerciseLine(item, exercise),
+  for (final (block, linked) in r.blocks) BlockLine(block, linked),
+]..sort((a, b) => a.position.compareTo(b.position));
 
 class RoutineRepo {
   RoutineRepo(this._db);
@@ -21,7 +61,12 @@ class RoutineRepo {
   Stream<List<RoutineWithItems>> watchAll() => _db
       .customSelect(
         'SELECT 1',
-        readsFrom: {_db.routines, _db.routineExercises, _db.exercises},
+        readsFrom: {
+          _db.routines,
+          _db.routineExercises,
+          _db.routineBlocks,
+          _db.exercises,
+        },
       )
       .watch()
       .asyncMap((_) => _loadAll());
@@ -34,7 +79,7 @@ class RoutineRepo {
     return [for (final r in routines) await _load(r)];
   }
 
-  Future<RoutineWithItems> _load(Routine r) async {
+  Future<RoutineWithItems> _load(Routine r, {bool withBlocks = true}) async {
     final q =
         _db.select(_db.routineExercises).join([
             innerJoin(
@@ -45,10 +90,45 @@ class RoutineRepo {
           ..where(_db.routineExercises.routineId.equals(r.id))
           ..orderBy([OrderingTerm.asc(_db.routineExercises.position)]);
     final rows = await q.get();
+    final blocks = <(RoutineBlock, RoutineWithItems)>[];
+    if (withBlocks) {
+      final blockRows =
+          await (_db.select(_db.routineBlocks)
+                ..where((b) => b.routineId.equals(r.id))
+                ..orderBy([(b) => OrderingTerm.asc(b.position)]))
+              .get();
+      for (final b in blockRows) {
+        final linked = await (_db.select(
+          _db.routines,
+        )..where((x) => x.id.equals(b.blockRoutineId))).getSingleOrNull();
+        if (linked != null) {
+          blocks.add((b, await _load(linked, withBlocks: false)));
+        }
+      }
+    }
     return RoutineWithItems(r, [
       for (final row in rows)
         (row.readTable(_db.routineExercises), row.readTable(_db.exercises)),
-    ]);
+    ], blocks);
+  }
+
+  /// The next free position in the routine's shared exercise/block ordering.
+  Future<int> _nextPosition(int routineId) async {
+    final ex = _db.routineExercises.position.max();
+    final bl = _db.routineBlocks.position.max();
+    final exRow =
+        await (_db.selectOnly(_db.routineExercises)
+              ..addColumns([ex])
+              ..where(_db.routineExercises.routineId.equals(routineId)))
+            .getSingle();
+    final blRow =
+        await (_db.selectOnly(_db.routineBlocks)
+              ..addColumns([bl])
+              ..where(_db.routineBlocks.routineId.equals(routineId)))
+            .getSingle();
+    final a = exRow.read(ex) ?? -1;
+    final b = blRow.read(bl) ?? -1;
+    return (a > b ? a : b) + 1;
   }
 
   Future<RoutineWithItems> get(int id) async => _load(
@@ -133,13 +213,7 @@ class RoutineRepo {
     final ex = await (_db.select(
       _db.exercises,
     )..where((e) => e.id.equals(exerciseId))).getSingle();
-    final maxPos = _db.routineExercises.position.max();
-    final row =
-        await (_db.selectOnly(_db.routineExercises)
-              ..addColumns([maxPos])
-              ..where(_db.routineExercises.routineId.equals(routineId)))
-            .getSingle();
-    final next = (row.read(maxPos) ?? -1) + 1;
+    final next = await _nextPosition(routineId);
     final timed = ex.setType == SetType.timed;
     final cardio = timed && ex.category == 'cardio';
     return _db
@@ -165,17 +239,84 @@ class RoutineRepo {
     _db.routineExercises,
   )..where((i) => i.id.equals(itemId))).go();
 
-  Future<void> reorder(int routineId, List<int> itemIdsInOrder) =>
+  /// Writes [order] back as the routine's positions 0..n-1, exercise lines
+  /// and blocks in one ordering.
+  Future<void> reorder(int routineId, List<RoutineLine> order) =>
       _db.transaction(() async {
-        for (var i = 0; i < itemIdsInOrder.length; i++) {
-          await (_db.update(_db.routineExercises)..where(
-                (x) =>
-                    x.id.equals(itemIdsInOrder[i]) &
-                    x.routineId.equals(routineId),
-              ))
-              .write(RoutineExercisesCompanion(position: Value(i)));
+        for (var i = 0; i < order.length; i++) {
+          switch (order[i]) {
+            case ExerciseLine(:final item):
+              await (_db.update(_db.routineExercises)..where(
+                    (x) => x.id.equals(item.id) & x.routineId.equals(routineId),
+                  ))
+                  .write(RoutineExercisesCompanion(position: Value(i)));
+            case BlockLine(:final block):
+              await (_db.update(_db.routineBlocks)..where(
+                    (x) =>
+                        x.id.equals(block.id) & x.routineId.equals(routineId),
+                  ))
+                  .write(RoutineBlocksCompanion(position: Value(i)));
+          }
         }
       });
+
+  /// Routines that use [routineId] as a block, in list order.
+  Future<List<Routine>> parentsOf(int routineId) async {
+    final q =
+        _db.select(_db.routines).join([
+            innerJoin(
+              _db.routineBlocks,
+              _db.routineBlocks.routineId.equalsExp(_db.routines.id),
+            ),
+          ])
+          ..where(_db.routineBlocks.blockRoutineId.equals(routineId))
+          ..orderBy([OrderingTerm.asc(_db.routines.sortOrder)]);
+    return [for (final row in await q.get()) row.readTable(_db.routines)];
+  }
+
+  /// Links [blockRoutineId] into [routineId] at the end. Blocks are one level
+  /// deep: a routine with blocks can't be linked, and a linked routine can't
+  /// gain blocks. Throws [ArgumentError] for a self-link, a duplicate or a
+  /// depth violation.
+  Future<int> addBlock(int routineId, int blockRoutineId) =>
+      _db.transaction(() async {
+        if (routineId == blockRoutineId) {
+          throw ArgumentError('A routine cannot contain itself');
+        }
+        Future<bool> exists(
+          Expression<bool> Function($RoutineBlocksTable b) where,
+        ) async =>
+            (await (_db.select(_db.routineBlocks)
+                  ..where(where)
+                  ..limit(1))
+                .getSingleOrNull()) !=
+            null;
+        if (await exists(
+          (b) =>
+              b.routineId.equals(routineId) &
+              b.blockRoutineId.equals(blockRoutineId),
+        )) {
+          throw ArgumentError('That routine is already linked here');
+        }
+        if (await exists((b) => b.routineId.equals(blockRoutineId))) {
+          throw ArgumentError('A routine that has blocks cannot be a block');
+        }
+        if (await exists((b) => b.blockRoutineId.equals(routineId))) {
+          throw ArgumentError('A routine used as a block cannot have blocks');
+        }
+        return _db
+            .into(_db.routineBlocks)
+            .insert(
+              RoutineBlocksCompanion.insert(
+                routineId: routineId,
+                position: await _nextPosition(routineId),
+                blockRoutineId: blockRoutineId,
+              ),
+            );
+      });
+
+  Future<void> removeBlock(int blockId) =>
+      (_db.delete(_db.routineBlocks)..where((b) => b.id.equals(blockId))).go();
 
   Future<void> delete(int id) => _db.transaction(() async {
     await (_db.delete(_db.routines)..where((r) => r.id.equals(id))).go();

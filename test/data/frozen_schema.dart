@@ -32,6 +32,16 @@ const _routineExercisesV1 =
     '"target_reps" INTEGER NULL, "target_weight_kg" REAL NULL, '
     '"target_seconds" INTEGER NULL, "rest_seconds" INTEGER NOT NULL)';
 
+/// v3 added `set_type` as the last column.
+const _routineExercisesV3 =
+    'CREATE TABLE "routine_exercises" ("id" INTEGER NOT NULL PRIMARY KEY '
+    'AUTOINCREMENT, "routine_id" INTEGER NOT NULL REFERENCES routines (id) '
+    'ON DELETE CASCADE, "exercise_id" TEXT NOT NULL REFERENCES exercises '
+    '(id), "position" INTEGER NOT NULL, "target_sets" INTEGER NOT NULL, '
+    '"target_reps" INTEGER NULL, "target_weight_kg" REAL NULL, '
+    '"target_seconds" INTEGER NULL, "rest_seconds" INTEGER NOT NULL, '
+    '"set_type" TEXT NULL)';
+
 const _workouts =
     'CREATE TABLE "workouts" ("id" INTEGER NOT NULL PRIMARY KEY '
     'AUTOINCREMENT, "routine_id" INTEGER NULL REFERENCES routines (id) ON '
@@ -89,10 +99,13 @@ const _unchangedTail = [
   'CREATE INDEX workout_sets_exercise ON workout_sets (exercise_id)',
 ];
 
-List<String> _ddl(String workoutSets) => [
+List<String> _ddl(
+  String workoutSets, [
+  String routineExercises = _routineExercisesV1,
+]) => [
   _exercises,
   _routines,
-  _routineExercisesV1,
+  routineExercises,
   _workouts,
   workoutSets,
   ..._unchangedTail,
@@ -103,6 +116,9 @@ final frozenSchemaV1 = _ddl(_workoutSetsV1);
 
 /// Schema v2: v1 plus `workout_sets.rpe`.
 final frozenSchemaV2 = _ddl(_workoutSetsV2);
+
+/// Schema v3: v2 plus `routine_exercises.set_type`.
+final frozenSchemaV3 = _ddl(_workoutSetsV2, _routineExercisesV3);
 
 class _Opener implements QueryExecutorUser {
   _Opener(this.schemaVersion);

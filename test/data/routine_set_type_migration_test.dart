@@ -57,7 +57,7 @@ void main() {
     expect((await db.select(db.routines).get()).single.name, 'Push');
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 3);
+    expect(version.read<int>('user_version'), 4);
 
     // The new column is usable.
     await (db.update(db.routineExercises)..where((i) => i.id.equals(2))).write(
