@@ -151,9 +151,14 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     final workoutId = await ref.read(workoutRepoProvider).start(routineId: id);
     requestReminderRebuild(ref);
     await _snapshotEstimate(workoutId, expanded);
-    await ref
-        .read(settingsRepoProvider)
-        .setExpansion(workoutId, encodeExpansion(expanded));
+    // Best effort: without the snapshot, resume falls back to the routine.
+    try {
+      await ref
+          .read(settingsRepoProvider)
+          .setExpansion(workoutId, encodeExpansion(expanded));
+    } on Object {
+      // Starting the workout matters more than the snapshot.
+    }
     state = WorkoutSessionState(
       workoutId: workoutId,
       routineId: id,
