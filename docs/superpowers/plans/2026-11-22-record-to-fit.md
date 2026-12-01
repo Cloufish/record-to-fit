@@ -1443,3 +1443,113 @@ Execution order now: 49 → 42 → 43 → 55 → 56 → 57 → 58 → 59.
   - Changing the range to one excluding the week resets without error.
   - The muscle volume screen opened from a past week shows that week's totals.
 - Commit `feat: overview shows any past week`.
+
+
+---
+
+# Addendum 26 — Linked routine blocks, auto-move of missed workouts (owner approved 2026-12-01)
+
+**Spec:** `docs/superpowers/specs/2026-12-01-linked-routines-and-auto-move-design.md`. Implementers read it; its "Decided details" and "Settled after builder review" sections are binding.
+
+Execution order: 60 → 61 → 62.
+
+## Addendum 26 Global Constraints
+- Schema v4: a new table `RoutineBlocks`:
+  - `id` (autoIncrement)
+  - `routineId` (references Routines, onDelete cascade)
+  - `position` (int)
+  - `blockRoutineId` (references Routines, onDelete cascade)
+  - a unique key on `{routineId, blockRoutineId}`
+
+  `onUpgrade` gets `if (from < 3)` … `if (from < 4) await m.createTable(routineBlocks);`. Add the frozen v3 DDL to `test/data/frozen_schema.dart`.
+- Positions are shared between `routine_exercises.position` and `routine_blocks.position` within a routine, in one ordering.
+- Depth is one:
+  - A routine with blocks can't be used as a block.
+  - A routine used as a block can't gain blocks.
+  - No self-links and no duplicates.
+- Settings keys:
+  - `workout.expansion.<workoutId>`: a JSON list of `{exerciseId, targetSets, targetReps, targetSeconds, targetWeightKg, restSeconds, setType, group}`
+  - `automove.enabled`: default true
+  - `automove.since`
+  - `automove.lastRun`
+  - `automove.target.<yyyy-MM-dd>`
+- Notice copy: "Push moved to Thu 4/12 (missed Tue 2/12)", or with several moves "N missed workouts moved — see calendar".
+- Setting label: "Move missed workouts to the next free day".
+- The auto-move window is the last 7 days, and only misses on or after `automove.since`.
+
+## Addendum 26 Review Focus
+- An app restart mid-workout after the warm-up routine was edited: the resumed queue still matches the logged sets (snapshot) → test in Task 61.
+- Deleting a routine used as a block in two routines: confirm dialog, then both parents lose only that block → test in Task 60.
+- The app is not opened for 10 days with 3 misses: only misses within 7 days and on or after `since` move, oldest first, into distinct free days → test in Task 62.
+- Today already has a workout logged: it is not a target → test in Task 62.
+- A backup from v3 (no blocks table) restores fine, and a v4 backup round-trips its blocks → test in Task 60.
+
+### Task 60: Routine blocks — schema, repo, editor
+- **Schema:** add the v4 table and migration as in Global Constraints, and regenerate `db.g.dart`.
+  - Migration tests: v3→v4 (frozen v3 DDL, routines intact, the table exists) and v1→v4.
+  - Backup tests: an old backup without the table restores, and a v4 backup round-trips blocks.
+- **Repo** (`lib/data/routine_repo.dart`):
+  - `RoutineWithItems` gains `blocks: List<(RoutineBlock, RoutineWithItems)>`, the linked routines loaded one level deep.
+  - New methods:
+    - `addBlock(int routineId, int blockRoutineId)`: appends at the end position. It throws `ArgumentError` for a self-link, a duplicate, or a depth violation.
+    - `removeBlock(int blockId)`
+    - `reorder(int routineId, List<RoutineLine> order)`
+    - `parentsOf(int routineId) → List<Routine>`
+  - `sealed class RoutineLine { ExerciseLine(RoutineExercise, Exercise) | BlockLine(RoutineBlock, RoutineWithItems) }`, merged by position, via `List<RoutineLine> linesOf(RoutineWithItems)`.
+- **Editor:**
+  - "Add" offers Exercise or Routine block. The picker lists eligible routines only, and "Routine block" is hidden with the note "Used inside A, B" when the routine is itself used as a block.
+  - A block row reads `🔗 <name> · N exercises · ≈ M min`, with drag to reorder, tap to open its editor, and remove.
+- **Delete:** deleting a routine with parents shows the confirm "<name> is used in A and B. Delete it and remove it from those routines?" On confirm, cascade removes the blocks.
+- **Tests:**
+  - `addBlock` throws for each violation.
+  - The merged ordering is preserved after reorder.
+  - Delete confirm text, then the parents keep their other lines.
+  - The editor shows the block row text.
+- Commit `feat: link routines inside routines`.
+
+### Task 61: Blocks in workouts, estimates and counts; expansion snapshot
+- `List<ExpandedItem> expandRoutine(RoutineWithItems)` (domain, pure) flattens the lines in order. A block contributes its routine's exercise lines with `group = block routine name`. `ExpandedItem` carries the fields of the snapshot JSON.
+- **Session:**
+  - `startFromRoutine` uses `expandRoutine`, stores the snapshot in settings, and seeds the queue from it, including the effective set type (Task 57) per item.
+  - `resume()` uses the snapshot when present, otherwise today's path.
+  - Finish and discard delete the key.
+- **UI:** the queue/exercise strip shows a small group label above the first exercise of each group.
+- **Estimates and counts:**
+  - `routineBaseSeconds` and the "N exercises" counts use the expanded list. The changeover counts all expanded exercises.
+  - The estimate snapshot (Task 58) uses the expanded base.
+- **Tests:**
+  - Expanding Warm-up(2) + Bench + Cool-down(1) gives 4 items in order with groups.
+  - The estimate includes the block's sets.
+  - Resume after editing the warm-up mid-workout still matches the logged sets to the original items.
+  - Discard removes the snapshot.
+  - The group label is shown.
+- Commit `feat: linked blocks expand into workouts`.
+
+### Task 62: Auto-move missed workouts
+- **Domain** (`lib/domain/auto_move.dart`, pure): `List<(DateTime from, DateTime to, int routineId)> planAutoMoves({required List<DayPlan> days, required List<Workout> workouts, required DateTime today, required DateTime since, required Set<DateTime> autoTargets})`.
+  - It processes misses oldest first: `DayMark.missed` from the existing streak/mark logic, in `[max(since, today−7), today)`, excluding `autoTargets` and routine-less days.
+  - After each move it recomputes the marks.
+  - The target is the first free day ≥ today (spec item 7).
+- **Data:**
+  - `PlanRepo.autoMove(from, to)` is like `moveDay` but allows a past source. It runs in one transaction and writes `automove.target.<to>`.
+  - A manual `moveDay` of an auto target carries the marker. `clearOverride` on a target removes it.
+- **Runner:**
+  - `AutoMoveService.runIfDue()` runs on app start and on resume. It does nothing if disabled or if `lastRun == today`.
+  - It sets `since` on first enable, applies the moves, sets `lastRun`, rebuilds reminders, and returns the moves for the notice.
+  - Concurrent runs are serialised.
+- **UI:**
+  - A SnackBar with the notice copy.
+  - A Settings switch.
+  - Add a device checklist line.
+- **Tests:**
+  - A simple miss moves to today when today is free, or to the next free day.
+  - Grace covered: no move.
+  - Today with a workout logged is not a target.
+  - A missed auto-target is not moved again.
+  - The 10-day absence case (Review Focus).
+  - `since` excludes pre-install misses.
+  - Disabled: no moves, and `lastRun` is not written.
+  - Idempotent on a second run.
+  - A manual re-move carries the marker.
+  - The streak stays unbroken after an auto-move.
+- Commit `feat: missed workouts move to the next free day`.
