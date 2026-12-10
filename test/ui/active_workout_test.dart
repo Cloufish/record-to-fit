@@ -16,6 +16,8 @@ import 'package:record_to_fit/ui/workout/history_screen.dart';
 import 'package:record_to_fit/ui/workout/start_workout.dart';
 import 'package:record_to_fit/ui/workout/workout_tab.dart';
 
+import 'hold_helper.dart';
+
 class FakeAlarm implements RestAlarmScheduler {
   final calls = <String>[];
   var cleared = 0;
@@ -151,7 +153,7 @@ void main() {
     expect(alarm.calls.last, 'cancel');
     expect(find.byKey(const Key('rest-panel')), findsNothing);
 
-    await t.tap(find.byKey(const Key('finish-workout')));
+    await holdFinish(t);
     await settle(t);
     expect(service.calls.last, 'stop');
     expect(alarm.calls.last, 'cancel');

@@ -20,6 +20,7 @@ import 'package:record_to_fit/ui/workout/workout_tab.dart';
 
 import 'fake_lock.dart';
 import 'unlock_card_helper.dart';
+import 'hold_helper.dart';
 
 class _Alarm implements RestAlarmScheduler {
   @override
@@ -192,13 +193,13 @@ void main() {
       await t.tap(find.byKey(const Key('set-done')));
       await settle(t);
       auth.result = false;
-      await t.tap(find.byKey(const Key('finish-workout')));
+      await holdFinish(t);
       await settle(t);
       expect(find.byKey(const Key('finish-workout')), findsOneWidget);
       expect(task.locked, isTrue);
 
       auth.result = true;
-      await t.tap(find.byKey(const Key('finish-workout')));
+      await holdFinish(t);
       await settle(t);
       await dismissUnlockCard(t, settle);
       expect(find.byKey(const Key('finish-workout')), findsNothing);
@@ -249,13 +250,13 @@ void main() {
       // Pinned by the system while the app's cached state says unlocked.
       task.locked = true;
       auth.result = false;
-      await t.tap(find.byKey(const Key('finish-workout')));
+      await holdFinish(t);
       await settle(t);
       expect(find.byKey(const Key('finish-workout')), findsOneWidget);
       expect(auth.asked, greaterThan(0));
 
       auth.result = true;
-      await t.tap(find.byKey(const Key('finish-workout')));
+      await holdFinish(t);
       await settle(t);
       await dismissUnlockCard(t, settle);
       expect(find.byKey(const Key('finish-workout')), findsNothing);

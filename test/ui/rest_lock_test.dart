@@ -19,6 +19,8 @@ import 'fake_lock.dart';
 
 import 'package:record_to_fit/ui/workout/active_workout_screen.dart';
 
+import 'hold_helper.dart';
+
 class _Alarm implements RestAlarmScheduler {
   final calls = <String>[];
   @override
@@ -275,7 +277,7 @@ void main() {
     await pumpShell(t);
     await tapDone(t);
     expect(await savedRest(t), isNotNull);
-    await t.tap(find.byKey(const Key('finish-workout')));
+    await holdFinish(t);
     await settle(t);
     expect(await savedRest(t), isNull);
     await teardown(t);

@@ -14,10 +14,12 @@ import 'package:record_to_fit/platform/rest_alarm.dart';
 import 'package:record_to_fit/platform/workout_service.dart';
 import 'package:record_to_fit/data/achievement_service.dart';
 import 'package:record_to_fit/domain/achievements.dart';
+import 'package:record_to_fit/ui/common/hold_to_confirm_button.dart';
 import 'package:record_to_fit/ui/workout/active_workout_screen.dart'
     show ActiveWorkoutScreen, showFinishCelebrations;
 
 import 'unlock_card_helper.dart';
+import 'hold_helper.dart';
 
 class _ThrowingAlarm implements RestAlarmScheduler {
   @override
@@ -139,6 +141,23 @@ void main() {
     await teardown(t);
   });
 
+  testWidgets('a stray tap on Finish only hints; the workout goes on', (
+    t,
+  ) async {
+    await pumpShell(t, _Alarm());
+    await t.tap(find.byKey(const Key('set-done')));
+    await settle(t);
+
+    await t.tap(find.byKey(const Key('finish-workout')));
+    await settle(t);
+
+    expect(find.byKey(const Key('hold-finish-hint')), findsOneWidget);
+    expect(find.byType(ActiveWorkoutScreen), findsOneWidget);
+    final rows = await t.runAsync(() => db.select(db.workouts).get());
+    expect(rows!.single.finishedAt, isNull);
+    await teardown(t);
+  });
+
   testWidgets('double tap on Finish finishes once and keeps the home route', (
     t,
   ) async {
@@ -146,11 +165,11 @@ void main() {
     await t.tap(find.byKey(const Key('set-done')));
     await settle(t);
 
-    final finish = t.widget<TextButton>(
+    final finish = t.widget<HoldToConfirmButton>(
       find.byKey(const Key('finish-workout')),
     );
-    finish.onPressed!();
-    finish.onPressed!();
+    finish.onConfirmed!();
+    finish.onConfirmed!();
     await settle(t);
 
     await dismissUnlockCard(t, settle);
@@ -177,7 +196,7 @@ void main() {
     );
     await t.tap(find.byKey(const Key('set-done')));
     await settle(t);
-    await t.tap(find.byKey(const Key('finish-workout')));
+    await holdFinish(t);
     await settle(t);
     expect(find.byKey(const Key('achievement-unlock-card')), findsNothing);
     expect(find.byKey(const Key('finish-workout')), findsNothing);
@@ -193,7 +212,7 @@ void main() {
     );
     await t.tap(find.byKey(const Key('set-done')));
     await settle(t);
-    await t.tap(find.byKey(const Key('finish-workout')));
+    await holdFinish(t);
     await settle(t);
     // Still waiting on the check, so the screen has not left yet.
     expect(find.byType(ActiveWorkoutScreen), findsOneWidget);
@@ -232,7 +251,7 @@ void main() {
 
   testWidgets('finishing with nothing logged offers to discard', (t) async {
     await pumpShell(t, _Alarm());
-    await t.tap(find.byKey(const Key('finish-workout')));
+    await holdFinish(t);
     await settle(t);
     expect(find.text('Nothing logged — discard this workout?'), findsOneWidget);
 
@@ -241,7 +260,7 @@ void main() {
     expect(find.byKey(const Key('set-done')), findsOneWidget);
     expect(await t.runAsync(() => db.select(db.workouts).get()), hasLength(1));
 
-    await t.tap(find.byKey(const Key('finish-workout')));
+    await holdFinish(t);
     await settle(t);
     await t.tap(find.text('Discard'));
     await settle(t);

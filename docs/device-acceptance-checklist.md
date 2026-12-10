@@ -102,3 +102,6 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 
 ## Auto-move missed workouts
 - [ ] Miss a planned workout (don't train that day or the next), open the app two days later: a SnackBar "<Routine> moved to <day> (missed <day>)" appears, the calendar shows the old day as moved (no streak break) and the target day as planned, and reminders follow the new day. Several misses show "N missed workouts moved — see calendar". Settings > "Move missed workouts to the next free day" off stops it; a routine's "Move to the next free day if missed" switch off leaves that routine's miss as a normal miss.
+
+## Hold to finish
+- [ ] In a workout, a quick tap on the top-bar Finish only shows "Hold Finish to end the workout" and the workout continues; pressing and holding fills the button left to right for under a second, buzzes, and finishes. Letting go halfway rolls the fill back and does nothing. The "All sets done — finish workout" button at the end of the list still finishes on a tap.

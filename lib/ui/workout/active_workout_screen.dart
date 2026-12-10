@@ -27,6 +27,7 @@ import 'rest_controller.dart';
 import 'set_entry.dart';
 import 'start_workout.dart';
 import 'workout_providers.dart';
+import '../common/hold_to_confirm_button.dart';
 import '../common/insets.dart';
 import '../common/reps_seconds_toggle.dart';
 
@@ -250,6 +251,19 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     }
   }
 
+  void _holdHint() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          key: Key('hold-finish-hint'),
+          content: Text('Hold Finish to end the workout'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+  }
+
   void _say(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -451,10 +465,13 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
                 icon: Icon(locked ? Icons.lock : Icons.lock_open),
                 onPressed: _toggleLock,
               ),
-              TextButton(
+              // Hold-to-finish: a tap aimed at Done that lands up here must
+              // never end the workout.
+              HoldToConfirmButton(
                 key: const Key('finish-workout'),
-                onPressed: _finishing ? null : _finish,
-                child: const Text('Finish'),
+                label: 'Finish',
+                onConfirmed: _finishing ? null : _finish,
+                onShortTap: _holdHint,
               ),
               PopupMenuButton<_Menu>(
                 key: const Key('workout-menu'),
