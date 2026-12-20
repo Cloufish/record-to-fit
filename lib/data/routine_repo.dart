@@ -259,6 +259,14 @@ class RoutineRepo {
     _db.routineExercises,
   )..where((i) => i.id.equals(c.id.value))).write(c);
 
+  /// Writes several line updates in one transaction.
+  Future<void> updateItems(List<RoutineExercisesCompanion> cs) =>
+      _db.transaction(() async {
+        for (final c in cs) {
+          await updateItem(c);
+        }
+      });
+
   Future<void> removeItem(int itemId) => (_db.delete(
     _db.routineExercises,
   )..where((i) => i.id.equals(itemId))).go();

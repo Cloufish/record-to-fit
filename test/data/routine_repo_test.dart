@@ -237,4 +237,16 @@ void main() {
     final other = await repo.create('Legs');
     expect(await repo.containsExercise(other, 'a'), isFalse);
   });
+
+  test('updateItems writes every companion', () async {
+    final r = await repo.create('Push');
+    final i1 = await repo.addExercise(r, 'a');
+    final i2 = await repo.addExercise(r, 'b');
+    await repo.updateItems([
+      RoutineExercisesCompanion(id: Value(i1), restSeconds: const Value(120)),
+      RoutineExercisesCompanion(id: Value(i2), restSeconds: const Value(45)),
+    ]);
+    final items = (await repo.get(r)).items.map((e) => e.$1).toList();
+    expect([for (final i in items) i.restSeconds], [120, 45]);
+  });
 }
