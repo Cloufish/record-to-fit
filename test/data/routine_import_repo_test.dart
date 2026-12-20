@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:record_to_fit/data/db.dart';
 import 'package:record_to_fit/data/routine_import_repo.dart';
@@ -108,6 +109,47 @@ routines:
     );
     expect(await db.select(db.routines).get(), isEmpty);
     expect(await db.select(db.exercises).get(), hasLength(3));
+  });
+
+  test('replacing keeps the routine id, history and links to it', () async {
+    final repo = RoutineRepo(db);
+    final warm = await repo.create('Warm');
+    await repo.addExercise(warm, 'cat');
+    final main = await repo.create('Main');
+    await repo.addBlock(main, warm);
+    final w = await db
+        .into(db.workouts)
+        .insert(
+          WorkoutsCompanion.insert(
+            startedAt: DateTime(2026, 12, 1),
+            routineId: Value(warm),
+            routineName: const Value('Warm'),
+          ),
+        );
+
+    final p = await preview('''
+routines:
+  - name: warm
+    times_per_week: 4
+    lines:
+      - {exercise: Pullups, sets: 2, reps: 5}
+      - {exercise: Goblet Squat, sets: 3, reps: 10, weight_kg: 20}
+''');
+    final ids = await applyImport(db, Directory.systemTemp, p);
+    expect(ids, [warm]);
+
+    final after = await repo.get(warm);
+    expect(after.routine.name, 'warm');
+    expect(after.routine.timesPerWeek, 4);
+    expect([for (final (_, e) in after.items) e.id], ['pullups', 'goblet']);
+    expect(after.items[1].$1.targetWeightKg, 20);
+    expect(await db.select(db.routines).get(), hasLength(2));
+    final mainAfter = await repo.get(main);
+    expect(mainAfter.blocks.single.$2.routine.id, warm);
+    final workout = await (db.select(
+      db.workouts,
+    )..where((x) => x.id.equals(w))).getSingle();
+    expect(workout.routineId, warm);
   });
 
   test('refuses a preview with errors', () async {

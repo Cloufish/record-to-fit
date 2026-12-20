@@ -183,17 +183,82 @@ routines:
     expect(lines[2].timed, isTrue);
   });
 
-  test('clashing names get a number', () {
-    final p = resolveImport(
-      parseRoutineImport('''
+  test('a routine with an existing name replaces it by default', () {
+    final file = parseRoutineImport('''
 routines:
-  - {name: Push, lines: [{exercise: Pullups}]}
   - {name: push, lines: [{exercise: Pullups}]}
-'''),
+  - {name: Push, lines: [{exercise: Pullups}]}
+  - {name: Legs, lines: [{exercise: Goblet Squat}]}
+''');
+    final existing = [routine(1, 'Push'), routine(2, 'Push (2)')];
+    final p = resolveImport(file, exercises: library, routines: existing);
+    expect([for (final r in p.routines) r.name], ['push', 'Push (3)', 'Legs']);
+    expect([for (final r in p.routines) r.replacesRoutineId], [1, null, null]);
+    // Only the first of a name offers the choice.
+    expect([for (final r in p.routines) r.clashesWith], ['Push', null, null]);
+
+    final kept = resolveImport(
+      file,
       exercises: library,
-      routines: [routine(1, 'Push'), routine(2, 'Push (2)')],
+      routines: existing,
+      keepBoth: {'push'},
     );
-    expect([for (final r in p.routines) r.name], ['Push (3)', 'push (4)']);
+    expect(
+      [for (final r in kept.routines) r.name],
+      ['push (3)', 'Push (4)', 'Legs'],
+    );
+    expect(kept.routines.first.replacesRoutineId, isNull);
+    expect(kept.routines.first.clashesWith, 'Push');
+  });
+
+  test('a replaced routine used as a block cannot gain blocks', () {
+    final warm = routine(3, 'Warm');
+    final main = RoutineWithItems(
+      Routine(id: 4, name: 'Main', timesPerWeek: 1, sortOrder: 4),
+      const [],
+      [
+        (
+          RoutineBlock(id: 9, routineId: 4, position: 0, blockRoutineId: 3),
+          warm,
+        ),
+      ],
+    );
+    final cool = routine(5, 'Cool');
+    final file = parseRoutineImport('''
+routines:
+  - {name: Warm, lines: [{linked_routine: Cool}, {exercise: Arm Circles}]}
+''');
+    final p = resolveImport(
+      file,
+      exercises: library,
+      routines: [warm, main, cool],
+    );
+    expect(p.errors, [
+      '"Warm" is used inside "Main", so it cannot link other routines.',
+    ]);
+    // Keeping both makes a new routine, which nothing links yet.
+    expect(
+      resolveImport(
+        file,
+        exercises: library,
+        routines: [warm, main, cool],
+        keepBoth: {'warm'},
+      ).errors,
+      isEmpty,
+    );
+    // Replacing Main in the same file drops its link to Warm.
+    expect(
+      resolveImport(
+        parseRoutineImport('''
+routines:
+  - {name: Warm, lines: [{linked_routine: Cool}, {exercise: Arm Circles}]}
+  - {name: Main, lines: [{exercise: Pullups}]}
+'''),
+        exercises: library,
+        routines: [warm, main, cool],
+      ).errors,
+      isEmpty,
+    );
   });
 
   test('linked routines: file first, then the app, with the block rules', () {
@@ -241,5 +306,10 @@ routines:
     final text = claudeInstructions(['Pullups', 'Plank']);
     expect(text, contains('Pullups; Plank'));
     expect(text, contains('routines.yaml'));
+    expect(text, contains('My routines: (none yet)'));
+    expect(
+      claudeInstructions(const [], routineNames: ['Push', 'Legs']),
+      contains('My routines: Push; Legs'),
+    );
   });
 }

@@ -284,12 +284,26 @@ class ResolvedBlockLine extends ResolvedLine {
 }
 
 class ResolvedRoutine {
-  const ResolvedRoutine(this.name, this.timesPerWeek, this.lines);
+  const ResolvedRoutine(
+    this.name,
+    this.timesPerWeek,
+    this.lines, {
+    this.replacesRoutineId,
+    this.clashesWith,
+  });
 
-  /// The name it will be saved under (" (2)" added on a clash).
+  /// The name it will be saved under (" (2)" added when kept beside an
+  /// existing routine of the same name).
   final String name;
   final int timesPerWeek;
   final List<ResolvedLine> lines;
+
+  /// The existing routine whose contents this replaces, keeping its id so
+  /// history, the plan, its colour and links to it stay attached.
+  final int? replacesRoutineId;
+
+  /// The existing routine with the same name, whether replaced or kept.
+  final String? clashesWith;
 
   int get exerciseLineCount => lines.whereType<ResolvedExerciseLine>().length;
 }
@@ -316,6 +330,7 @@ ImportPreview resolveImport(
   RoutineImport file, {
   required List<Exercise> exercises,
   required List<RoutineWithItems> routines,
+  Set<String> keepBoth = const {},
 }) {
   final errors = <String>[];
   final warnings = [...file.warnings];
@@ -367,7 +382,19 @@ ImportPreview resolveImport(
   bool fileHasBlocks(int i) =>
       file.routines[i].lines.any((l) => l is ImportBlockLine);
 
-  final taken = {for (final r in routines) r.routine.name.toLowerCase()};
+  // The first file routine with an existing routine's name replaces it,
+  // unless the owner chose to keep both.
+  final replaces = <int, RoutineWithItems>{};
+  for (final e in fileIndex.entries) {
+    final ex = existing[e.key];
+    if (ex != null && !keepBoth.contains(e.key)) replaces[e.value] = ex;
+  }
+  final replacedIds = {for (final r in replaces.values) r.routine.id};
+
+  final taken = {
+    for (final r in routines)
+      if (!replacedIds.contains(r.routine.id)) r.routine.name.toLowerCase(),
+  };
   String uniqueName(String name) {
     var candidate = name;
     for (var n = 2; taken.contains(candidate.toLowerCase()); n++) {
@@ -436,7 +463,33 @@ ImportPreview resolveImport(
           }
       }
     }
-    out.add(ResolvedRoutine(uniqueName(r.name), r.timesPerWeek, lines));
+    final replaced = replaces[i];
+    if (replaced != null && fileHasBlocks(i)) {
+      // Routines that keep linking it (they are not being replaced too).
+      for (final p in routines) {
+        if (replacedIds.contains(p.routine.id)) continue;
+        if (p.blocks.any((b) => b.$2.routine.id == replaced.routine.id)) {
+          errors.add(
+            '"${r.name}" is used inside "${p.routine.name}", '
+            'so it cannot link other routines.',
+          );
+        }
+      }
+    }
+    // Only the first file routine of a name can replace, so only it asks.
+    final key = r.name.toLowerCase();
+    final clash = fileIndex[key] == i ? existing[key] : null;
+    // A replacing routine keeps its name; later duplicates must avoid it.
+    if (replaced != null) taken.add(r.name.toLowerCase());
+    out.add(
+      ResolvedRoutine(
+        replaced != null ? r.name : uniqueName(r.name),
+        r.timesPerWeek,
+        lines,
+        replacesRoutineId: replaced?.routine.id,
+        clashesWith: clash?.routine.name,
+      ),
+    );
   }
 
   return ImportPreview(
@@ -457,7 +510,10 @@ SetType? lineTypeOverride(ResolvedExerciseLine l) =>
 
 /// The prompt that teaches Claude the file format. [exerciseNames] are all
 /// exercises in the app, so Claude can use the exact names.
-String claudeInstructions(List<String> exerciseNames) =>
+String claudeInstructions(
+  List<String> exerciseNames, {
+  List<String> routineNames = const [],
+}) =>
     '''
 You are helping me plan workouts for my training app, Record to Fit.
 When I ask for routines, reply with ONE YAML file in the format below and,
@@ -501,6 +557,11 @@ Rules:
   quadriceps, shoulders, traps, triceps.
 - My training history may be attached as a YAML export from the same app;
   use it to pick sensible weights and reps.
+- A routine with the same name as one of my routines REPLACES it in the
+  app. To change a routine, reuse its exact name and write all its lines.
+  For a new routine, pick a name that is not taken.
+
+My routines: ${routineNames.isEmpty ? '(none yet)' : routineNames.join('; ')}
 
 Exercises in the app:
 ${exerciseNames.join('; ')}

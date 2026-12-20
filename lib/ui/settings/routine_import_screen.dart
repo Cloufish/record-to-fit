@@ -23,7 +23,12 @@ Future<void> copyClaudeInstructions(BuildContext context, WidgetRef ref) async {
     )..where((e) => e.archived.equals(false))).get())
       e.name,
   ]..sort();
-  await Clipboard.setData(ClipboardData(text: claudeInstructions(names)));
+  final routineNames = [
+    for (final r in await RoutineRepo(db).watchAll().first) r.routine.name,
+  ];
+  await Clipboard.setData(
+    ClipboardData(text: claudeInstructions(names, routineNames: routineNames)),
+  );
   messenger.showSnackBar(
     const SnackBar(
       content: Text(
@@ -84,15 +89,9 @@ Future<void> importFromClaudeFlow(BuildContext context, WidgetRef ref) async {
     return;
   }
 
-  final ImportPreview preview;
+  final RoutineImport parsed;
   try {
-    final parsed = parseRoutineImport(text);
-    final db = ref.read(databaseProvider);
-    preview = resolveImport(
-      parsed,
-      exercises: await db.select(db.exercises).get(),
-      routines: await RoutineRepo(db).watchAll().first,
-    );
+    parsed = parseRoutineImport(text);
   } on FormatException catch (e) {
     if (!context.mounted) return;
     await showDialog<void>(
@@ -110,16 +109,21 @@ Future<void> importFromClaudeFlow(BuildContext context, WidgetRef ref) async {
     );
     return;
   }
+  final db = ref.read(databaseProvider);
+  final exercises = await db.select(db.exercises).get();
+  final routines = await RoutineRepo(db).watchAll().first;
   if (!context.mounted) return;
-  final count = await Navigator.of(context).push<int>(
-    MaterialPageRoute(builder: (_) => RoutineImportScreen(preview: preview)),
-  );
-  if (count != null) {
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text('Imported $count ${count == 1 ? 'routine' : 'routines'}'),
+  final done = await Navigator.of(context).push<ImportOutcome>(
+    MaterialPageRoute(
+      builder: (_) => RoutineImportScreen(
+        file: parsed,
+        exercises: exercises,
+        routines: routines,
       ),
-    );
+    ),
+  );
+  if (done != null) {
+    messenger.showSnackBar(SnackBar(content: Text(done.message)));
   }
 }
 
@@ -143,11 +147,35 @@ String _typeLabel(SetType t) => switch (t) {
   SetType.timed => 'timed',
 };
 
-/// Shows what an import will create; Import writes it all at once.
-class RoutineImportScreen extends ConsumerStatefulWidget {
-  const RoutineImportScreen({super.key, required this.preview});
+/// What an import did, for the snackbar.
+class ImportOutcome {
+  const ImportOutcome(this.added, this.replaced);
+  final int added;
+  final int replaced;
 
-  final ImportPreview preview;
+  String get message {
+    String n(int c) => '$c ${c == 1 ? 'routine' : 'routines'}';
+    return [
+      if (added > 0) 'Imported ${n(added)}',
+      if (replaced > 0) '${added > 0 ? 'replaced' : 'Replaced'} ${n(replaced)}',
+    ].join(', ');
+  }
+}
+
+/// Shows what an import will create or replace; Import writes it all at
+/// once. A routine named like an existing one replaces it unless its switch
+/// is turned off, which keeps both.
+class RoutineImportScreen extends ConsumerStatefulWidget {
+  const RoutineImportScreen({
+    super.key,
+    required this.file,
+    required this.exercises,
+    required this.routines,
+  });
+
+  final RoutineImport file;
+  final List<Exercise> exercises;
+  final List<RoutineWithItems> routines;
 
   @override
   ConsumerState<RoutineImportScreen> createState() =>
@@ -156,17 +184,39 @@ class RoutineImportScreen extends ConsumerStatefulWidget {
 
 class _RoutineImportScreenState extends ConsumerState<RoutineImportScreen> {
   bool _busy = false;
+  final _keepBoth = <String>{};
+  late ImportPreview _preview = _resolve();
+
+  ImportPreview _resolve() => resolveImport(
+    widget.file,
+    exercises: widget.exercises,
+    routines: widget.routines,
+    keepBoth: _keepBoth,
+  );
+
+  void _setReplace(String existingName, bool replace) => setState(() {
+    final key = existingName.toLowerCase();
+    replace ? _keepBoth.remove(key) : _keepBoth.add(key);
+    _preview = _resolve();
+  });
 
   Future<void> _import() async {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
+    final p = _preview;
     try {
-      final ids = await applyImport(
+      await applyImport(
         ref.read(databaseProvider),
         ref.read(appDocsDirProvider),
-        widget.preview,
+        p,
       );
-      if (mounted) Navigator.of(context).pop(ids.length);
+      final replaced = p.routines
+          .where((r) => r.replacesRoutineId != null)
+          .length;
+      if (mounted) {
+        Navigator.of(context)
+            .pop(ImportOutcome(p.routines.length - replaced, replaced));
+      }
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text('Import failed: $e')));
       if (mounted) setState(() => _busy = false);
@@ -176,11 +226,11 @@ class _RoutineImportScreenState extends ConsumerState<RoutineImportScreen> {
   String _exerciseName(ResolvedExerciseLine l, Map<String, String> names) =>
       l.exerciseId != null
       ? names[l.exerciseId] ?? l.line.exercise
-      : widget.preview.toCreate[l.createIndex!].name;
+      : _preview.toCreate[l.createIndex!].name;
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.preview;
+    final p = _preview;
     final theme = Theme.of(context);
     final names = {
       for (final e
@@ -202,11 +252,12 @@ class _RoutineImportScreenState extends ConsumerState<RoutineImportScreen> {
             ),
           for (final w in p.warnings)
             ListTile(leading: const Icon(Icons.info_outline), title: Text(w)),
-          for (final r in p.routines)
+          for (final r in p.routines) ...[
             ExpansionTile(
               key: ValueKey('import-${r.name}'),
               title: Text(r.name),
               subtitle: Text(
+                '${r.replacesRoutineId != null ? 'Replaces yours · ' : ''}'
                 '${r.exerciseLineCount} '
                 '${r.exerciseLineCount == 1 ? 'exercise' : 'exercises'} · '
                 '${r.timesPerWeek}× per week',
@@ -230,6 +281,21 @@ class _RoutineImportScreenState extends ConsumerState<RoutineImportScreen> {
                   },
               ],
             ),
+            if (r.clashesWith case final existing?)
+              SwitchListTile(
+                key: ValueKey('replace-$existing'),
+                dense: true,
+                contentPadding: const EdgeInsets.only(left: 32, right: 16),
+                title: Text('Replace your "$existing"'),
+                subtitle: Text(
+                  r.replacesRoutineId != null
+                      ? 'History, plan and links to it are kept'
+                      : 'Off: imported beside it as "${r.name}"',
+                ),
+                value: r.replacesRoutineId != null,
+                onChanged: (on) => _setReplace(existing, on),
+              ),
+          ],
           if (p.toCreate.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
