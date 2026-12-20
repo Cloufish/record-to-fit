@@ -15,6 +15,7 @@ import 'controller_settings_screen.dart';
 import 'plate_calculator_section.dart';
 import 'progression_section.dart';
 import 'reminder_settings_section.dart';
+import 'routine_import_screen.dart';
 import 'set_seconds_tile.dart';
 import 'workout_lock_section.dart';
 import '../common/insets.dart';
@@ -152,6 +153,21 @@ class SettingsScreen extends ConsumerWidget {
             title: const Text('Import backup'),
             subtitle: const Text('Replaces all current data'),
             onTap: () => importBackupFlow(context, ref),
+          ),
+          const _Header('Claude'),
+          ListTile(
+            leading: const Icon(Icons.content_copy),
+            title: const Text('Copy instructions for Claude'),
+            subtitle: const Text(
+              'Teaches Claude the routine format and your exercise names',
+            ),
+            onTap: () => copyClaudeInstructions(context, ref),
+          ),
+          ListTile(
+            leading: const Icon(Icons.playlist_add),
+            title: const Text('Import routines from Claude'),
+            subtitle: const Text('From routines.yaml in Drive, or pasted'),
+            onTap: () => importFromClaudeFlow(context, ref),
           ),
           ListTile(
             leading: const Icon(Icons.psychology_outlined),

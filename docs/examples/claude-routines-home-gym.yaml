@@ -1,0 +1,77 @@
+# Example routines in the planned "Import from Claude" format.
+# Exercise names match the app's library exactly; anything not in the
+# library is listed under new_exercises and would be created on import.
+# Weights in kg, durations and rest in seconds. A one-sided stretch uses
+# 2 sets: one per side.
+
+routines:
+  - name: Pre-workout mobility
+    times_per_week: 3
+    lines:
+      - {exercise: Quadriceps-SMR, sets: 1, seconds_per_set: 45, rest_seconds: 10}
+      - {exercise: Latissimus Dorsi-SMR, sets: 2, seconds_per_set: 30, rest_seconds: 10}
+      - {exercise: Cat Stretch, sets: 1, seconds_per_set: 45, rest_seconds: 10}
+      - {exercise: Arm Circles, sets: 1, seconds_per_set: 30, rest_seconds: 10}
+      - {exercise: Wrist Mobility Circles, sets: 1, seconds_per_set: 30, rest_seconds: 10}
+      - {exercise: Standing Hip Circles, sets: 2, seconds_per_set: 20, rest_seconds: 10}
+      - {exercise: World's Greatest Stretch, sets: 2, seconds_per_set: 30, rest_seconds: 10}
+      - {exercise: Bodyweight Walking Lunge, sets: 1, reps: 10, rest_seconds: 10}
+      - {exercise: Scapular Pull-Up, sets: 1, reps: 10, rest_seconds: 30}
+
+  - name: Post-workout stretch
+    times_per_week: 3
+    lines:
+      - {exercise: Dead Hang, sets: 1, seconds_per_set: 40, rest_seconds: 15}
+      - {exercise: Chest And Front Of Shoulder Stretch, sets: 2, seconds_per_set: 30, rest_seconds: 10}
+      - {exercise: Child's Pose, sets: 1, seconds_per_set: 45, rest_seconds: 10}
+      - {exercise: Kneeling Hip Flexor, sets: 2, seconds_per_set: 40, rest_seconds: 10}
+      - {exercise: Quad Stretch, sets: 2, seconds_per_set: 30, rest_seconds: 10}
+      - {exercise: Seated Floor Hamstring Stretch, sets: 1, seconds_per_set: 45, rest_seconds: 10}
+      - {exercise: Seated Glute, sets: 2, seconds_per_set: 40, rest_seconds: 10}
+      - {exercise: Calf Stretch Hands Against Wall, sets: 2, seconds_per_set: 30, rest_seconds: 10}
+      - {exercise: Spinal Stretch, sets: 2, seconds_per_set: 30, rest_seconds: 0}
+
+  - name: Home full body
+    times_per_week: 3
+    lines:
+      - linked_routine: Pre-workout mobility
+      # Strength: bar, dip station and rings. Add load with the weight belt
+      # once the top of the rep range feels easy.
+      - {exercise: Pullups, sets: 4, reps: 8, rest_seconds: 150}
+      - {exercise: Parallel Bar Dip, sets: 4, reps: 10, rest_seconds: 150}
+      - {exercise: Goblet Squat, sets: 4, reps: 12, weight_kg: 16, rest_seconds: 90}
+      - {exercise: Inverted Row with Straps, sets: 3, reps: 12, rest_seconds: 90}
+      - {exercise: Parallette Deficit Push-Up, sets: 3, reps: 12, rest_seconds: 90}
+      - {exercise: Stiff-Legged Dumbbell Deadlift, sets: 3, reps: 12, weight_kg: 16, rest_seconds: 90}
+      - {exercise: Split Squat with Dumbbells, sets: 3, reps: 10, weight_kg: 10, rest_seconds: 90}
+      - {exercise: Dumbbell Shoulder Press, sets: 3, reps: 10, weight_kg: 12, rest_seconds: 90}
+      # Core: back cushion station, ab wheel and parallettes.
+      - {exercise: Knee/Hip Raise On Parallel Bars, sets: 3, reps: 12, rest_seconds: 60}
+      - {exercise: Ab Roller, sets: 3, reps: 10, rest_seconds: 60}
+      - {exercise: Parallette L-Sit, sets: 3, seconds_per_set: 20, rest_seconds: 60}
+      - linked_routine: Post-workout stretch
+
+new_exercises:
+  - name: Wrist Mobility Circles
+    type: timed
+    category: stretching
+    equipment: body only
+    primary_muscles: [forearms]
+  - name: Dead Hang
+    type: timed
+    category: stretching
+    equipment: other
+    primary_muscles: [lats]
+    secondary_muscles: [forearms, shoulders]
+  - name: Parallette Deficit Push-Up
+    type: bodyweight_reps
+    category: strength
+    equipment: other
+    primary_muscles: [chest]
+    secondary_muscles: [triceps, shoulders]
+  - name: Parallette L-Sit
+    type: timed
+    category: strength
+    equipment: other
+    primary_muscles: [abdominals]
+    secondary_muscles: [triceps, quadriceps]

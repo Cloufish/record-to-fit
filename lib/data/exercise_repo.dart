@@ -30,6 +30,7 @@ class ExerciseRepo {
     String? equipment,
     required SetType setType,
     String? photoPath,
+    String category = 'strength',
   }) async {
     final id = 'custom_${const Uuid().v4()}';
     final images = <String>[];
@@ -40,38 +41,45 @@ class ExerciseRepo {
       await File(photoPath).copy(dest.path);
       images.add('file:${dest.path}');
     }
-    await _db.into(_db.exercises).insert(ExercisesCompanion.insert(
-          id: id,
-          name: name,
-          category: 'strength',
-          equipment: Value(equipment),
-          primaryMuscles: primary.map((m) => m.dbName).toList(),
-          secondaryMuscles: secondary.map((m) => m.dbName).toList(),
-          instructions: const [],
-          images: images,
-          setType: setType,
-          isCustom: true,
-        ));
+    await _db
+        .into(_db.exercises)
+        .insert(
+          ExercisesCompanion.insert(
+            id: id,
+            name: name,
+            category: category,
+            equipment: Value(equipment),
+            primaryMuscles: primary.map((m) => m.dbName).toList(),
+            secondaryMuscles: secondary.map((m) => m.dbName).toList(),
+            instructions: const [],
+            images: images,
+            setType: setType,
+            isCustom: true,
+          ),
+        );
     return id;
   }
 
   Future<void> setSetType(String id, SetType t) =>
-      (_db.update(_db.exercises)..where((e) => e.id.equals(id)))
-          .write(ExercisesCompanion(setType: Value(t)));
+      (_db.update(_db.exercises)..where((e) => e.id.equals(id))).write(
+        ExercisesCompanion(setType: Value(t)),
+      );
 
   /// Hard-deletes an unused custom exercise; archives it if it has history or
   /// is referenced by a routine. Library (non-custom) exercises are untouched.
   Future<void> deleteCustom(String id) async {
     final e = await get(id);
     if (!e.isCustom) return;
-    final sets = await (_db.select(_db.workoutSets)
-          ..where((s) => s.exerciseId.equals(id))
-          ..limit(1))
-        .get();
-    final routines = await (_db.select(_db.routineExercises)
-          ..where((r) => r.exerciseId.equals(id))
-          ..limit(1))
-        .get();
+    final sets =
+        await (_db.select(_db.workoutSets)
+              ..where((s) => s.exerciseId.equals(id))
+              ..limit(1))
+            .get();
+    final routines =
+        await (_db.select(_db.routineExercises)
+              ..where((r) => r.exerciseId.equals(id))
+              ..limit(1))
+            .get();
     if (sets.isEmpty && routines.isEmpty) {
       await (_db.delete(_db.exercises)..where((x) => x.id.equals(id))).go();
       for (final img in e.images) {
@@ -81,8 +89,9 @@ class ExerciseRepo {
         }
       }
     } else {
-      await (_db.update(_db.exercises)..where((x) => x.id.equals(id)))
-          .write(const ExercisesCompanion(archived: Value(true)));
+      await (_db.update(_db.exercises)..where((x) => x.id.equals(id))).write(
+        const ExercisesCompanion(archived: Value(true)),
+      );
     }
   }
 }
