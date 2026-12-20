@@ -15,6 +15,7 @@ import '../common/exercise_image.dart';
 import '../common/reps_seconds_toggle.dart';
 import '../common/volume_panel.dart';
 import '../progress/volume_providers.dart';
+import 'batch_edit_sheet.dart';
 import 'color_swatch_row.dart';
 import 'exercise_picker.dart';
 import 'routines_screen.dart';
@@ -60,6 +61,29 @@ class RoutineEditorScreen extends ConsumerStatefulWidget {
 
 class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
   TextEditingController? _name;
+
+  /// Exercise line ids picked for a batch edit; non-empty = selection mode.
+  final _selected = <int>{};
+
+  void _toggle(int itemId) => setState(() {
+    if (!_selected.remove(itemId)) _selected.add(itemId);
+  });
+
+  Future<void> _batchEdit(RoutineWithItems data) async {
+    final lines = [
+      for (final line in data.items)
+        if (_selected.contains(line.$1.id)) line,
+    ];
+    if (lines.isEmpty) return;
+    final unit = await ref.read(settingsRepoProvider).weightUnit();
+    if (!mounted) return;
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => BatchEditSheet(lines: lines, unit: unit),
+    );
+    if (saved == true && mounted) setState(_selected.clear);
+  }
 
   @override
   void dispose() {
@@ -181,179 +205,280 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
     ];
     final totalSets = expandedSetCount(data);
     final exerciseCount = expandedExerciseCount(data);
+    // Lines removed meanwhile drop out of the selection.
+    _selected.retainAll({for (final (item, _) in data.items) item.id});
+    final selecting = _selected.isNotEmpty;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Edit routine'),
-        actions: [
-          IconButton(
-            tooltip: 'Delete routine',
-            icon: const Icon(Icons.delete_outline),
-            onPressed: () => _delete(routine.name),
-          ),
-        ],
-      ),
-      body: ReorderableListView.builder(
-        padding: withBottomInset(context, const EdgeInsets.only(bottom: 24)),
-        buildDefaultDragHandles: false,
-        header: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Column(
-            children: [
-              if (estimate != null)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      '$estimate · $exerciseCount '
-                      '${exerciseCount == 1 ? 'exercise' : 'exercises'} · '
-                      '$totalSets ${totalSets == 1 ? 'set' : 'sets'}',
-                      style: Theme.of(context).textTheme.bodyMedium,
+    return PopScope(
+      canPop: !selecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(_selected.clear);
+      },
+      child: Scaffold(
+        appBar: selecting
+            ? AppBar(
+                leading: IconButton(
+                  tooltip: 'Cancel selection',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => setState(_selected.clear),
+                ),
+                title: Text('${_selected.length} selected'),
+                actions: [
+                  IconButton(
+                    tooltip: 'Select all',
+                    icon: const Icon(Icons.select_all),
+                    onPressed: () => setState(
+                      () => _selected.addAll([
+                        for (final (item, _) in data.items) item.id,
+                      ]),
                     ),
                   ),
-                ),
-              TextField(
-                controller: _name,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Name',
-                  border: OutlineInputBorder(),
-                ),
-                onChanged: (v) {
-                  final name = v.trim();
-                  if (name.isNotEmpty) repo.rename(routine.id, name);
-                },
-              ),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: ColorSwatchRow(
-                  selected:
-                      ref.watch(routineColorsProvider).value?[routine.id] ?? -1,
-                  onChanged: (i) => ref
-                      .read(settingsRepoProvider)
-                      .setRoutineColorIndex(routine.id, i),
-                ),
-              ),
-              _AutoMoveSwitch(routineId: routine.id),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Expanded(child: Text('Times per week')),
                   IconButton(
-                    tooltip: 'Fewer times per week',
-                    icon: const Icon(Icons.remove),
-                    onPressed: routine.timesPerWeek > 1
-                        ? () => repo.setTimesPerWeek(
-                            routine.id,
-                            routine.timesPerWeek - 1,
-                          )
-                        : null,
-                  ),
-                  Text('${routine.timesPerWeek}'),
-                  IconButton(
-                    tooltip: 'More times per week',
-                    icon: const Icon(Icons.add),
-                    onPressed: routine.timesPerWeek < 7
-                        ? () => repo.setTimesPerWeek(
-                            routine.id,
-                            routine.timesPerWeek + 1,
-                          )
-                        : null,
+                    tooltip: 'Edit selected',
+                    icon: const Icon(Icons.edit),
+                    onPressed: () => _batchEdit(data),
                   ),
                 ],
+              )
+            : AppBar(
+                title: const Text('Edit routine'),
+                actions: [
+                  IconButton(
+                    tooltip: 'Delete routine',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () => _delete(routine.name),
+                  ),
+                ],
+              ),
+        body: ReorderableListView.builder(
+          padding: withBottomInset(context, const EdgeInsets.only(bottom: 24)),
+          buildDefaultDragHandles: false,
+          header: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Column(
+              children: [
+                if (estimate != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        '$estimate · $exerciseCount '
+                        '${exerciseCount == 1 ? 'exercise' : 'exercises'} · '
+                        '$totalSets ${totalSets == 1 ? 'set' : 'sets'}',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ),
+                  ),
+                TextField(
+                  controller: _name,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Name',
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (v) {
+                    final name = v.trim();
+                    if (name.isNotEmpty) repo.rename(routine.id, name);
+                  },
+                ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ColorSwatchRow(
+                    selected:
+                        ref.watch(routineColorsProvider).value?[routine.id] ??
+                        -1,
+                    onChanged: (i) => ref
+                        .read(settingsRepoProvider)
+                        .setRoutineColorIndex(routine.id, i),
+                  ),
+                ),
+                _AutoMoveSwitch(routineId: routine.id),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Expanded(child: Text('Times per week')),
+                    IconButton(
+                      tooltip: 'Fewer times per week',
+                      icon: const Icon(Icons.remove),
+                      onPressed: routine.timesPerWeek > 1
+                          ? () => repo.setTimesPerWeek(
+                              routine.id,
+                              routine.timesPerWeek - 1,
+                            )
+                          : null,
+                    ),
+                    Text('${routine.timesPerWeek}'),
+                    IconButton(
+                      tooltip: 'More times per week',
+                      icon: const Icon(Icons.add),
+                      onPressed: routine.timesPerWeek < 7
+                          ? () => repo.setTimesPerWeek(
+                              routine.id,
+                              routine.timesPerWeek + 1,
+                            )
+                          : null,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          footer: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    TextButton.icon(
+                      onPressed: _addExercise,
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add exercise'),
+                    ),
+                    if (usedIn.isEmpty)
+                      TextButton.icon(
+                        onPressed: () => _addBlock(data, all.value!),
+                        icon: const Icon(Icons.link),
+                        label: const Text('Add routine block'),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Text(
+                          'Used inside ${_joinNames(usedIn, ', ')}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const Divider(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Muscles per week (all routines)',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+              ),
+              Consumer(
+                builder: (context, ref, _) {
+                  final planned = ref.watch(plannedVolumeProvider);
+                  final thresholds = ref.watch(thresholdsProvider);
+                  if (!planned.hasValue || !thresholds.hasValue) {
+                    return const SizedBox.shrink();
+                  }
+                  return VolumePanel(
+                    key: const Key('volumePanel'),
+                    sets: planned.value!,
+                    thresholds: thresholds.value!,
+                  );
+                },
               ),
             ],
           ),
-        ),
-        footer: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  TextButton.icon(
-                    onPressed: _addExercise,
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add exercise'),
+          itemCount: lines.length,
+          onReorderItem: (oldIndex, newIndex) {
+            final order = [...lines];
+            order.insert(newIndex, order.removeAt(oldIndex));
+            repo.reorder(routine.id, order);
+          },
+          itemBuilder: (context, i) {
+            final line = lines[i];
+            if (line case BlockLine(:final block, :final linked)) {
+              final name = linked.routine.name;
+              final minutes = routineEstimateText(linked, setSeconds, ratios);
+              return ListTile(
+                key: ValueKey('block-${block.id}'),
+                title: Text(
+                  '🔗 $name · ${_exerciseCount(linked.items.length)}'
+                  '${minutes == null ? '' : ' · $minutes'}',
+                ),
+                enabled: !selecting,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        RoutineEditorScreen(routineId: linked.routine.id),
                   ),
-                  if (usedIn.isEmpty)
-                    TextButton.icon(
-                      onPressed: () => _addBlock(data, all.value!),
-                      icon: const Icon(Icons.link),
-                      label: const Text('Add routine block'),
-                    )
-                  else
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Text(
-                        'Used inside ${_joinNames(usedIn, ', ')}',
-                        style: Theme.of(context).textTheme.bodySmall,
+                ),
+                trailing: selecting
+                    ? null
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'Remove $name',
+                            icon: const Icon(Icons.close),
+                            onPressed: () => repo.removeBlock(block.id),
+                          ),
+                          ReorderableDragStartListener(
+                            index: i,
+                            child: const Icon(Icons.drag_handle),
+                          ),
+                        ],
                       ),
-                    ),
-                ],
-              ),
-            ),
-            const Divider(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Muscles per week (all routines)',
-                  style: Theme.of(context).textTheme.titleSmall,
+              );
+            }
+            final ExerciseLine(:item, :exercise) = line as ExerciseLine;
+            if (selecting) {
+              final on = _selected.contains(item.id);
+              return ListTile(
+                key: ValueKey(item.id),
+                selected: on,
+                leading: Checkbox(
+                  value: on,
+                  onChanged: (_) => _toggle(item.id),
+                ),
+                title: Text(exercise.name),
+                subtitle: Text(routineItemSummary(item, exercise)),
+                onTap: () => _toggle(item.id),
+              );
+            }
+            return ListTile(
+              key: ValueKey(item.id),
+              onLongPress: () => _toggle(item.id),
+              leading: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: exercise.images.isEmpty
+                      ? const Icon(Icons.fitness_center)
+                      : ExerciseImage(
+                          exercise.images.first,
+                          width: 56,
+                          height: 56,
+                          cacheWidth: 168,
+                        ),
                 ),
               ),
-            ),
-            Consumer(
-              builder: (context, ref, _) {
-                final planned = ref.watch(plannedVolumeProvider);
-                final thresholds = ref.watch(thresholdsProvider);
-                if (!planned.hasValue || !thresholds.hasValue) {
-                  return const SizedBox.shrink();
-                }
-                return VolumePanel(
-                  key: const Key('volumePanel'),
-                  sets: planned.value!,
-                  thresholds: thresholds.value!,
+              title: Text(exercise.name),
+              subtitle: Text(routineItemSummary(item, exercise)),
+              onTap: () async {
+                final unit = await ref.read(settingsRepoProvider).weightUnit();
+                if (!context.mounted) return;
+                await showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  builder: (_) => _ItemEditSheet(
+                    item: item,
+                    exercise: exercise,
+                    unit: unit,
+                  ),
                 );
               },
-            ),
-          ],
-        ),
-        itemCount: lines.length,
-        onReorderItem: (oldIndex, newIndex) {
-          final order = [...lines];
-          order.insert(newIndex, order.removeAt(oldIndex));
-          repo.reorder(routine.id, order);
-        },
-        itemBuilder: (context, i) {
-          final line = lines[i];
-          if (line case BlockLine(:final block, :final linked)) {
-            final name = linked.routine.name;
-            final minutes = routineEstimateText(linked, setSeconds, ratios);
-            return ListTile(
-              key: ValueKey('block-${block.id}'),
-              title: Text(
-                '🔗 $name · ${_exerciseCount(linked.items.length)}'
-                '${minutes == null ? '' : ' · $minutes'}',
-              ),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      RoutineEditorScreen(routineId: linked.routine.id),
-                ),
-              ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    tooltip: 'Remove $name',
+                    tooltip: 'Remove ${exercise.name}',
                     icon: const Icon(Icons.close),
-                    onPressed: () => repo.removeBlock(block.id),
+                    onPressed: () => repo.removeItem(item.id),
                   ),
                   ReorderableDragStartListener(
                     index: i,
@@ -362,53 +487,8 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
                 ],
               ),
             );
-          }
-          final ExerciseLine(:item, :exercise) = line as ExerciseLine;
-          return ListTile(
-            key: ValueKey(item.id),
-            leading: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: SizedBox(
-                width: 56,
-                height: 56,
-                child: exercise.images.isEmpty
-                    ? const Icon(Icons.fitness_center)
-                    : ExerciseImage(
-                        exercise.images.first,
-                        width: 56,
-                        height: 56,
-                        cacheWidth: 168,
-                      ),
-              ),
-            ),
-            title: Text(exercise.name),
-            subtitle: Text(routineItemSummary(item, exercise)),
-            onTap: () async {
-              final unit = await ref.read(settingsRepoProvider).weightUnit();
-              if (!context.mounted) return;
-              await showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                builder: (_) =>
-                    _ItemEditSheet(item: item, exercise: exercise, unit: unit),
-              );
-            },
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: 'Remove ${exercise.name}',
-                  icon: const Icon(Icons.close),
-                  onPressed: () => repo.removeItem(item.id),
-                ),
-                ReorderableDragStartListener(
-                  index: i,
-                  child: const Icon(Icons.drag_handle),
-                ),
-              ],
-            ),
-          );
-        },
+          },
+        ),
       ),
     );
   }
