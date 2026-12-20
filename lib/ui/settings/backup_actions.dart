@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../app_restart.dart';
+import '../../data/ai_export.dart';
 import '../../data/backup.dart';
 import '../../data/providers.dart';
 import '../../data/seed.dart';
@@ -116,5 +117,37 @@ Future<void> importBackupFlow(BuildContext context, WidgetRef ref) async {
     messenger.showSnackBar(SnackBar(content: Text(e.message)));
   } catch (e) {
     messenger.showSnackBar(SnackBar(content: Text('Import failed: $e')));
+  }
+}
+
+bool _exportingAi = false;
+
+/// Writes the training data as YAML (see [buildAiExport]) to the cache dir
+/// and opens the share sheet, so it can be handed to Claude or saved.
+Future<void> exportAiFlow(BuildContext context, WidgetRef ref) async {
+  if (_exportingAi) return;
+  _exportingAi = true;
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final now = ref.read(workoutClockProvider)();
+    final text = await buildAiExport(ref.read(databaseProvider), now: now);
+    final dir = Directory('${ref.read(photoCacheDirProvider).path}/ai_export');
+    if (dir.existsSync()) dir.deleteSync(recursive: true);
+    dir.createSync(recursive: true);
+    final stamp =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-'
+        '${now.day.toString().padLeft(2, '0')}';
+    final file = File('${dir.path}/record-to-fit-training-$stamp.yaml');
+    await file.writeAsString(text);
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(file.path, mimeType: 'text/yaml')],
+        subject: 'Record to Fit training export',
+      ),
+    );
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text('Export failed: $e')));
+  } finally {
+    _exportingAi = false;
   }
 }

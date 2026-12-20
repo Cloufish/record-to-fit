@@ -153,6 +153,14 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: const Text('Replaces all current data'),
             onTap: () => importBackupFlow(context, ref),
           ),
+          ListTile(
+            leading: const Icon(Icons.psychology_outlined),
+            title: const Text('Export for AI analysis'),
+            subtitle: const Text(
+              'Share your training as a YAML file to give to Claude',
+            ),
+            onTap: () => exportAiFlow(context, ref),
+          ),
           const _Header('Workout lock'),
           const WorkoutLockTile(),
         ],
