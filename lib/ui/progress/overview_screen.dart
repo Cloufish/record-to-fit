@@ -13,6 +13,7 @@ import 'bodyweight_hint.dart';
 import 'muscle_volume_providers.dart';
 import 'muscle_volume_screen.dart';
 import 'progress_prefs.dart';
+import 'streak_heatmap.dart';
 import '../common/insets.dart';
 
 export 'progress_prefs.dart' show OverviewPeriod;
@@ -168,6 +169,8 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     return ListView(
       padding: withBottomInset(context, const EdgeInsets.all(16)),
       children: [
+        const StreakHeatmap(),
+        const SizedBox(height: 24),
         SegmentedButton<OverviewPeriod>(
           segments: [
             for (final p in OverviewPeriod.values)

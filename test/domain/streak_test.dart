@@ -151,6 +151,28 @@ void main() {
     expect(r.atRisk, isFalse);
   });
 
+  test('longest streak survives a later miss', () {
+    // Mon/Wed/Fri from Mon 2 Nov: 2, 4, 6 kept, 9 missed, 11 kept.
+    final r = computeStreak(
+      days: plan(monWedFri, d(2), d(12)),
+      trainedCounts: {d(2): 1, d(4): 1, d(6): 1, d(11): 1},
+      asOf: d(12),
+    );
+    expect(r.streak, 1);
+    expect(r.longest, 3);
+  });
+
+  test('longest equals current while unbroken; pending days do not count', () {
+    final r = computeStreak(
+      days: plan(monWedFri, d(2), d(7)),
+      trainedCounts: {d(2): 1},
+      asOf: d(5),
+    );
+    expect(r.marks[d(4)], DayMark.pending);
+    expect(r.longest, 1);
+    expect(r.streak, 1);
+  });
+
   test('milestones', () {
     expect([4, 5, 10, 25, 50, 100, 120, 150].map(isMilestone), [
       false,

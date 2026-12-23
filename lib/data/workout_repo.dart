@@ -317,6 +317,47 @@ class WorkoutRepo {
     return out;
   }
 
+  /// Working (non-warm-up) sets of finished workouts started in [from, to),
+  /// per local start date.
+  Future<Map<DateTime, int>> workingSetsPerDay(
+    DateTime from,
+    DateTime to,
+  ) async {
+    final count = _db.workoutSets.id.count();
+    final q =
+        _db.selectOnly(_db.workoutSets).join([
+            innerJoin(
+              _db.workouts,
+              _db.workouts.id.equalsExp(_db.workoutSets.workoutId),
+            ),
+          ])
+          ..addColumns([_db.workouts.startedAt, count])
+          ..where(
+            _db.workoutSets.isWarmup.equals(false) &
+                _db.workouts.finishedAt.isNotNull() &
+                _db.workouts.startedAt.isBiggerOrEqualValue(from) &
+                _db.workouts.startedAt.isSmallerThanValue(to),
+          )
+          ..groupBy([_db.workouts.id]);
+    final out = <DateTime, int>{};
+    for (final row in await q.get()) {
+      final day = dayOf(row.read(_db.workouts.startedAt)!);
+      out[day] = (out[day] ?? 0) + row.read(count)!;
+    }
+    return out;
+  }
+
+  /// Start of the first finished workout, or null when there is none.
+  Future<DateTime?> firstFinishedWorkoutAt() async {
+    final first = _db.workouts.startedAt.min();
+    final row =
+        await (_db.selectOnly(_db.workouts)
+              ..addColumns([first])
+              ..where(_db.workouts.finishedAt.isNotNull()))
+            .getSingle();
+    return row.read(first);
+  }
+
   /// Finished workouts started in [from, to), oldest first.
   Future<List<Workout>> finishedWorkoutsBetween(DateTime from, DateTime to) =>
       (_db.select(_db.workouts)

@@ -8,6 +8,8 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:drift/drift.dart' show TableUpdateQuery;
 
 import '../domain/appearance.dart';
+import '../domain/heatmap.dart';
+import '../domain/plan.dart';
 import '../domain/popularity.dart';
 import '../domain/routine_phase.dart';
 import '../domain/streak.dart';
@@ -111,6 +113,23 @@ final streakProvider = StreamProvider.autoDispose<StreakResult>((ref) async* {
   final now = ref.watch(workoutClockProvider);
   await for (final _ in _planOrWorkoutChanges(db)) {
     yield await loadStreak(plan, workouts, now());
+  }
+});
+
+/// The year heatmap of working sets per day; refreshes after workouts.
+final heatmapProvider = StreamProvider.autoDispose<Heatmap>((ref) async* {
+  final db = ref.watch(databaseProvider);
+  final workouts = ref.watch(workoutRepoProvider);
+  final now = ref.watch(workoutClockProvider);
+  await for (final _ in _planOrWorkoutChanges(db)) {
+    final today = dayOf(now());
+    // 53 weeks back from this Monday, with a margin; the builder trims.
+    final from = addDays(today, -7 * 54);
+    yield buildHeatmap(
+      setsPerDay: await workouts.workingSetsPerDay(from, addDays(today, 1)),
+      today: today,
+      firstWorkout: await workouts.firstFinishedWorkoutAt(),
+    );
   }
 });
 

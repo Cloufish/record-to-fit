@@ -210,4 +210,35 @@ void main() {
     expect(a.map((s) => s.setIndex), [0, 1]);
     expect(sets.firstWhere((s) => s.id == other).setIndex, 0);
   });
+
+  test('working sets per day skip warm-ups and unfinished workouts', () async {
+    Future<int> workout(DateTime at, {bool finish = true}) =>
+        db.into(db.workouts).insert(
+          WorkoutsCompanion.insert(
+            startedAt: at,
+            finishedAt: Value(finish ? at.add(const Duration(hours: 1)) : null),
+          ),
+        );
+
+    final a = await workout(DateTime(2026, 3, 2, 7));
+    final b = await workout(DateTime(2026, 3, 2, 18));
+    final open = await workout(DateTime(2026, 3, 3, 7), finish: false);
+    final early = await workout(DateTime(2026, 2, 1, 7));
+    await db.batch((x) {
+      x.insertAll(db.workoutSets, [
+        set(a, 'a', 0, 20, 5).copyWith(isWarmup: const Value(true)),
+        set(a, 'a', 1, 40, 5),
+        set(a, 'a', 2, 40, 5),
+        set(b, 'b', 0, 10, 5),
+        set(open, 'a', 0, 10, 5),
+        set(early, 'a', 0, 10, 5),
+      ]);
+    });
+
+    expect(
+      await repo.workingSetsPerDay(DateTime(2026, 3, 1), DateTime(2026, 4, 1)),
+      {DateTime(2026, 3, 2): 3},
+    );
+    expect(await repo.firstFinishedWorkoutAt(), DateTime(2026, 2, 1, 7));
+  });
 }

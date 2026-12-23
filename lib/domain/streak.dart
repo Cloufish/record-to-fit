@@ -18,9 +18,13 @@ class StreakResult {
     required this.streak,
     required this.atRisk,
     required this.marks,
+    this.longest = 0,
   });
 
   final int streak;
+
+  /// The longest run of kept planned workouts so far (at least [streak]).
+  final int longest;
   final bool atRisk;
   final Map<DateTime, DayMark> marks;
 }
@@ -110,12 +114,24 @@ StreakResult computeStreak({
     }
   }
 
+  var longest = 0, run = 0;
+  for (final s in statuses) {
+    if (s.$2 == null) continue;
+    run = s.$2! ? run + 1 : 0;
+    if (run > longest) longest = run;
+  }
+
   var atRisk = false;
   if (streak > 0) {
     // A pending day whose grace ends today.
     atRisk = pendingUnkept.any((d) => addDays(d, 1) == today);
   }
-  return StreakResult(streak: streak, atRisk: atRisk, marks: marks);
+  return StreakResult(
+    streak: streak,
+    atRisk: atRisk,
+    marks: marks,
+    longest: longest,
+  );
 }
 
 const _baseMilestones = [5, 10, 25, 50, 100];
