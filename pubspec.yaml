@@ -82,6 +82,13 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Archivo (SIL Open Font License, assets/fonts/OFL-Archivo.txt): one
+  # variable file; weight and width are set per style in lib/ui/type.dart.
+  fonts:
+    - family: Archivo
+      fonts:
+        - asset: assets/fonts/Archivo.ttf
+
   assets:
     - assets/exercises/exercises.json
     - assets/exercises/popularity.json

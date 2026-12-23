@@ -20,6 +20,7 @@ import 'fake_lock.dart';
 import 'package:record_to_fit/ui/workout/active_workout_screen.dart';
 
 import 'hold_helper.dart';
+import 'workout_header_helper.dart';
 
 class _Alarm implements RestAlarmScheduler {
   final calls = <String>[];
@@ -249,7 +250,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Skip exercise'));
     await settle(t);
-    expect(find.text('Squat — set 1 of 3'), findsOneWidget);
+    expectWorkoutHeader('Squat', 'Set 1 of 3');
     expect(fieldsEnabled(t), isFalse);
     await teardown(t);
   });
@@ -264,7 +265,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(ListTile, 'Squat'));
     await settle(t);
-    expect(find.text('Squat — set 1 of 3'), findsOneWidget);
+    expectWorkoutHeader('Squat', 'Set 1 of 3');
     expect(find.byKey(const Key('rest-panel')), findsOneWidget);
     expect(fieldsEnabled(t), isFalse);
     await teardown(t);
@@ -347,11 +348,11 @@ void main() {
 
   testWidgets('workout clock counts up from the stored start', (t) async {
     await pumpShell(t);
-    expect(find.text('⏱ 00:00'), findsOneWidget);
+    expect(find.text('00:00'), findsOneWidget);
     await advance(t, const Duration(seconds: 83));
-    expect(find.text('⏱ 01:23'), findsOneWidget);
+    expect(find.text('01:23'), findsOneWidget);
     await advance(t, const Duration(hours: 1));
-    expect(find.text('⏱ 1:01:23'), findsOneWidget);
+    expect(find.text('1:01:23'), findsOneWidget);
     await teardown(t);
   });
 

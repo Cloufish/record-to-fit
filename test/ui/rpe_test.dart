@@ -78,7 +78,7 @@ void main() {
       final v = await done(t);
       expect(v!.rpe, isNull);
       expect(
-        t.widget<ChoiceChip>(find.byKey(const Key('rpe-none'))).selected,
+        t.widget<RpeSegment>(find.byKey(const Key('rpe-none'))).selected,
         isTrue,
       );
     });

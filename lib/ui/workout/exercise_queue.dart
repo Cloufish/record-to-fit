@@ -7,8 +7,9 @@ import '../../domain/workout_session.dart';
 import '../common/exercise_image.dart';
 import '../routines/color_swatch_row.dart';
 import '../routines/routine_editor_screen.dart' show routineTargetSummary;
+import '../type.dart';
 
-/// "Now / Next" strip at the top of the workout screen; the expand button
+/// "Up next" strip below the set entry; the expand button
 /// opens the whole queue. Hidden once every exercise is finished.
 class ExerciseQueue extends ConsumerWidget {
   const ExerciseQueue({super.key});
@@ -28,39 +29,40 @@ class ExerciseQueue extends ConsumerWidget {
         : ref.watch(routineColorsProvider).value?[session.routineId];
     final dot = colorIndex == null ? null : routineColorAt(colorIndex);
 
-    return Row(
-      children: [
-        Expanded(
-          child: _QueueCard(
-            key: const Key('queue-now'),
-            label: 'Now',
-            dotColor: dot,
-            exercise: cur,
-            detail: cur.isFinished
-                ? 'all ${cur.plannedSets} sets done'
-                : 'set ${session.currentSetIndex + 1} of ${cur.plannedSets}',
+    // The current exercise is the screen's header; this strip shows what
+    // comes after it, with the whole queue one tap away.
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: next == null
+                ? const _LastCard(key: Key('queue-next'))
+                : _QueueCard(
+                    key: const Key('queue-next'),
+                    label: 'Up next',
+                    dotColor: dot,
+                    exercise: next,
+                    detail: _target(next),
+                    onTap: () => goTo(next.order),
+                  ),
           ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: next == null
-              ? const _LastCard(key: Key('queue-next'))
-              : _QueueCard(
-                  key: const Key('queue-next'),
-                  label: 'Next',
-                  dotColor: dot,
-                  exercise: next,
-                  detail: _target(next),
-                  onTap: () => goTo(next.order),
-                ),
-        ),
-        IconButton(
-          key: const Key('queue-expand'),
-          tooltip: 'Show all exercises',
-          icon: const Icon(Icons.expand_less),
-          onPressed: () => _showQueue(context),
-        ),
-      ],
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: IconButton(
+              key: const Key('queue-expand'),
+              tooltip: 'Show all exercises',
+              icon: const Icon(Icons.expand_less),
+              onPressed: () => _showQueue(context),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -121,63 +123,62 @@ class _QueueCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      margin: EdgeInsets.zero,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Row(
-            children: [
-              _Thumb(exercise),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        if (dotColor != null) ...[
-                          RoutineColorDot(
-                            key: Key(
-                              label == 'Now'
-                                  ? 'queue-now-dot'
-                                  : 'queue-next-dot',
-                            ),
-                            color: dotColor!,
-                            size: 8,
-                          ),
-                          const SizedBox(width: 4),
-                        ],
-                        Flexible(
-                          child: Text(
-                            exercise.group == null
-                                ? label
-                                : '$label · ${exercise.group}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall,
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: const BorderRadius.horizontal(left: Radius.circular(18)),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Row(
+          children: [
+            _Thumb(exercise),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (dotColor != null) ...[
+                        RoutineColorDot(
+                          key: const Key('queue-next-dot'),
+                          color: dotColor!,
+                          size: 8,
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Flexible(
+                        child: Text(
+                          exercise.group == null
+                              ? label
+                              : '$label, ${exercise.group}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: labelQuiet(
+                            theme.textTheme.labelMedium,
+                            color: muted,
                           ),
                         ),
-                      ],
-                    ),
-                    Text(
-                      exercise.exercise.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall,
-                    ),
-                    Text(
-                      detail,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    exercise.exercise.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: titleNarrow(19),
+                  ),
+                  Text(
+                    detail,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -188,18 +189,13 @@ class _LastCard extends StatelessWidget {
   const _LastCard({super.key});
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    child: Padding(
-      padding: const EdgeInsets.all(8),
-      child: SizedBox(
-        height: 44,
-        child: Center(
-          child: Text(
-            'Last exercise 🏁',
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-        ),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+    child: SizedBox(
+      height: 44,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text('Last exercise', style: titleNarrow(19)),
       ),
     ),
   );

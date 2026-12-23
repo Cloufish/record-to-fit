@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_shell.dart';
 import '../data/providers.dart';
 import '../domain/appearance.dart';
+import 'type.dart';
 
 ThemeMode themeModeFor(AppearanceMode mode) => switch (mode) {
   AppearanceMode.system => ThemeMode.system,
@@ -21,12 +22,47 @@ ThemeData buildTheme(
   Brightness brightness, [
   ColorScheme? wallpaper,
 ]) {
-  var scheme = appearance.dynamic && wallpaper != null
+  final useWallpaper = appearance.dynamic && wallpaper != null;
+  var scheme = useWallpaper
       ? wallpaper
       : ColorScheme.fromSeed(
           seedColor: appearance.accent.color,
           brightness: brightness,
         );
+  // The accent colours actions; the neutrals stay fixed (chalk by day,
+  // rubber mat by night) instead of taking the accent's tint. Wallpaper
+  // colours keep their own neutrals.
+  if (!useWallpaper) {
+    scheme = brightness == Brightness.light
+        ? scheme.copyWith(
+            surface: const Color(0xFFF1F3F0),
+            surfaceDim: const Color(0xFFDDE1DC),
+            surfaceBright: const Color(0xFFF8F9F7),
+            surfaceContainerLowest: const Color(0xFFFFFFFF),
+            surfaceContainerLow: const Color(0xFFEBEEEA),
+            surfaceContainer: const Color(0xFFE5E8E4),
+            surfaceContainerHigh: const Color(0xFFDEE2DD),
+            surfaceContainerHighest: const Color(0xFFD6DBD5),
+            onSurface: const Color(0xFF15181A),
+            onSurfaceVariant: const Color(0xFF4E5558),
+            outline: const Color(0xFF7D8487),
+            outlineVariant: const Color(0xFFC5CBC6),
+          )
+        : scheme.copyWith(
+            surface: const Color(0xFF121415),
+            surfaceDim: const Color(0xFF0E1011),
+            surfaceBright: const Color(0xFF2E3335),
+            surfaceContainerLowest: const Color(0xFF0C0E0F),
+            surfaceContainerLow: const Color(0xFF181B1C),
+            surfaceContainer: const Color(0xFF1D2022),
+            surfaceContainerHigh: const Color(0xFF25292B),
+            surfaceContainerHighest: const Color(0xFF2E3335),
+            onSurface: const Color(0xFFE9ECE9),
+            onSurfaceVariant: const Color(0xFFA3AAAD),
+            outline: const Color(0xFF7A8285),
+            outlineVariant: const Color(0xFF3A4043),
+          );
+  }
   if (appearance.mode == AppearanceMode.black &&
       brightness == Brightness.dark) {
     scheme = scheme.copyWith(
@@ -40,7 +76,17 @@ ThemeData buildTheme(
       surfaceContainerHighest: const Color(0xFF191919),
     );
   }
-  final base = ThemeData(colorScheme: scheme);
+  final plain = ThemeData(colorScheme: scheme, fontFamily: appFontFamily);
+  final base = plain.copyWith(
+    textTheme: appTextTheme(plain.textTheme),
+    appBarTheme: AppBarTheme(
+      backgroundColor: scheme.surface,
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      titleTextStyle: appTextTheme(plain.textTheme).titleLarge
+          ?.copyWith(color: scheme.onSurface),
+    ),
+  );
   if (appearance.mode != AppearanceMode.black ||
       brightness != Brightness.dark) {
     return base;

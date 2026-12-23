@@ -30,6 +30,7 @@ import 'workout_providers.dart';
 import '../common/hold_to_confirm_button.dart';
 import '../common/insets.dart';
 import '../common/reps_seconds_toggle.dart';
+import '../type.dart';
 
 /// The optional celebrations after a finished workout: the streak milestone
 /// first, then the achievements card.
@@ -446,18 +447,24 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
         onCompleteSet: _completeFromController,
         child: Scaffold(
           appBar: AppBar(
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(cur?.exercise.name ?? 'Workout'),
-                if (session.startedAt case final started?)
-                  Text(
-                    '⏱ ${formatElapsed(ref.read(workoutClockProvider)().difference(started))}',
-                    key: const Key('workout-clock'),
-                    style: Theme.of(context).textTheme.labelMedium,
+            titleSpacing: 0,
+            title: session.startedAt == null
+                ? null
+                : Tooltip(
+                    message: 'Workout time',
+                    child: Text(
+                      formatElapsed(
+                        ref
+                            .read(workoutClockProvider)()
+                            .difference(session.startedAt!),
+                      ),
+                      key: const Key('workout-clock'),
+                      style: numeralStyle(
+                        24,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                    ),
                   ),
-              ],
-            ),
             actions: [
               IconButton(
                 key: const Key('lock-toggle'),
@@ -547,17 +554,37 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     final remaining = ref.read(restControllerProvider.notifier).remaining;
     final showRest = rest.isResting(ref.read(workoutClockProvider)());
 
+    final muted = theme.colorScheme.onSurfaceVariant;
     return ListView(
-      padding: withBottomInset(context, const EdgeInsets.all(16)),
+      padding: withBottomInset(
+        context,
+        const EdgeInsets.fromLTRB(20, 4, 20, 20),
+      ),
       children: [
-        const ExerciseQueue(),
-        const SizedBox(height: 12),
         Text(
-          cur.isFinished
-              ? '${cur.exercise.name} — all ${cur.plannedSets} sets done'
-              : '${cur.exercise.name} — set ${setIndex + 1} of ${cur.plannedSets}',
-          key: const Key('set-header'),
-          style: theme.textTheme.titleLarge,
+          cur.exercise.name,
+          key: const Key('exercise-name'),
+          style: titleNarrow(32, color: theme.colorScheme.onSurface),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            _SetDots(
+              done: cur.done.where((s) => !s.isWarmup).length,
+              planned: cur.plannedSets,
+              current: cur.isFinished ? null : setIndex,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                cur.isFinished
+                    ? 'All ${cur.plannedSets} sets done'
+                    : 'Set ${setIndex + 1} of ${cur.plannedSets}',
+                key: const Key('set-header'),
+                style: vary(theme.textTheme.titleMedium, weight: 620),
+              ),
+            ),
+          ],
         ),
         last.when(
           loading: () => const SizedBox.shrink(),
@@ -567,13 +594,17 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
             return text.isEmpty
                 ? const SizedBox.shrink()
                 : Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(text, key: const Key('last-time')),
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      text,
+                      key: const Key('last-time'),
+                      style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                    ),
                   );
           },
         ),
         if (showRest) _restPanel(theme, remaining, rest),
-        const SizedBox(height: 16),
+        const SizedBox(height: 24),
         // Fields are seeded only once the unit and last-session data have
         // both resolved, so prefill never flashes defaults.
         if (progression == null)
@@ -615,8 +646,9 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Center(
+                    padding: const EdgeInsets.only(bottom: 20),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
                       child: RepsSecondsToggle(
                         key: const Key('set-type-toggle'),
                         exerciseType: cur.exercise.setType,
@@ -661,11 +693,16 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
           ),
         if (allDone) ...[
           const SizedBox(height: 24),
-          OutlinedButton(
+          FilledButton.tonal(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(56),
+            ),
             onPressed: _finishing ? null : _finish,
             child: const Text('All sets done — finish workout'),
           ),
         ],
+        const SizedBox(height: 28),
+        const ExerciseQueue(),
         LoggedSets(unit: unit),
         const SizedBox(height: 16),
         _howTo(cur, setIndex),
@@ -694,49 +731,124 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     return _entryKey!;
   }
 
+  /// While resting the countdown is the biggest thing on the screen.
   Widget _restPanel(ThemeData theme, Duration remaining, RestState rest) {
     final controller = ref.read(restControllerProvider.notifier);
-    return Card(
+    final scheme = theme.colorScheme;
+    final big = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size.fromHeight(56)),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+    );
+    return Container(
       key: const Key('rest-panel'),
-      margin: const EdgeInsets.only(top: 16),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Text(
+      margin: const EdgeInsets.only(top: 20),
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        children: [
+          Text(
+            rest.isPaused ? 'Rest paused' : 'Rest',
+            style: labelQuiet(
+              theme.textTheme.titleSmall,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
               formatCountdown(remaining),
               key: const Key('rest-countdown'),
-              style: theme.textTheme.displayMedium,
+              style: numeralStyle(
+                104,
+                color: rest.isPaused ? scheme.onSurfaceVariant : scheme.primary,
+              ),
             ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                IconButton.filledTonal(
+          ),
+          const SizedBox(height: 14),
+          Row(
+            spacing: 10,
+            children: [
+              Expanded(
+                child: FilledButton.tonal(
                   key: const Key('rest-pause'),
-                  tooltip: rest.isPaused ? 'Resume rest' : 'Pause rest',
-                  icon: Icon(rest.isPaused ? Icons.play_arrow : Icons.pause),
+                  style: big,
                   onPressed: rest.isPaused
                       ? controller.resume
                       : controller.pause,
+                  child: Tooltip(
+                    message: rest.isPaused ? 'Resume rest' : 'Pause rest',
+                    child: Icon(rest.isPaused ? Icons.play_arrow : Icons.pause),
+                  ),
                 ),
-                const SizedBox(width: 12),
-                OutlinedButton(
+              ),
+              Expanded(
+                child: OutlinedButton(
                   key: const Key('rest-plus30'),
+                  style: big,
                   onPressed: () => controller.addSeconds(30),
-                  child: const Text('+30s'),
+                  child: const Text('+30 s'),
                 ),
-                const SizedBox(width: 12),
-                TextButton(
+              ),
+              Expanded(
+                child: FilledButton(
                   key: const Key('rest-skip'),
+                  style: big,
                   onPressed: controller.cancel,
                   child: const Text('Skip'),
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
+    );
+  }
+}
+
+/// One dot per planned set: filled when done, ringed in the accent for the
+/// current set, hollow for the rest.
+class _SetDots extends StatelessWidget {
+  const _SetDots({
+    required this.done,
+    required this.planned,
+    required this.current,
+  });
+
+  final int done;
+  final int planned;
+  final int? current;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final count = planned > done ? planned : done;
+    if (count > 12) return const SizedBox.shrink();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 5,
+      children: [
+        for (var i = 0; i < count; i++)
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: i < done ? scheme.onSurface : null,
+              border: i < done
+                  ? null
+                  : Border.all(
+                      color: i == current ? scheme.primary : scheme.outline,
+                      width: i == current ? 2.5 : 1.5,
+                    ),
+            ),
+          ),
+      ],
     );
   }
 }

@@ -17,6 +17,7 @@ import 'package:record_to_fit/ui/workout/start_workout.dart';
 import 'package:record_to_fit/ui/workout/workout_tab.dart';
 
 import 'hold_helper.dart';
+import 'workout_header_helper.dart';
 
 class FakeAlarm implements RestAlarmScheduler {
   final calls = <String>[];
@@ -119,7 +120,7 @@ void main() {
     await t.tap(find.text('Start'));
     await settle(t);
 
-    expect(find.text('Bench Press — set 1 of 3'), findsOneWidget);
+    expectWorkoutHeader('Bench Press', 'Set 1 of 3');
     // The first sync stops any service left from a previous launch.
     expect(service.calls, ['stop', 'show']);
 
@@ -132,7 +133,7 @@ void main() {
     expect(rows, hasLength(1));
     expect(alarm.calls, ['schedule Bench Press']);
     expect(alarm.cleared, 1, reason: 'previous Rest over cleared first');
-    expect(find.text('Bench Press — set 2 of 3'), findsOneWidget);
+    expectWorkoutHeader('Bench Press', 'Set 2 of 3');
     expect(find.byKey(const Key('rest-panel')), findsOneWidget);
 
     await t.tap(find.byKey(const Key('rest-plus30')));

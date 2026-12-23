@@ -14,6 +14,8 @@ import 'package:record_to_fit/platform/screen_awake.dart';
 import 'package:record_to_fit/platform/workout_service.dart';
 import 'package:record_to_fit/ui/workout/how_to_card.dart';
 
+import 'workout_header_helper.dart';
+
 class _Alarm implements RestAlarmScheduler {
   @override
   Future<void> scheduleAt(DateTime at, {required String exerciseName}) async {}
@@ -245,7 +247,7 @@ void main() {
     expect(find.text('Set 2'), findsNothing);
     expect(find.text('Set 1'), findsOneWidget);
     expect(find.text('70 kg × 7'), findsOneWidget);
-    expect(find.text('Bench Press — set 2 of 3'), findsOneWidget);
+    expectWorkoutHeader('Bench Press', 'Set 2 of 3');
     await teardown(t);
   });
 
@@ -324,14 +326,14 @@ void main() {
     await t.tap(find.byKey(const Key('warmup-toggle')));
     await t.pump();
     await log(t, '40', '10');
-    expect(find.text('Bench Press — set 1 of 1'), findsOneWidget);
+    expectWorkoutHeader('Bench Press', 'Set 1 of 1');
     final id = (await rows(t)).single.id;
     await openRow(t, id);
     await t.tap(dialogField('warmup-toggle'));
     await t.pump();
     await t.tap(dialogField('set-done'));
     await settle(t);
-    expect(find.text('Squat — set 1 of 3'), findsOneWidget);
+    expectWorkoutHeader('Squat', 'Set 1 of 3');
     await teardown(t);
   });
 }

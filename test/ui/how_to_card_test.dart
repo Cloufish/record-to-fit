@@ -12,6 +12,8 @@ import 'package:record_to_fit/platform/screen_awake.dart';
 import 'package:record_to_fit/platform/workout_service.dart';
 import 'package:record_to_fit/ui/library/youtube_link.dart';
 
+import 'workout_header_helper.dart';
+
 class _Alarm implements RestAlarmScheduler {
   @override
   Future<void> scheduleAt(DateTime at, {required String exerciseName}) async {}
@@ -134,7 +136,7 @@ void main() {
     expect(find.text('Search on YouTube'), findsOneWidget);
 
     await logSet(t);
-    expect(find.text('Bench Press — set 2 of 3'), findsOneWidget);
+    expectWorkoutHeader('Bench Press', 'Set 2 of 3');
     expect(find.byKey(const Key('how-to-card')), findsOneWidget);
     expect(find.text('1. Lie on the bench'), findsNothing);
 
@@ -143,7 +145,7 @@ void main() {
     await t.pump();
     expect(find.text('1. Lie on the bench'), findsOneWidget);
     await logSet(t);
-    expect(find.text('Bench Press — set 3 of 3'), findsOneWidget);
+    expectWorkoutHeader('Bench Press', 'Set 3 of 3');
     expect(find.text('1. Lie on the bench'), findsOneWidget);
 
     // Closing it by hand sticks too.

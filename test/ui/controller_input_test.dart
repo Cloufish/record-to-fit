@@ -13,6 +13,8 @@ import 'package:record_to_fit/platform/rest_alarm.dart';
 import 'package:record_to_fit/platform/screen_awake.dart';
 import 'package:record_to_fit/platform/workout_service.dart';
 
+import 'workout_header_helper.dart';
+
 class _Alarm implements RestAlarmScheduler {
   final calls = <String>[];
   @override
@@ -156,7 +158,7 @@ void main() {
     expect(find.byKey(const Key('rest-panel')), findsOneWidget);
     expect(alarm.calls, ['schedule']);
     expect(find.textContaining('logged'), findsOneWidget);
-    expect(find.text('Bench Press — set 2 of 3'), findsOneWidget);
+    expectWorkoutHeader('Bench Press', 'Set 2 of 3');
     await teardown(t);
   });
 
@@ -221,7 +223,7 @@ void main() {
     expect(await rows(t), isEmpty);
     expect(find.byKey(const Key('rest-panel')), findsNothing);
     expect(alarm.calls.last, 'cancel');
-    expect(find.text('Bench Press — set 1 of 3'), findsOneWidget);
+    expectWorkoutHeader('Bench Press', 'Set 1 of 3');
     await teardown(t);
   });
 

@@ -5,6 +5,7 @@ import '../../domain/plates.dart';
 import '../../domain/prefill.dart';
 import '../../domain/set_type.dart';
 import '../../domain/units.dart';
+import '../type.dart';
 
 String _fmt(double v) {
   final s = v.toStringAsFixed(1);
@@ -212,155 +213,215 @@ class SetEntryState extends State<SetEntry> {
     if (p != null) widget.onDone(p.values, warmup: p.warmup);
   }
 
-  Widget _rpeRow() => Padding(
-    padding: const EdgeInsets.only(top: 12),
-    child: Column(
+  void _stepReps(int delta) {
+    final next = ((int.tryParse(_reps.text.trim()) ?? 0) + delta).clamp(0, 999);
+    setState(() => _reps.text = '$next');
+  }
+
+  /// A big tabular number you can type into, between − and + steppers.
+  Widget _stepper({
+    required String keyPrefix,
+    required TextEditingController controller,
+    required String caption,
+    required String minusTip,
+    required String plusTip,
+    required VoidCallback onMinus,
+    required VoidCallback onPlus,
+    String? error,
+    bool decimal = false,
+    Widget? below,
+  }) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('RPE', style: Theme.of(context).textTheme.labelMedium),
-        Wrap(
-          spacing: 6,
-          children: [
-            ChoiceChip(
-              key: const Key('rpe-none'),
-              label: const Text('–'),
-              selected: _rpe == null,
-              onSelected: widget.locked
-                  ? null
-                  : (_) => setState(() => _rpe = null),
-            ),
-            for (final v in _rpeChoices)
-              ChoiceChip(
-                key: Key('rpe-${formatRpe(v)}'),
-                label: Text(formatRpe(v)),
-                selected: _rpe == v,
-                onSelected: widget.locked
-                    ? null
-                    : (_) => setState(() => _rpe = v),
+        _StepButton(
+          key: Key('$keyPrefix-minus'),
+          tooltip: minusTip,
+          icon: Icons.remove,
+          onPressed: widget.locked ? null : onMinus,
+        ),
+        Expanded(
+          child: Column(
+            children: [
+              TextField(
+                key: Key('$keyPrefix-field'),
+                enabled: !widget.locked,
+                controller: controller,
+                textAlign: TextAlign.center,
+                style: numeralStyle(
+                  56,
+                  color: widget.locked
+                      ? theme.colorScheme.onSurface.withValues(alpha: 0.38)
+                      : theme.colorScheme.onSurface,
+                ),
+                keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+                inputFormatters: [
+                  decimal
+                      ? FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))
+                      : FilteringTextInputFormatter.digitsOnly,
+                ],
+                decoration: InputDecoration(
+                  isDense: true,
+                  contentPadding: const EdgeInsets.only(top: 2, bottom: 4),
+                  border: InputBorder.none,
+                  hintText: '–',
+                  errorText: error,
+                ),
               ),
-          ],
+              Text(
+                caption,
+                style: labelQuiet(theme.textTheme.labelLarge, color: muted),
+              ),
+              ?below,
+            ],
+          ),
+        ),
+        _StepButton(
+          key: Key('$keyPrefix-plus'),
+          tooltip: plusTip,
+          icon: Icons.add,
+          onPressed: widget.locked ? null : onPlus,
         ),
       ],
-    ),
-  );
+    );
+  }
+
+  Widget _rpeRow() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 40,
+            child: Text(
+              'RPE',
+              style: labelQuiet(
+                theme.textTheme.labelLarge,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  for (final v in <double?>[null, ..._rpeChoices])
+                    Expanded(
+                      child: RpeSegment(
+                        key: Key(
+                          v == null ? 'rpe-none' : 'rpe-${formatRpe(v)}',
+                        ),
+                        label: v == null ? '–' : formatRpe(v),
+                        selected: _rpe == v,
+                        onTap: widget.locked
+                            ? null
+                            : () => setState(() => _rpe = v),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final secondsError = (int.tryParse(_seconds.text.trim()) ?? 0) > 59
+        ? '0-59'
+        : null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_hasWeight)
-          Row(
-            children: [
-              IconButton.filledTonal(
-                key: const Key('weight-minus'),
-                tooltip: 'Decrease weight',
-                onPressed: widget.locked ? null : () => _step(-1),
-                icon: const Icon(Icons.remove),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: TextField(
-                  key: const Key('weight-field'),
-                  enabled: !widget.locked,
-                  controller: _weight,
-                  textAlign: TextAlign.center,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+          _stepper(
+            keyPrefix: 'weight',
+            controller: _weight,
+            caption: _weightLabel,
+            minusTip: 'Decrease weight',
+            plusTip: 'Increase weight',
+            onMinus: () => _step(-1),
+            onPlus: () => _step(1),
+            error: _weightInvalid ? 'Not a number' : null,
+            decimal: true,
+            below: _plateLine == null
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      _plateLine!,
+                      key: const Key('plate-line'),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                  ],
-                  decoration: InputDecoration(
-                    labelText: _weightLabel,
-                    errorText: _weightInvalid ? 'Not a number' : null,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filledTonal(
-                key: const Key('weight-plus'),
-                tooltip: 'Increase weight',
-                onPressed: widget.locked ? null : () => _step(1),
-                icon: const Icon(Icons.add),
-              ),
-            ],
-          ),
-        if (_plateLine case final line?)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              line,
-              key: const Key('plate-line'),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
           ),
         if (_hasReps) ...[
-          const SizedBox(height: 12),
-          TextField(
-            key: const Key('reps-field'),
-            enabled: !widget.locked,
+          const SizedBox(height: 20),
+          _stepper(
+            keyPrefix: 'reps',
             controller: _reps,
-            textAlign: TextAlign.center,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(labelText: 'Reps'),
+            caption: 'Reps',
+            minusTip: 'One rep fewer',
+            plusTip: 'One rep more',
+            onMinus: () => _stepReps(-1),
+            onPlus: () => _stepReps(1),
           ),
         ],
         if (widget.type == SetType.timed)
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              IconButton.filledTonal(
+              _StepButton(
                 key: const Key('seconds-minus'),
                 tooltip: 'Minus 30 s',
+                icon: Icons.remove,
                 onPressed: widget.locked ? null : () => _stepSeconds(-30),
-                icon: const Icon(Icons.remove),
               ),
-              const SizedBox(width: 8),
               Expanded(
-                child: TextField(
-                  key: const Key('minutes-field'),
-                  enabled: !widget.locked,
-                  controller: _minutes,
-                  textAlign: TextAlign.center,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(labelText: 'Min'),
+                child: _timeField(const Key('minutes-field'), _minutes, 'Min'),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(':', style: numeralStyle(48)),
+              ),
+              Expanded(
+                child: _timeField(
+                  const Key('seconds-field'),
+                  _seconds,
+                  'Sec',
+                  error: secondsError,
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: TextField(
-                  key: const Key('seconds-field'),
-                  enabled: !widget.locked,
-                  controller: _seconds,
-                  textAlign: TextAlign.center,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: InputDecoration(
-                    labelText: 'Sec',
-                    errorText: (int.tryParse(_seconds.text.trim()) ?? 0) > 59
-                        ? '0-59'
-                        : null,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filledTonal(
+              _StepButton(
                 key: const Key('seconds-plus'),
                 tooltip: 'Plus 30 s',
+                icon: Icons.add,
                 onPressed: widget.locked ? null : () => _stepSeconds(30),
-                icon: const Icon(Icons.add),
               ),
             ],
           ),
         if (widget.trackRpe) _rpeRow(),
-        const SizedBox(height: 12),
+        const SizedBox(height: 20),
         Row(
           children: [
-            if (widget.showWarmupToggle)
+            if (widget.showWarmupToggle) ...[
               FilterChip(
                 key: const Key('warmup-toggle'),
                 label: const Text('Warm-up'),
@@ -369,18 +430,161 @@ class SetEntryState extends State<SetEntry> {
                     ? null
                     : (v) => setState(() => _warmup = v),
               ),
-            const Spacer(),
+              const SizedBox(width: 12),
+            ],
             if (!widget.locked)
-              FilledButton(
-                key: const Key('set-done'),
-                onPressed: widget.busy || _weightInvalid || _timedInvalid
-                    ? null
-                    : _done,
-                child: Text(widget.doneLabel),
+              Expanded(
+                child: FilledButton(
+                  key: const Key('set-done'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(64),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    textStyle: vary(
+                      theme.textTheme.titleLarge,
+                      weight: 700,
+                      width: 110,
+                    ),
+                  ),
+                  onPressed: widget.busy || _weightInvalid || _timedInvalid
+                      ? null
+                      : _done,
+                  child: Text(widget.doneLabel),
+                ),
               ),
           ],
         ),
       ],
+    );
+  }
+
+  Widget _timeField(
+    Key key,
+    TextEditingController c,
+    String caption, {
+    String? error,
+  }) {
+    final theme = Theme.of(context);
+    return Column(
+      children: [
+        TextField(
+          key: key,
+          enabled: !widget.locked,
+          controller: c,
+          textAlign: TextAlign.center,
+          style: numeralStyle(
+            56,
+            color: widget.locked
+                ? theme.colorScheme.onSurface.withValues(alpha: 0.38)
+                : theme.colorScheme.onSurface,
+          ),
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: InputDecoration(
+            isDense: true,
+            contentPadding: const EdgeInsets.only(top: 2, bottom: 4),
+            border: InputBorder.none,
+            hintText: '0',
+            errorText: error,
+          ),
+        ),
+        Text(
+          caption,
+          style: labelQuiet(
+            theme.textTheme.labelLarge,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A large rounded-square − / + button, easy to hit between sets.
+class _StepButton extends StatelessWidget {
+  const _StepButton({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: 28),
+      style: IconButton.styleFrom(
+        fixedSize: const Size(60, 60),
+        backgroundColor: scheme.surfaceContainerHigh,
+        foregroundColor: scheme.onSurface,
+        disabledBackgroundColor: scheme.surfaceContainer,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+    );
+  }
+}
+
+/// One cell of the RPE strip: the chosen value fills with the accent.
+class RpeSegment extends StatelessWidget {
+  const RpeSegment({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final fg = onTap == null
+        ? scheme.onSurface.withValues(alpha: 0.38)
+        : selected
+        ? scheme.onPrimary
+        : scheme.onSurface;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label == '–' ? 'No RPE' : 'RPE $label',
+      excludeSemantics: true,
+      child: Material(
+        color: !selected
+            ? Colors.transparent
+            : onTap == null
+            ? scheme.onSurface.withValues(alpha: 0.12)
+            : scheme.primary,
+        borderRadius: BorderRadius.circular(11),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(11),
+          onTap: onTap,
+          child: Center(
+            child: Text(
+              label,
+              maxLines: 1,
+              style: vary(
+                theme.textTheme.labelLarge?.copyWith(
+                  color: fg,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+                weight: selected ? 760 : 600,
+                width: 88,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -12,6 +12,8 @@ import 'package:record_to_fit/platform/rest_alarm.dart';
 import 'package:record_to_fit/platform/screen_awake.dart';
 import 'package:record_to_fit/platform/workout_service.dart';
 
+import 'workout_header_helper.dart';
+
 class _Alarm implements RestAlarmScheduler {
   @override
   Future<void> scheduleAt(DateTime at, {required String exerciseName}) async {}
@@ -129,17 +131,16 @@ void main() {
   Finder inKey(String key, String text) =>
       find.descendant(of: find.byKey(Key(key)), matching: find.text(text));
 
-  testWidgets('strip shows Now with set progress and Next with its target', (
+  testWidgets('header shows set progress and Up next shows the next target', (
     t,
   ) async {
     await pumpShell(t);
-    expect(inKey('queue-now', 'Bench Press'), findsOneWidget);
-    expect(inKey('queue-now', 'set 1 of 3'), findsOneWidget);
+    expectWorkoutHeader('Bench Press', 'Set 1 of 3');
     expect(inKey('queue-next', 'Squat'), findsOneWidget);
     expect(inKey('queue-next', '3 sets × 10'), findsOneWidget);
     await t.tap(find.byKey(const Key('set-done')));
     await settle(t);
-    expect(inKey('queue-now', 'set 2 of 3'), findsOneWidget);
+    expectWorkoutHeader('Bench Press', 'Set 2 of 3');
     await teardown(t);
   });
 
@@ -148,14 +149,14 @@ void main() {
     await t.tap(find.byKey(const Key('queue-next')));
     await settle(t);
     // Bench Press is still unfinished, so it wraps around as Next.
-    expect(inKey('queue-now', 'Squat'), findsOneWidget);
+    expectWorkoutHeader('Squat', 'Set 1 of 3');
     expect(inKey('queue-next', 'Bench Press'), findsOneWidget);
     for (var i = 0; i < 3; i++) {
       await logSet(t);
     }
     // Squat done: current moved to Bench Press, the only one left.
-    expect(inKey('queue-now', 'Bench Press'), findsOneWidget);
-    expect(find.text('Last exercise 🏁'), findsOneWidget);
+    expectWorkoutHeader('Bench Press', 'Set 1 of 3');
+    expect(find.text('Last exercise'), findsOneWidget);
     await teardown(t);
   });
 
@@ -163,11 +164,10 @@ void main() {
     await RoutineRepo(db)
         .removeItem((await RoutineRepo(db).get(routineId)).items.last.$1.id);
     await pumpShell(t);
-    expect(find.text('Last exercise 🏁'), findsOneWidget);
+    expect(find.text('Last exercise'), findsOneWidget);
     for (var i = 0; i < 3; i++) {
       await logSet(t);
     }
-    expect(find.byKey(const Key('queue-now')), findsNothing);
     expect(find.byKey(const Key('queue-next')), findsNothing);
     await teardown(t);
   });
@@ -181,7 +181,7 @@ void main() {
     expect(find.byKey(const Key('rest-panel')), findsOneWidget);
     await t.tap(find.byKey(const Key('queue-next')));
     await settle(t);
-    expect(find.text('Squat — set 1 of 3'), findsOneWidget);
+    expectWorkoutHeader('Squat', 'Set 1 of 3');
     expect(find.byKey(const Key('rest-panel')), findsOneWidget);
     final field = t.widget<TextField>(find.byKey(const Key('weight-field')));
     expect(field.enabled, isFalse);
@@ -213,7 +213,7 @@ void main() {
     await t.tap(find.byKey(const Key('queue-row-0')));
     await settle(t);
     expect(find.byKey(const Key('queue-sheet')), findsNothing);
-    expect(find.text('Bench Press — all 3 sets done'), findsOneWidget);
+    expectWorkoutHeader('Bench Press', 'All 3 sets done');
     await teardown(t);
   });
 
@@ -238,9 +238,9 @@ void main() {
     await teardown(t);
   });
 
-  testWidgets('strip shows the routine colour dot on both cards', (t) async {
+  testWidgets('Up next shows the routine colour dot', (t) async {
     await pumpShell(t);
-    for (final key in ['queue-now-dot', 'queue-next-dot']) {
+    for (final key in ['queue-next-dot']) {
       final dot = t.widget<Container>(
         find.descendant(
           of: find.byKey(Key(key)),
