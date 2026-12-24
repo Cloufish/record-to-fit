@@ -118,13 +118,14 @@ WorkoutSummary buildWorkoutSummary({
     for (final type in SetType.values.where(types.contains)) {
       final earlier = sessionsOfType(type, [
         for (final (date, all) in sessions)
-          (
-            date,
-            [
-              for (final s in all)
-                if (s.workoutId != workoutId && !s.isWarmup) s,
-            ],
-          ),
+          if (date.isBefore(startedAt))
+            (
+              date,
+              [
+                for (final s in all)
+                  if (s.workoutId != workoutId && !s.isWarmup) s,
+              ],
+            ),
       ]);
       if (earlier.isEmpty) continue;
       for (final r in exerciseRecords(type, sessions, unit: unit)) {

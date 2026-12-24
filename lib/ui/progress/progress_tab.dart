@@ -12,6 +12,7 @@ import 'overview_screen.dart';
 import 'photos_screen.dart';
 import 'progress_body.dart';
 import 'progress_prefs.dart';
+import 'training_overview.dart';
 import '../common/insets.dart';
 
 void _open(BuildContext context, Widget screen) =>
@@ -106,49 +107,75 @@ class _TrainingView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final earned = ref.watch(earnedAchievementCountProvider).value;
-    Widget card(
+    final scheme = Theme.of(context).colorScheme;
+    Widget tile(
       IconData icon,
-      String title, {
-      Widget? screen,
+      String title,
+      Widget screen, {
       String? subtitle,
-    }) => Card(
-      child: ListTile(
-        leading: Icon(icon),
-        title: Text(title),
-        subtitle: subtitle == null ? null : Text(subtitle),
-        trailing: screen == null ? null : const Icon(Icons.chevron_right),
-        onTap: screen == null ? null : () => _open(context, screen),
-      ),
+    }) => ListTile(
+      leading: Icon(icon, color: scheme.primary),
+      title: Text(title),
+      subtitle: subtitle == null ? null : Text(subtitle),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => _open(context, screen),
     );
+    final tiles = [
+      tile(
+        Icons.bar_chart,
+        'Overview',
+        const OverviewScreen(),
+        subtitle: 'Streak, volume and sets over time',
+      ),
+      tile(
+        Icons.accessibility_new,
+        'Muscle volume',
+        const MuscleVolumeScreen(),
+      ),
+      tile(Icons.radar, 'Fitness profile', const FitnessProfileScreen()),
+      tile(Icons.balance, 'Muscle balance', const MuscleBalanceScreen()),
+      tile(
+        Icons.emoji_events_outlined,
+        'Achievements',
+        const AchievementsScreen(),
+        subtitle: earned == null
+            ? null
+            : '$earned / ${achievementCatalogue.length} earned',
+      ),
+    ];
     return ListView(
       padding: withBottomInset(
         context,
-        const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        const EdgeInsets.fromLTRB(16, 8, 16, 16),
       ),
       children: [
-        card(Icons.bar_chart, 'Overview', screen: const OverviewScreen()),
-        card(
-          Icons.accessibility_new,
-          'Muscle volume',
-          screen: const MuscleVolumeScreen(),
-        ),
-        card(
-          Icons.radar,
-          'Fitness profile',
-          screen: const FitnessProfileScreen(),
-        ),
-        card(
-          Icons.balance,
-          'Muscle balance',
-          screen: const MuscleBalanceScreen(),
-        ),
-        card(
-          Icons.emoji_events_outlined,
-          'Achievements',
-          screen: const AchievementsScreen(),
-          subtitle: earned == null
-              ? null
-              : '$earned / ${achievementCatalogue.length} earned',
+        const ThisWeekCard(),
+        const SizedBox(height: 24),
+        const RecentRecords(),
+        const SizedBox(height: 24),
+        Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: scheme.outlineVariant),
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Column(
+              children: [
+                for (final (i, t) in tiles.indexed) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      indent: 56,
+                      color: scheme.outlineVariant,
+                    ),
+                  t,
+                ],
+              ],
+            ),
+          ),
         ),
       ],
     );

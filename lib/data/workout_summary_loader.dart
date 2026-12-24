@@ -51,3 +51,28 @@ Future<WorkoutSummary?> loadWorkoutSummary(
     unit: unit,
   );
 }
+
+/// A record set by a finished workout, with when it was set.
+typedef DatedRecord = (DateTime date, SummaryRecord record);
+
+/// All-time records still standing that workouts started in [from, to) set,
+/// newest first, at most [limit].
+Future<List<DatedRecord>> loadRecentRecords(
+  WorkoutRepo repo,
+  DateTime from,
+  DateTime to, {
+  WeightUnit unit = WeightUnit.kg,
+  int limit = 8,
+}) async {
+  final workouts = await repo.finishedWorkoutsBetween(from, to);
+  workouts.sort((a, b) => b.startedAt.compareTo(a.startedAt));
+  final out = <DatedRecord>[];
+  for (final w in workouts) {
+    final s = await loadWorkoutSummary(repo, w.id, unit: unit);
+    for (final r in s?.records ?? const <SummaryRecord>[]) {
+      out.add((w.startedAt, r));
+      if (out.length >= limit) return out;
+    }
+  }
+  return out;
+}

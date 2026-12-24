@@ -154,4 +154,35 @@ void main() {
     final s = (await loadWorkoutSummary(repo, id))!;
     expect(s.previousVolumeKg, isNull);
   });
+
+  test('recent records: newest first, beaten ones gone, limited', () async {
+    await workout(DateTime(2026, 12, 1, 18), [
+      ('bench', wr, 60, 8, null, false),
+    ], routine: routineId);
+    await workout(DateTime(2026, 12, 4, 18), [
+      ('bench', wr, 62.5, 8, null, false),
+    ], routine: routineId);
+    await workout(DateTime(2026, 12, 8, 18), [
+      ('bench', wr, 65, 8, null, false),
+    ], routine: routineId);
+    final all = await loadRecentRecords(
+      repo,
+      DateTime(2026, 12, 1),
+      DateTime(2026, 12, 31),
+    );
+    // Dec 4 beat Dec 1, but Dec 8 beat both: only Dec 8 still stands.
+    expect(all.map((e) => e.$1).toSet(), {DateTime(2026, 12, 8, 18)});
+    expect(all.map((e) => e.$2.title), contains('Heaviest weight'));
+    final one = await loadRecentRecords(
+      repo,
+      DateTime(2026, 12, 1),
+      DateTime(2026, 12, 31),
+      limit: 1,
+    );
+    expect(one, hasLength(1));
+    expect(
+      await loadRecentRecords(repo, DateTime(2026, 12, 9), DateTime(2027)),
+      isEmpty,
+    );
+  });
 }
