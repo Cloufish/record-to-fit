@@ -56,7 +56,7 @@ void main() {
     expect(find.text('Records'), findsOneWidget);
     expect(find.text('Heaviest weight'), findsOneWidget);
     expect(find.text('220.5 lb × 1'), findsWidgets);
-    expect(find.textContaining('5/3/2026'), findsWidgets);
+    expect(find.textContaining('5 Mar 2026'), findsWidgets);
   });
 
   testWidgets('hidden without records', (t) async {

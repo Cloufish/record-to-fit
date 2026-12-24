@@ -12,6 +12,7 @@ import '../../domain/units.dart';
 import '../progress/progress_prefs.dart';
 import '../workout/workout_providers.dart';
 import 'exercise_set_type_view.dart';
+import '../common/panel.dart';
 
 /// Personal-record dots: a fixed gold, independent of the theme accent.
 const prGold = Color(0xFFFFB300);
@@ -75,7 +76,7 @@ class _ExerciseProgressChartState extends ConsumerState<ExerciseProgressChart> {
     final load = ref.watch(exerciseLoadProvider(widget.exerciseId));
     final choice = ref.watch(exerciseSetTypeChoiceProvider)[widget.exerciseId];
 
-    return Card(
+    return Panel(
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: async.when(
@@ -229,6 +230,13 @@ class _Line extends StatelessWidget {
         minY: minY - pad,
         maxY: maxY + pad,
         borderData: FlBorderData(show: false),
+        gridData: FlGridData(
+          drawVerticalLine: false,
+          getDrawingHorizontalLine: (_) => FlLine(
+            color: Theme.of(context).colorScheme.outlineVariant,
+            strokeWidth: 1,
+          ),
+        ),
         titlesData: FlTitlesData(
           topTitles: const AxisTitles(),
           rightTitles: const AxisTitles(),
@@ -237,20 +245,24 @@ class _Line extends StatelessWidget {
               showTitles: true,
               reservedSize: timed ? 48 : 40,
               getTitlesWidget: timed
-                  ? (v, meta) => SideTitleWidget(
-                      meta: meta,
-                      child: Text(
-                        formatDuration(v.round()),
-                        style: const TextStyle(fontSize: 10),
-                      ),
-                    )
-                  : (v, meta) => SideTitleWidget(
-                      meta: meta,
-                      child: Text(
-                        meta.formattedValue,
-                        style: const TextStyle(fontSize: 10),
-                      ),
-                    ),
+                  ? (v, meta) => v == meta.min || v == meta.max
+                        ? const SizedBox.shrink()
+                        : SideTitleWidget(
+                            meta: meta,
+                            child: Text(
+                              formatDuration(v.round()),
+                              style: const TextStyle(fontSize: 10),
+                            ),
+                          )
+                  : (v, meta) => v == meta.min || v == meta.max
+                        ? const SizedBox.shrink()
+                        : SideTitleWidget(
+                            meta: meta,
+                            child: Text(
+                              meta.formattedValue,
+                              style: const TextStyle(fontSize: 10),
+                            ),
+                          ),
             ),
           ),
           bottomTitles: AxisTitles(
@@ -258,15 +270,20 @@ class _Line extends StatelessWidget {
               showTitles: true,
               interval: span / 2,
               reservedSize: 28,
-              getTitlesWidget: (v, meta) => SideTitleWidget(
-                meta: meta,
-                child: Text(
-                  _date(
-                    DateTime.fromMillisecondsSinceEpoch((v * 86400000).round()),
-                  ),
-                  style: const TextStyle(fontSize: 11),
-                ),
-              ),
+              getTitlesWidget: (v, meta) => !_onTick(v, minX, span)
+                  ? const SizedBox.shrink()
+                  : SideTitleWidget(
+                      meta: meta,
+                      fitInside: SideTitleFitInsideData.fromTitleMeta(meta),
+                      child: Text(
+                        _date(
+                          DateTime.fromMillisecondsSinceEpoch(
+                            (v * 86400000).round(),
+                          ),
+                        ),
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                    ),
             ),
           ),
         ),
@@ -304,4 +321,13 @@ class _Line extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Whether [v] is the first, middle or last date tick of a chart that starts
+/// at [minX] and spans [span] days; fl_chart adds unevenly spaced edge ticks
+/// that would collide with these.
+bool _onTick(double v, double minX, double span) {
+  final step = span / 2;
+  final k = (v - minX) / step;
+  return (k - k.round()).abs() < 0.01;
 }

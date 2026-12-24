@@ -78,7 +78,7 @@ void main() {
     await open(tester);
     await tester.tap(find.text('Bench'));
     await settle(tester);
-    expect(find.text('1. Do the Bench carefully'), findsOneWidget);
+    expect(find.text('Do the Bench carefully'), findsOneWidget);
     expect(await count(tester), 0);
     expect(find.text('Add to routine'), findsOneWidget);
     expect(find.byTooltip('Add to routine'), findsNothing);
@@ -127,7 +127,7 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await settle(tester);
     expect(await count(tester), 1);
-    expect(find.text('1. Do the Bench carefully'), findsOneWidget);
+    expect(find.text('Do the Bench carefully'), findsOneWidget);
 
     await tester.tap(find.text('Add to routine'));
     await settle(tester);

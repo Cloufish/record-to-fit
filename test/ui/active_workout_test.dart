@@ -316,6 +316,7 @@ void main() {
     await settle(t);
     await t.pageBack();
     await settle(t);
+    await t.pumpAndSettle();
     expect(find.textContaining('1 set'), findsOneWidget);
     expect(find.textContaining('2 sets'), findsNothing);
     await teardown(t);

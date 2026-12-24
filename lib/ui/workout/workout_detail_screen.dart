@@ -10,6 +10,8 @@ import '../../domain/set_type.dart';
 import '../../domain/units.dart';
 import '../../platform/reminder_scheduler.dart';
 import '../common/labels.dart';
+import '../common/stat_numeral.dart';
+import '../type.dart';
 import 'set_entry.dart';
 import 'workout_providers.dart';
 import 'workout_summary_screen.dart';
@@ -204,17 +206,6 @@ class _State extends ConsumerState<WorkoutDetailScreen> {
     await _load();
   }
 
-  /// "45 min · 1 240 kg": duration once finished, total volume once any.
-  String? _summary(Workout w, WeightUnit unit) {
-    final kg = ref.watch(workoutVolumeKgProvider(w.id)).value ?? 0;
-    final parts = [
-      if (w.finishedAt != null)
-        '${w.finishedAt!.difference(w.startedAt).inMinutes} min',
-      if (kg > 0) formatVolume(kg, unit),
-    ];
-    return parts.isEmpty ? null : parts.join(' · ');
-  }
-
   @override
   Widget build(BuildContext context) {
     final w = _workout;
@@ -231,13 +222,22 @@ class _State extends ConsumerState<WorkoutDetailScreen> {
         body: const Center(child: Text('Workout not found')),
       );
     }
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final muted = scheme.onSurfaceVariant;
     final groups = <String, List<WorkoutSet>>{};
     for (final s in _sets) {
       groups.putIfAbsent('${s.exerciseOrder}|${s.exerciseId}', () => []).add(s);
     }
+    final kg = ref.watch(workoutVolumeKgProvider(w.id)).value ?? 0;
+    final working = _sets.where((s) => !s.isWarmup).length;
+    final volume = formatVolume(kg, unit);
+    final duration = w.finishedAt == null
+        ? null
+        : summaryDuration(w.finishedAt!.difference(w.startedAt));
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(w.routineName ?? 'Workout'),
         actions: [
           if (w.finishedAt != null)
             IconButton(
@@ -271,45 +271,172 @@ class _State extends ConsumerState<WorkoutDetailScreen> {
         ],
       ),
       body: ListView(
-        padding: withBottomInset(context, EdgeInsets.zero),
+        padding: withBottomInset(
+          context,
+          const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        ),
         children: [
-          ListTile(
-            title: Text(formatDateTime(w.startedAt)),
-            subtitle: _summary(w, unit) == null
-                ? null
-                : Text(_summary(w, unit)!),
+          Text(
+            w.routineName ?? 'Workout',
+            style: titleNarrow(32, color: scheme.onSurface),
           ),
-          ListTile(
-            key: const Key('workout-note'),
-            leading: const Icon(Icons.sticky_note_2_outlined),
-            title: Text(w.note ?? 'Add a note'),
-            textColor: w.note == null
-                ? Theme.of(context).colorScheme.onSurfaceVariant
-                : null,
-            onTap: () => _editNote(w),
+          const SizedBox(height: 4),
+          Text(
+            longDateTime(w.startedAt, DateTime.now()),
+            key: const Key('workout-date'),
+            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),
-          for (final entry in groups.entries) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Text(
-                _names[entry.value.first.exerciseId] ??
-                    entry.value.first.exerciseId,
-                style: Theme.of(context).textTheme.titleMedium,
+          const SizedBox(height: 20),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (duration != null) ...[
+                StatNumeral(
+                  key: const Key('detail-duration'),
+                  value: duration.$1,
+                  unit: duration.$2,
+                  size: 36,
+                ),
+                const SizedBox(width: 28),
+              ],
+              StatNumeral(
+                key: const Key('detail-sets'),
+                value: '$working',
+                unit: working == 1 ? 'set' : 'sets',
+                size: 36,
+              ),
+              if (kg > 0) ...[
+                const SizedBox(width: 28),
+                Flexible(
+                  child: StatNumeral(
+                    key: const Key('detail-volume'),
+                    value: volume.substring(0, volume.lastIndexOf(' ')),
+                    unit: unit.name,
+                    size: 36,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 20),
+          Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: ListTile(
+                key: const Key('workout-note'),
+                leading: const Icon(Icons.sticky_note_2_outlined),
+                title: Text(w.note ?? 'Add a note'),
+                textColor: w.note == null ? muted : null,
+                onTap: () => _editNote(w),
               ),
             ),
-            for (final s in entry.value)
-              ListTile(
-                dense: true,
-                title: Text(describeSet(s, unit)),
-                onTap: () => _edit(s),
-                trailing: IconButton(
-                  tooltip: 'Delete set',
-                  icon: const Icon(Icons.close),
-                  onPressed: () => _delete(s),
+          ),
+          for (final entry in groups.entries) ...[
+            const SizedBox(height: 24),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Text(
+                    _names[entry.value.first.exerciseId] ??
+                        entry.value.first.exerciseId,
+                    style: titleNarrow(21, color: scheme.onSurface),
+                  ),
                 ),
+                Text(
+                  exerciseSetsLabel(entry.value),
+                  style: labelQuiet(theme.textTheme.labelLarge, color: muted),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            for (final (i, s) in entry.value.indexed)
+              _SetRow(
+                number: i + 1,
+                text: describeSet(s, unit),
+                warmup: s.isWarmup,
+                onTap: () => _edit(s),
+                onDelete: () => _delete(s),
               ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// "3 sets", or "3 sets + 1 warm-up".
+String exerciseSetsLabel(List<WorkoutSet> sets) {
+  final warm = sets.where((s) => s.isWarmup).length;
+  final work = sets.length - warm;
+  final main = work == 1 ? '1 set' : '$work sets';
+  if (warm == 0) return main;
+  return '$main + $warm warm-up${warm == 1 ? '' : 's'}';
+}
+
+/// One logged set: its number, what was done, and a quiet delete.
+class _SetRow extends StatelessWidget {
+  const _SetRow({
+    required this.number,
+    required this.text,
+    required this.warmup,
+    required this.onTap,
+    required this.onDelete,
+  });
+
+  final int number;
+  final String text;
+  final bool warmup;
+  final VoidCallback onTap;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final muted = scheme.onSurfaceVariant;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 32,
+              child: Text(
+                '$number',
+                style: numeralStyle(18, color: warmup ? muted : scheme.primary),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                text,
+                style: vary(
+                  theme.textTheme.bodyLarge?.copyWith(
+                    color: warmup ? muted : scheme.onSurface,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                  weight: warmup ? 400 : 560,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Delete set',
+              iconSize: 20,
+              visualDensity: VisualDensity.compact,
+              color: muted,
+              icon: const Icon(Icons.close),
+              onPressed: onDelete,
+            ),
+          ],
+        ),
       ),
     );
   }

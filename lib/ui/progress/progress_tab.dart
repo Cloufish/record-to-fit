@@ -13,6 +13,7 @@ import 'photos_screen.dart';
 import 'progress_body.dart';
 import 'progress_prefs.dart';
 import 'training_overview.dart';
+import '../common/panel.dart';
 import '../common/insets.dart';
 
 void _open(BuildContext context, Widget screen) =>
@@ -153,28 +154,15 @@ class _TrainingView extends ConsumerWidget {
         const SizedBox(height: 24),
         const RecentRecords(),
         const SizedBox(height: 24),
-        Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: scheme.outlineVariant),
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: Column(
-              children: [
-                for (final (i, t) in tiles.indexed) ...[
-                  if (i > 0)
-                    Divider(
-                      height: 1,
-                      indent: 56,
-                      color: scheme.outlineVariant,
-                    ),
-                  t,
-                ],
+        Panel(
+          child: Column(
+            children: [
+              for (final (i, t) in tiles.indexed) ...[
+                if (i > 0)
+                  Divider(height: 1, indent: 56, color: scheme.outlineVariant),
+                t,
               ],
-            ),
+            ],
           ),
         ),
       ],

@@ -10,6 +10,7 @@ import '../../domain/set_type.dart';
 import '../common/exercise_image.dart';
 import '../common/exercise_note.dart';
 import '../common/labels.dart';
+import '../type.dart';
 import 'add_to_routine_sheet.dart';
 import 'exercise_browser.dart' show FavoriteButton;
 import 'exercise_progress_chart.dart';
@@ -39,7 +40,6 @@ class ExerciseDetailScreen extends ConsumerWidget {
     final async = ref.watch(exerciseProvider(exerciseId));
     return Scaffold(
       appBar: AppBar(
-        title: Text(async.value?.name ?? 'Exercise'),
         actions: [
           if (async.value != null) FavoriteButton(exerciseId: exerciseId),
           if (async.value case final e?
@@ -116,45 +116,60 @@ class _Body extends ConsumerWidget {
     return ListView(
       padding: withBottomInset(context, const EdgeInsets.all(16)),
       children: [
-        if (exercise.images.isNotEmpty)
+        if (exercise.images.isNotEmpty) ...[
           _AnimatedPictures(images: exercise.images),
-        const SizedBox(height: 16),
-        if (showAddToRoutine && !exercise.archived) ...[
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.playlist_add),
-              label: const Text('Add to routine'),
-              onPressed: () => showAddToRoutineSheet(context, ref, exercise),
-            ),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 20),
         ],
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            icon: const Icon(Icons.smart_display_outlined),
-            label: const Text('Search on YouTube'),
-            onPressed: () => searchOnYoutube(context, ref, exercise.name),
-          ),
+        Text(
+          exercise.name,
+          key: const Key('exercise-title'),
+          style: titleNarrow(32, color: theme.colorScheme.onSurface),
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 28,
+          runSpacing: 12,
+          children: [
+            _fact(
+              theme,
+              'Works',
+              exercise.primaryMuscles.map(capitalize).join(', '),
+            ),
+            if (exercise.secondaryMuscles.isNotEmpty)
+              _fact(
+                theme,
+                'Also',
+                exercise.secondaryMuscles.map(capitalize).join(', '),
+              ),
+            _fact(
+              theme,
+              'Equipment',
+              capitalize(exercise.equipment ?? 'other'),
+            ),
+            _fact(theme, 'Category', capitalize(exercise.category)),
+          ],
+        ),
+        const SizedBox(height: 18),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (showAddToRoutine && !exercise.archived)
+              FilledButton.tonalIcon(
+                icon: const Icon(Icons.playlist_add),
+                label: const Text('Add to routine'),
+                onPressed: () => showAddToRoutineSheet(context, ref, exercise),
+              ),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.smart_display_outlined),
+              label: const Text('Search on YouTube'),
+              onPressed: () => searchOnYoutube(context, ref, exercise.name),
+            ),
+          ],
         ),
         const SizedBox(height: 8),
         ExerciseNote(exerciseId: exercise.id),
-        const SizedBox(height: 8),
-        _kv(
-          theme,
-          'Primary',
-          exercise.primaryMuscles.map(capitalize).join(', '),
-        ),
-        if (exercise.secondaryMuscles.isNotEmpty)
-          _kv(
-            theme,
-            'Secondary',
-            exercise.secondaryMuscles.map(capitalize).join(', '),
-          ),
-        _kv(theme, 'Equipment', capitalize(exercise.equipment ?? 'other')),
-        _kv(theme, 'Category', capitalize(exercise.category)),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         DropdownButtonFormField<SetType>(
           initialValue: exercise.setType,
           decoration: const InputDecoration(
@@ -182,29 +197,48 @@ class _Body extends ConsumerWidget {
         ),
         ExerciseRecordsCard(exerciseId: exercise.id, setType: exercise.setType),
         if (exercise.instructions.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text('Instructions', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 8),
+          const SizedBox(height: 24),
+          Text(
+            'Instructions',
+            style: vary(theme.textTheme.titleMedium, weight: 680),
+          ),
+          const SizedBox(height: 10),
           for (final (i, step) in exercise.instructions.indexed)
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text('${i + 1}. $step'),
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 28,
+                    child: Text(
+                      '${i + 1}',
+                      style: numeralStyle(17, color: theme.colorScheme.primary),
+                    ),
+                  ),
+                  Expanded(child: Text(step, style: theme.textTheme.bodyLarge)),
+                ],
+              ),
             ),
         ],
       ],
     );
   }
 
-  Widget _kv(ThemeData theme, String k, String v) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 2),
-    child: Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(text: '$k: ', style: theme.textTheme.labelLarge),
-          TextSpan(text: v),
-        ],
+  Widget _fact(ThemeData theme, String label, String value) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        label,
+        style: labelQuiet(
+          theme.textTheme.labelMedium,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
       ),
-    ),
+      const SizedBox(height: 2),
+      Text(value, style: vary(theme.textTheme.bodyLarge, weight: 600)),
+    ],
   );
 }
 

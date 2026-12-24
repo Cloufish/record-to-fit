@@ -7,6 +7,7 @@ import '../../domain/units.dart';
 import '../../domain/workout_summary.dart';
 import '../common/insets.dart';
 import '../common/labels.dart';
+import '../common/stat_numeral.dart';
 import '../type.dart';
 import 'workout_detail_screen.dart' show describeSet;
 import 'workout_providers.dart';
@@ -138,20 +139,20 @@ class _State extends ConsumerState<WorkoutSummaryScreen> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _Stat(
+            StatNumeral(
               key: const Key('summary-duration'),
               value: durValue,
               unit: durUnit,
             ),
             const SizedBox(width: 28),
-            _Stat(
+            StatNumeral(
               key: const Key('summary-sets'),
               value: '${s.workingSets}',
               unit: s.workingSets == 1 ? 'set' : 'sets',
             ),
             const SizedBox(width: 28),
             Flexible(
-              child: _Stat(
+              child: StatNumeral(
                 key: const Key('summary-volume'),
                 value: volumeNumber,
                 unit: unit.name,
@@ -309,37 +310,4 @@ class _State extends ConsumerState<WorkoutSummaryScreen> {
     text,
     style: vary(Theme.of(context).textTheme.titleMedium, weight: 680),
   );
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({super.key, required this.value, required this.unit});
-
-  final String value;
-  final String unit;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            value,
-            style: numeralStyle(44, color: theme.colorScheme.onSurface),
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          unit,
-          style: labelQuiet(
-            theme.textTheme.labelLarge,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-    );
-  }
 }

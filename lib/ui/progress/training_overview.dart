@@ -7,6 +7,7 @@ import '../../domain/muscle_volume.dart' show mondayOf;
 import '../../domain/plan.dart';
 import '../../domain/units.dart';
 import '../../domain/week_compare.dart';
+import '../common/panel.dart';
 import '../type.dart';
 import '../workout/workout_providers.dart';
 import 'muscle_volume_providers.dart';
@@ -69,12 +70,6 @@ String recordDayLabel(DateTime d, DateTime now) {
   return '${d.day} ${_months[d.month - 1]}';
 }
 
-BoxDecoration _panel(ColorScheme scheme) => BoxDecoration(
-  color: scheme.surfaceContainerLow,
-  borderRadius: BorderRadius.circular(18),
-  border: Border.all(color: scheme.outlineVariant),
-);
-
 Widget _heading(BuildContext context, String text) => Text(
   text,
   style: vary(Theme.of(context).textTheme.titleMedium, weight: 680),
@@ -103,7 +98,7 @@ class ThisWeekCard extends ConsumerWidget {
         const SizedBox(height: 8),
         Container(
           key: const Key('this-week'),
-          decoration: _panel(scheme),
+          decoration: Panel.decoration(scheme),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -211,7 +206,7 @@ class RecentRecords extends ConsumerWidget {
         Container(
           key: const Key('recent-records'),
           width: double.infinity,
-          decoration: _panel(scheme),
+          decoration: Panel.decoration(scheme),
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
           child: groups.isEmpty
               ? Text(

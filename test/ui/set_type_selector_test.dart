@@ -177,7 +177,7 @@ void main() {
       (id) => SizedBox(height: 600, child: WorkoutDetailScreen(workoutId: id)),
     );
     // 0.65 x 80 kg x 10 reps.
-    expect(find.textContaining('520 kg'), findsOneWidget);
+    expect(find.text('520'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
 

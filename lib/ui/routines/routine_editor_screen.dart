@@ -12,6 +12,7 @@ import '../../domain/routine_set_type.dart';
 import '../../domain/set_type.dart';
 import '../../domain/units.dart';
 import '../common/exercise_image.dart';
+import '../type.dart';
 import '../common/reps_seconds_toggle.dart';
 import '../common/volume_panel.dart';
 import '../progress/volume_providers.dart';
@@ -309,7 +310,13 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
                             )
                           : null,
                     ),
-                    Text('${routine.timesPerWeek}'),
+                    Text(
+                      '${routine.timesPerWeek}',
+                      style: numeralStyle(
+                        22,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                    ),
                     IconButton(
                       tooltip: 'More times per week',
                       icon: const Icon(Icons.add),
@@ -362,7 +369,10 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     'Muscles per week (all routines)',
-                    style: Theme.of(context).textTheme.titleSmall,
+                    style: vary(
+                      Theme.of(context).textTheme.titleMedium,
+                      weight: 680,
+                    ),
                   ),
                 ),
               ),
