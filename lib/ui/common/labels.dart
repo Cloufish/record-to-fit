@@ -2,11 +2,11 @@ import '../../domain/muscles.dart';
 import '../../domain/set_type.dart';
 
 String setTypeLabel(SetType t) => switch (t) {
-      SetType.weightReps => 'Weight x reps',
-      SetType.bodyweightReps => 'Bodyweight reps',
-      SetType.assisted => 'Assisted (weight x reps)',
-      SetType.timed => 'Timed',
-    };
+  SetType.weightReps => 'Weight x reps',
+  SetType.bodyweightReps => 'Bodyweight reps',
+  SetType.assisted => 'Assisted (weight x reps)',
+  SetType.timed => 'Timed',
+};
 
 String capitalize(String s) =>
     s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
@@ -35,3 +35,6 @@ String formatDateTime(DateTime t) {
 }
 
 String formatDate(DateTime t) => formatDateTime(t).substring(0, 10);
+
+/// "1 exercise", "6 exercises".
+String exerciseCountLabel(int n) => n == 1 ? '1 exercise' : '$n exercises';

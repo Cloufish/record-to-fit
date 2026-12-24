@@ -9,6 +9,7 @@ import '../../domain/streak.dart';
 import '../routines/color_swatch_row.dart';
 import '../routines/routines_screen.dart';
 import 'day_sheet.dart';
+import '../type.dart';
 import 'start_workout.dart';
 import 'weekly_plan_screen.dart';
 
@@ -114,104 +115,115 @@ class _State extends ConsumerState<CalendarSection> {
       cells.add(const SizedBox.shrink());
     }
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      streakLine(streak?.streak ?? 0),
-                      key: const Key('streak-line'),
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  key: const Key('edit-weekly-plan'),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const WeeklyPlanScreen(),
-                    ),
-                  ),
-                  child: const Text('Edit weekly plan'),
-                ),
-              ],
-            ),
-            Row(
-              children: [
-                IconButton(
-                  key: const Key('prev-month'),
-                  icon: const Icon(Icons.chevron_left),
-                  onPressed: () => _shift(-1),
-                ),
-                Expanded(
-                  child: Text(
-                    '${_monthNames[_month.month - 1]} ${_month.year}',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                IconButton(
-                  key: const Key('next-month'),
-                  icon: const Icon(Icons.chevron_right),
-                  onPressed: () => _shift(1),
-                ),
-              ],
-            ),
-            Row(
-              children: [
-                for (final h in _weekdayHeads)
-                  Expanded(
-                    child: Center(
-                      child: Text(
-                        h,
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            for (var r = 0; r < cells.length; r += 7)
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            children: [
               Row(
                 children: [
-                  for (final c in cells.sublist(r, r + 7)) Expanded(child: c),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Text(
+                        streakLine(streak?.streak ?? 0),
+                        key: const Key('streak-line'),
+                        style: vary(
+                          Theme.of(context).textTheme.titleMedium,
+                          weight: 680,
+                        ),
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    key: const Key('edit-weekly-plan'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const WeeklyPlanScreen(),
+                      ),
+                    ),
+                    child: const Text('Edit weekly plan'),
+                  ),
                 ],
               ),
-            if (legend.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Wrap(
-                  key: const Key('calendar-legend'),
-                  spacing: 12,
-                  runSpacing: 4,
-                  children: [
-                    for (final (name, color) in legend)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          RoutineColorDot(color: color),
-                          const SizedBox(width: 4),
-                          Text(
-                            name,
-                            style: Theme.of(context).textTheme.labelSmall,
-                          ),
-                        ],
+              Row(
+                children: [
+                  IconButton(
+                    key: const Key('prev-month'),
+                    icon: const Icon(Icons.chevron_left),
+                    onPressed: () => _shift(-1),
+                  ),
+                  Expanded(
+                    child: Text(
+                      '${_monthNames[_month.month - 1]} ${_month.year}',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  IconButton(
+                    key: const Key('next-month'),
+                    icon: const Icon(Icons.chevron_right),
+                    onPressed: () => _shift(1),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  for (final h in _weekdayHeads)
+                    Expanded(
+                      child: Center(
+                        child: Text(
+                          h,
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
                       ),
+                    ),
+                ],
+              ),
+              for (var r = 0; r < cells.length; r += 7)
+                Row(
+                  children: [
+                    for (final c in cells.sublist(r, r + 7)) Expanded(child: c),
                   ],
                 ),
-              ),
-            if (streak?.atRisk ?? false)
-              const Padding(
-                padding: EdgeInsets.only(top: 6),
-                child: Text('Streak at risk: train today to keep it'),
-              ),
-          ],
+              if (legend.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Wrap(
+                    key: const Key('calendar-legend'),
+                    spacing: 12,
+                    runSpacing: 4,
+                    children: [
+                      for (final (name, color) in legend)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            RoutineColorDot(color: color),
+                            const SizedBox(width: 4),
+                            Text(
+                              name,
+                              style: Theme.of(context).textTheme.labelSmall,
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              if (streak?.atRisk ?? false)
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Text('Streak at risk: train today to keep it'),
+                ),
+            ],
+          ),
         ),
       ),
     );
