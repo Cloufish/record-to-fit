@@ -34,6 +34,12 @@ Future<List<int>> applyImport(
           category: e.category,
         ),
     ];
+    for (final n in preview.notes) {
+      await exercises.setNote(
+        n.exerciseId ?? createdIds[n.createIndex!],
+        n.text,
+      );
+    }
     final routineIds = <int>[];
     for (final r in preview.routines) {
       final int id;

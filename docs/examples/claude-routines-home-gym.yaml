@@ -37,7 +37,8 @@ routines:
       - linked_routine: Pre-workout mobility
       # Strength: bar, dip station and rings. Add load with the weight belt
       # once the top of the rep range feels easy.
-      - {exercise: Pullups, sets: 4, reps: 8, rest_seconds: 150}
+      - {exercise: Pullups, sets: 4, reps: 8, rest_seconds: 150,
+         note: "Full hang at the bottom, chest to the bar"}
       - {exercise: Parallel Bar Dip, sets: 4, reps: 10, rest_seconds: 150}
       - {exercise: Goblet Squat, sets: 4, reps: 12, weight_kg: 16, rest_seconds: 90}
       - {exercise: Inverted Row with Straps, sets: 3, reps: 12, rest_seconds: 90}
@@ -47,7 +48,8 @@ routines:
       - {exercise: Dumbbell Shoulder Press, sets: 3, reps: 10, weight_kg: 12, rest_seconds: 90}
       # Core: back cushion station, ab wheel and parallettes.
       - {exercise: Knee/Hip Raise On Parallel Bars, sets: 3, reps: 12, rest_seconds: 60}
-      - {exercise: Ab Roller, sets: 3, reps: 10, rest_seconds: 60}
+      - {exercise: Ab Roller, sets: 3, reps: 10, rest_seconds: 60,
+         note: Ribs down; roll only as far as the back stays flat}
       - {exercise: Parallette L-Sit, sets: 3, seconds_per_set: 20, rest_seconds: 60}
       - linked_routine: Post-workout stretch
 

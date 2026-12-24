@@ -296,6 +296,22 @@ class _RoutineImportScreenState extends ConsumerState<RoutineImportScreen> {
                 onChanged: (on) => _setReplace(existing, on),
               ),
           ],
+          if (p.notes.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
+              child: Text(
+                'Exercise notes (${p.notes.length})',
+                style: theme.textTheme.titleSmall,
+              ),
+            ),
+            for (final n in p.notes)
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.sticky_note_2_outlined),
+                title: Text(n.exerciseName),
+                subtitle: Text(n.text),
+              ),
+          ],
           if (p.toCreate.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),

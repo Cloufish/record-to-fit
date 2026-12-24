@@ -22,6 +22,7 @@ class ImportExerciseLine extends ImportLine {
     this.reps,
     this.seconds,
     this.weightKg,
+    this.note,
   });
 
   final String exercise;
@@ -30,6 +31,9 @@ class ImportExerciseLine extends ImportLine {
   final int? seconds;
   final double? weightKg;
   final int restSeconds;
+
+  /// A form cue for the exercise (becomes its note unless it has one).
+  final String? note;
 }
 
 class ImportBlockLine extends ImportLine {
@@ -52,6 +56,7 @@ class ImportNewExercise {
     this.equipment,
     this.primary = const [],
     this.secondary = const [],
+    this.note,
   });
 
   final String name;
@@ -60,6 +65,7 @@ class ImportNewExercise {
   final String? equipment;
   final List<Muscle> primary;
   final List<Muscle> secondary;
+  final String? note;
 }
 
 class RoutineImport {
@@ -143,6 +149,7 @@ RoutineImport parseRoutineImport(String text) {
           reps: reps != null && reps > 0 ? reps : null,
           seconds: secs,
           weightKg: kg != null && kg >= 0 ? kg : null,
+          note: _note(l['note'] ?? l['cue']),
         ),
       );
     }
@@ -178,6 +185,7 @@ RoutineImport parseRoutineImport(String text) {
           equipment: _str(e['equipment'])?.trim(),
           primary: muscles(e['primary_muscles']),
           secondary: muscles(e['secondary_muscles']),
+          note: _note(e['note']),
         ),
       );
     }
@@ -186,6 +194,12 @@ RoutineImport parseRoutineImport(String text) {
 }
 
 String? _str(Object? v) => v == null ? null : '$v';
+
+/// A trimmed note, or null when blank.
+String? _note(Object? v) {
+  final s = _str(v)?.trim();
+  return (s?.isEmpty ?? true) ? null : s;
+}
 
 int? _int(Object? v, String what) {
   if (v == null) return null;
@@ -314,14 +328,33 @@ class ImportPreview {
     required this.toCreate,
     required this.errors,
     required this.warnings,
+    this.notes = const [],
   });
 
   final List<ResolvedRoutine> routines;
   final List<ExerciseToCreate> toCreate;
+
+  /// Exercise notes the import writes: only for exercises without one.
+  final List<NoteToSet> notes;
   final List<String> errors;
   final List<String> warnings;
 
   bool get canImport => errors.isEmpty;
+}
+
+/// A note the import gives an exercise (existing by id, or one it creates).
+class NoteToSet {
+  const NoteToSet({
+    required this.exerciseName,
+    required this.text,
+    this.exerciseId,
+    this.createIndex,
+  });
+
+  final String exerciseName;
+  final String text;
+  final String? exerciseId;
+  final int? createIndex;
 }
 
 /// Matches exercise names, plans the exercises to create, renames clashing
@@ -492,9 +525,42 @@ ImportPreview resolveImport(
     );
   }
 
+  // One note per exercise: a new exercise's own description first, then
+  // the first line that carries one. Notes the owner wrote are never
+  // replaced.
+  final notes = <NoteToSet>[];
+  final noted = <String>{};
+  for (final (i, e) in toCreate.indexed) {
+    final text = described[normalizeExerciseName(e.name)]?.note;
+    if (text != null && noted.add('new:$i')) {
+      notes.add(NoteToSet(exerciseName: e.name, text: text, createIndex: i));
+    }
+  }
+  final byId = {for (final e in exercises) e.id: e};
+  for (final r in out) {
+    for (final l in r.lines.whereType<ResolvedExerciseLine>()) {
+      final text = l.line.note;
+      if (text == null) continue;
+      if (l.exerciseId case final id?) {
+        final e = byId[id]!;
+        if (e.note != null || !noted.add('id:$id')) continue;
+        notes.add(NoteToSet(exerciseName: e.name, text: text, exerciseId: id));
+      } else if (noted.add('new:${l.createIndex}')) {
+        notes.add(
+          NoteToSet(
+            exerciseName: toCreate[l.createIndex!].name,
+            text: text,
+            createIndex: l.createIndex,
+          ),
+        );
+      }
+    }
+  }
+
   return ImportPreview(
     routines: out,
     toCreate: toCreate,
+    notes: notes,
     errors: errors,
     warnings: warnings,
   );
@@ -532,7 +598,8 @@ routines:
     times_per_week: 3
     lines:
       - linked_routine: Pre-workout mobility   # runs that routine here
-      - {exercise: Pullups, sets: 4, reps: 8, rest_seconds: 150}
+      - {exercise: Pullups, sets: 4, reps: 8, rest_seconds: 150,
+         note: "Full hang at the bottom, chest to the bar"}
       - {exercise: Goblet Squat, sets: 4, reps: 12, weight_kg: 16, rest_seconds: 90}
       - {exercise: Parallette L-Sit, sets: 3, seconds_per_set: 20, rest_seconds: 60}
 new_exercises:                        # only exercises NOT in the list below
@@ -542,12 +609,16 @@ new_exercises:                        # only exercises NOT in the list below
     equipment: other
     primary_muscles: [abdominals]
     secondary_muscles: [triceps, quadriceps]
+    note: Hands on the parallettes, shoulders down, legs locked
 ```
 
 Rules:
 - Use the exact exercise names from the list below whenever one fits.
   Anything else goes under new_exercises.
 - Each line has reps OR seconds_per_set. Weights are kg, times seconds.
+- An optional note on a line or a new exercise is a short form cue (one
+  sentence). It becomes that exercise's note in the app, shown during
+  workouts, unless I already wrote one.
 - The app has no left/right sides: for one-sided work use 2 sets (one per
   side) or say "per side" in the routine name.
 - A linked routine must not link other routines itself. Use it for

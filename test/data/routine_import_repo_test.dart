@@ -159,4 +159,26 @@ routines:
 ''');
     expect(() => applyImport(db, Directory.systemTemp, p), throwsStateError);
   });
+
+  test('notes are written to new and noteless exercises only', () async {
+    await (db.update(db.exercises)..where((e) => e.id.equals('goblet'))).write(
+      const ExercisesCompanion(note: Value('My own cue')),
+    );
+    final p = await preview('''
+routines:
+  - name: Notes
+    lines:
+      - {exercise: Pullups, sets: 3, reps: 8, note: Full hang}
+      - {exercise: Goblet Squat, sets: 3, reps: 10, note: Claude cue}
+      - {exercise: Wall Sit, sets: 2, seconds_per_set: 40, note: Thighs level}
+''');
+    await applyImport(db, Directory.systemTemp, p);
+    final notes = {
+      for (final e in await db.select(db.exercises).get()) e.name: e.note,
+    };
+    expect(notes['Pullups'], 'Full hang');
+    expect(notes['Goblet Squat'], 'My own cue');
+    expect(notes['Wall Sit'], 'Thighs level');
+    expect(notes['Cat Stretch'], isNull);
+  });
 }

@@ -7,19 +7,25 @@ import 'package:record_to_fit/domain/muscles.dart';
 import 'package:record_to_fit/domain/routine_import.dart';
 import 'package:record_to_fit/domain/set_type.dart';
 
-Exercise ex(String id, String name, SetType type, {bool archived = false}) =>
-    Exercise(
-      id: id,
-      name: name,
-      category: 'strength',
-      primaryMuscles: const [],
-      secondaryMuscles: const [],
-      instructions: const [],
-      images: const [],
-      setType: type,
-      isCustom: false,
-      archived: archived,
-    );
+Exercise ex(
+  String id,
+  String name,
+  SetType type, {
+  bool archived = false,
+  String? note,
+}) => Exercise(
+  id: id,
+  name: name,
+  category: 'strength',
+  primaryMuscles: const [],
+  secondaryMuscles: const [],
+  instructions: const [],
+  images: const [],
+  setType: type,
+  isCustom: false,
+  archived: archived,
+  note: note,
+);
 
 RoutineWithItems routine(int id, String name, {bool withBlock = false}) =>
     RoutineWithItems(
@@ -311,5 +317,70 @@ routines:
       claudeInstructions(const [], routineNames: ['Push', 'Legs']),
       contains('My routines: Push; Legs'),
     );
+  });
+
+  group('notes', () {
+    const file = '''
+routines:
+  - name: A
+    lines:
+      - {exercise: Pullups, sets: 3, reps: 8, note: "  Full hang  "}
+      - {exercise: Pullups, sets: 1, reps: 5, note: Second cue loses}
+      - {exercise: Plank, sets: 1, seconds_per_set: 30, cue: Squeeze glutes}
+      - {exercise: Ring Row, sets: 3, reps: 10, note: Line cue}
+      - {exercise: L-Sit, sets: 3, seconds_per_set: 15, note: Line cue}
+      - {exercise: Dips, sets: 3, reps: 8, note: "   "}
+new_exercises:
+  - {name: L-Sit, type: timed, note: Described cue wins}
+''';
+
+    test('parse trims notes and reads cue as a synonym', () {
+      final lines = parseRoutineImport(file).routines.single.lines
+          .cast<ImportExerciseLine>();
+      expect(lines.first.note, 'Full hang');
+      expect(lines[2].note, 'Squeeze glutes');
+      expect(lines.last.note, isNull);
+      expect(
+        parseRoutineImport(file).newExercises.single.note,
+        'Described cue wins',
+      );
+    });
+
+    test('one note per exercise; the owner\'s own note is kept', () {
+      final p = resolveImport(
+        parseRoutineImport(file),
+        exercises: [
+          ex('pullups', 'Pullups', SetType.bodyweightReps),
+          ex('plank', 'Plank', SetType.timed, note: 'Mine'),
+          ex('dips', 'Dips', SetType.bodyweightReps),
+        ],
+        routines: const [],
+      );
+      final got = {for (final n in p.notes) n.exerciseName: n.text};
+      expect(got, {
+        'L-Sit': 'Described cue wins',
+        'Pullups': 'Full hang',
+        'Ring Row': 'Line cue',
+      });
+      expect(
+        p.notes.firstWhere((n) => n.exerciseName == 'Pullups').exerciseId,
+        'pullups',
+      );
+      expect(
+        p.notes.firstWhere((n) => n.exerciseName == 'Ring Row').createIndex,
+        isNotNull,
+      );
+    });
+
+    test('the example in the instructions is a valid file with notes', () {
+      final text = claudeInstructions(const ['Pullups', 'Goblet Squat']);
+      final parsed = parseRoutineImport(text);
+      expect(parsed.routines, hasLength(2));
+      final pull = parsed.routines[1].lines
+          .whereType<ImportExerciseLine>()
+          .firstWhere((l) => l.exercise == 'Pullups');
+      expect(pull.note, 'Full hang at the bottom, chest to the bar');
+      expect(parsed.newExercises.single.note, isNotNull);
+    });
   });
 }
