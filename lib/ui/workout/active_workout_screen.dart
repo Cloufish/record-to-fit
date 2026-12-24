@@ -27,6 +27,7 @@ import 'rest_controller.dart';
 import 'set_entry.dart';
 import 'start_workout.dart';
 import 'workout_providers.dart';
+import 'workout_summary_screen.dart';
 import '../common/hold_to_confirm_button.dart';
 import '../common/insets.dart';
 import '../common/reps_seconds_toggle.dart';
@@ -349,7 +350,16 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
       milestone: milestone,
       unlocked: unlocked,
     );
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    if (workoutId == null) {
+      Navigator.of(context).pop();
+      return;
+    }
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => WorkoutSummaryScreen(workoutId: workoutId),
+      ),
+    );
   }
 
   Future<void> _discard() async {

@@ -83,6 +83,39 @@ class WorkoutRepo {
         WorkoutsCompanion(finishedAt: Value(_now())),
       );
 
+  Future<Workout?> byId(int workoutId) => (_db.select(
+    _db.workouts,
+  )..where((w) => w.id.equals(workoutId))).getSingleOrNull();
+
+  /// Saves the workout's note; blank text clears it.
+  Future<void> setNote(int workoutId, String? note) {
+    final text = note?.trim();
+    return (_db.update(
+      _db.workouts,
+    )..where((w) => w.id.equals(workoutId))).write(
+      WorkoutsCompanion(note: Value((text?.isEmpty ?? true) ? null : text)),
+    );
+  }
+
+  /// The latest finished workout of [routineId] that started before
+  /// [before], other than [excludeWorkoutId].
+  Future<Workout?> previousOfRoutine(
+    int routineId, {
+    required DateTime before,
+    required int excludeWorkoutId,
+  }) =>
+      (_db.select(_db.workouts)
+            ..where(
+              (w) =>
+                  w.routineId.equals(routineId) &
+                  w.finishedAt.isNotNull() &
+                  w.startedAt.isSmallerThanValue(before) &
+                  w.id.equals(excludeWorkoutId).not(),
+            )
+            ..orderBy([(w) => OrderingTerm.desc(w.startedAt)])
+            ..limit(1))
+          .getSingleOrNull();
+
   /// Moves the workout (start, finish and every set) to the calendar day of
   /// [day], keeping times of day, so history and volume stay consistent.
   Future<void> moveWorkout(int workoutId, DateTime day) => _db.transaction(

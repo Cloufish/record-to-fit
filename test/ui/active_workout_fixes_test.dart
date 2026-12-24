@@ -173,6 +173,7 @@ void main() {
     await settle(t);
 
     await dismissUnlockCard(t, settle);
+    await closeSummary(t, settle);
 
     expect(find.byType(AppShell), findsOneWidget);
     // One stop on the first sync, one when the workout finishes.
@@ -200,6 +201,7 @@ void main() {
     await settle(t);
     expect(find.byKey(const Key('achievement-unlock-card')), findsNothing);
     expect(find.byKey(const Key('finish-workout')), findsNothing);
+    await closeSummary(t, settle);
     expect(find.byType(AppShell), findsOneWidget);
     await teardown(t);
   });
@@ -220,6 +222,7 @@ void main() {
     await settle(t);
     expect(find.byKey(const Key('finish-workout')), findsNothing);
     expect(find.byKey(const Key('achievement-unlock-card')), findsNothing);
+    await closeSummary(t, settle);
     expect(find.byType(AppShell), findsOneWidget);
     await teardown(t);
   });
