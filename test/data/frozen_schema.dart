@@ -153,3 +153,13 @@ Future<void> writeFrozenDatabase(
   await executor.ensureOpen(_Opener(version));
   await executor.close();
 }
+
+const _routineBlocks =
+    'CREATE TABLE "routine_blocks" ("id" INTEGER NOT NULL PRIMARY KEY '
+    'AUTOINCREMENT, "routine_id" INTEGER NOT NULL REFERENCES routines (id) '
+    'ON DELETE CASCADE, "position" INTEGER NOT NULL, "block_routine_id" '
+    'INTEGER NOT NULL REFERENCES routines (id) ON DELETE CASCADE, UNIQUE '
+    '("routine_id", "block_routine_id"))';
+
+/// Schema v4: v3 plus the `routine_blocks` table.
+final frozenSchemaV4 = [...frozenSchemaV3, _routineBlocks];

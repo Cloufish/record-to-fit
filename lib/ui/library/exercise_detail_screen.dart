@@ -8,6 +8,7 @@ import '../../data/providers.dart';
 import '../../domain/bodyweight_load.dart';
 import '../../domain/set_type.dart';
 import '../common/exercise_image.dart';
+import '../common/exercise_note.dart';
 import '../common/labels.dart';
 import 'add_to_routine_sheet.dart';
 import 'exercise_browser.dart' show FavoriteButton;
@@ -138,6 +139,8 @@ class _Body extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 8),
+        ExerciseNote(exerciseId: exercise.id),
+        const SizedBox(height: 8),
         _kv(
           theme,
           'Primary',
@@ -177,10 +180,7 @@ class _Body extends ConsumerWidget {
           exerciseId: exercise.id,
           setType: exercise.setType,
         ),
-        ExerciseRecordsCard(
-          exerciseId: exercise.id,
-          setType: exercise.setType,
-        ),
+        ExerciseRecordsCard(exerciseId: exercise.id, setType: exercise.setType),
         if (exercise.instructions.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text('Instructions', style: theme.textTheme.titleMedium),

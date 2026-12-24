@@ -29,6 +29,7 @@ import 'start_workout.dart';
 import 'workout_providers.dart';
 import 'workout_summary_screen.dart';
 import '../common/hold_to_confirm_button.dart';
+import '../common/exercise_note.dart';
 import '../common/insets.dart';
 import '../common/reps_seconds_toggle.dart';
 import '../type.dart';
@@ -612,6 +613,10 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
                     ),
                   );
           },
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: ExerciseNote(exerciseId: cur.exercise.id),
         ),
         if (showRest) _restPanel(theme, remaining, rest),
         const SizedBox(height: 24),

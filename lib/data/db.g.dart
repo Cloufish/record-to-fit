@@ -132,6 +132,15 @@ class $ExercisesTable extends Exercises
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -146,6 +155,7 @@ class $ExercisesTable extends Exercises
     setType,
     isCustom,
     archived,
+    note,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -204,6 +214,12 @@ class $ExercisesTable extends Exercises
       context.handle(
         _archivedMeta,
         archived.isAcceptableOrUnknown(data['archived']!, _archivedMeta),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
       );
     }
     return context;
@@ -273,6 +289,10 @@ class $ExercisesTable extends Exercises
         DriftSqlType.bool,
         data['${effectivePrefix}archived'],
       )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
     );
   }
 
@@ -308,6 +328,10 @@ class Exercise extends DataClass implements Insertable<Exercise> {
   final SetType setType;
   final bool isCustom;
   final bool archived;
+
+  /// The owner's own note ("rings at strap hole 12"), shown during workouts.
+  /// Added in schema 5.
+  final String? note;
   const Exercise({
     required this.id,
     required this.name,
@@ -321,6 +345,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     required this.setType,
     required this.isCustom,
     required this.archived,
+    this.note,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -361,6 +386,9 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     }
     map['is_custom'] = Variable<bool>(isCustom);
     map['archived'] = Variable<bool>(archived);
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
     return map;
   }
 
@@ -382,6 +410,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
       setType: Value(setType),
       isCustom: Value(isCustom),
       archived: Value(archived),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
     );
   }
 
@@ -407,6 +436,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
       ),
       isCustom: serializer.fromJson<bool>(json['isCustom']),
       archived: serializer.fromJson<bool>(json['archived']),
+      note: serializer.fromJson<String?>(json['note']),
     );
   }
   @override
@@ -427,6 +457,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
       ),
       'isCustom': serializer.toJson<bool>(isCustom),
       'archived': serializer.toJson<bool>(archived),
+      'note': serializer.toJson<String?>(note),
     };
   }
 
@@ -443,6 +474,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     SetType? setType,
     bool? isCustom,
     bool? archived,
+    Value<String?> note = const Value.absent(),
   }) => Exercise(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -456,6 +488,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     setType: setType ?? this.setType,
     isCustom: isCustom ?? this.isCustom,
     archived: archived ?? this.archived,
+    note: note.present ? note.value : this.note,
   );
   Exercise copyWithCompanion(ExercisesCompanion data) {
     return Exercise(
@@ -477,6 +510,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
       setType: data.setType.present ? data.setType.value : this.setType,
       isCustom: data.isCustom.present ? data.isCustom.value : this.isCustom,
       archived: data.archived.present ? data.archived.value : this.archived,
+      note: data.note.present ? data.note.value : this.note,
     );
   }
 
@@ -494,7 +528,8 @@ class Exercise extends DataClass implements Insertable<Exercise> {
           ..write('images: $images, ')
           ..write('setType: $setType, ')
           ..write('isCustom: $isCustom, ')
-          ..write('archived: $archived')
+          ..write('archived: $archived, ')
+          ..write('note: $note')
           ..write(')'))
         .toString();
   }
@@ -513,6 +548,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     setType,
     isCustom,
     archived,
+    note,
   );
   @override
   bool operator ==(Object other) =>
@@ -529,7 +565,8 @@ class Exercise extends DataClass implements Insertable<Exercise> {
           other.images == this.images &&
           other.setType == this.setType &&
           other.isCustom == this.isCustom &&
-          other.archived == this.archived);
+          other.archived == this.archived &&
+          other.note == this.note);
 }
 
 class ExercisesCompanion extends UpdateCompanion<Exercise> {
@@ -545,6 +582,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
   final Value<SetType> setType;
   final Value<bool> isCustom;
   final Value<bool> archived;
+  final Value<String?> note;
   final Value<int> rowid;
   const ExercisesCompanion({
     this.id = const Value.absent(),
@@ -559,6 +597,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     this.setType = const Value.absent(),
     this.isCustom = const Value.absent(),
     this.archived = const Value.absent(),
+    this.note = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ExercisesCompanion.insert({
@@ -574,6 +613,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     required SetType setType,
     required bool isCustom,
     this.archived = const Value.absent(),
+    this.note = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -597,6 +637,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     Expression<String>? setType,
     Expression<bool>? isCustom,
     Expression<bool>? archived,
+    Expression<String>? note,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -612,6 +653,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
       if (setType != null) 'set_type': setType,
       if (isCustom != null) 'is_custom': isCustom,
       if (archived != null) 'archived': archived,
+      if (note != null) 'note': note,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -629,6 +671,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     Value<SetType>? setType,
     Value<bool>? isCustom,
     Value<bool>? archived,
+    Value<String?>? note,
     Value<int>? rowid,
   }) {
     return ExercisesCompanion(
@@ -644,6 +687,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
       setType: setType ?? this.setType,
       isCustom: isCustom ?? this.isCustom,
       archived: archived ?? this.archived,
+      note: note ?? this.note,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -699,6 +743,9 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     if (archived.present) {
       map['archived'] = Variable<bool>(archived.value);
     }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -720,6 +767,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
           ..write('setType: $setType, ')
           ..write('isCustom: $isCustom, ')
           ..write('archived: $archived, ')
+          ..write('note: $note, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5412,6 +5460,7 @@ typedef $$ExercisesTableCreateCompanionBuilder = ExercisesCompanion Function({
   required SetType setType,
   required bool isCustom,
   Value<bool> archived,
+  Value<String?> note,
   Value<int> rowid,
 });
 typedef $$ExercisesTableUpdateCompanionBuilder = ExercisesCompanion Function({
@@ -5427,6 +5476,7 @@ typedef $$ExercisesTableUpdateCompanionBuilder = ExercisesCompanion Function({
   Value<SetType> setType,
   Value<bool> isCustom,
   Value<bool> archived,
+  Value<String?> note,
   Value<int> rowid,
 });
 
@@ -5544,6 +5594,11 @@ class $$ExercisesTableFilterComposer
 
   ColumnFilters<bool> get archived => $composableBuilder(
     column: $table.archived,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5666,6 +5721,11 @@ class $$ExercisesTableOrderingComposer
     column: $table.archived,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ExercisesTableAnnotationComposer
@@ -5721,6 +5781,9 @@ class $$ExercisesTableAnnotationComposer
 
   GeneratedColumn<bool> get archived =>
       $composableBuilder(column: $table.archived, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
 
   Expression<T> routineExercisesRefs<T extends Object>(
     Expression<T> Function($$RoutineExercisesTableAnnotationComposer a) f,
@@ -5816,6 +5879,7 @@ class $$ExercisesTableTableManager
                 Value<SetType> setType = const Value.absent(),
                 Value<bool> isCustom = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
+                Value<String?> note = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExercisesCompanion(
                 id: id,
@@ -5830,6 +5894,7 @@ class $$ExercisesTableTableManager
                 setType: setType,
                 isCustom: isCustom,
                 archived: archived,
+                note: note,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5846,6 +5911,7 @@ class $$ExercisesTableTableManager
                 required SetType setType,
                 required bool isCustom,
                 Value<bool> archived = const Value.absent(),
+                Value<String?> note = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExercisesCompanion.insert(
                 id: id,
@@ -5860,6 +5926,7 @@ class $$ExercisesTableTableManager
                 setType: setType,
                 isCustom: isCustom,
                 archived: archived,
+                note: note,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

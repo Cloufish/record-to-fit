@@ -45,7 +45,7 @@ void main() {
     expect(item.restSeconds, 120);
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 4);
+    expect(version.read<int>('user_version'), 5);
     final tables = await db
         .customSelect(
           "SELECT name FROM sqlite_master WHERE name = 'routine_blocks'",

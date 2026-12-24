@@ -149,6 +149,7 @@ Future<String> buildAiExport(AppDatabase db, {required DateTime now}) async {
             'primary_muscles': e.primaryMuscles,
             'secondary_muscles': e.secondaryMuscles,
             'custom': e.isCustom ? true : null,
+            'note': e.note,
           },
     ],
   };

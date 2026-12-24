@@ -54,6 +54,10 @@ class Exercises extends Table {
   BoolColumn get isCustom => boolean()();
   BoolColumn get archived => boolean().withDefault(const Constant(false))();
 
+  /// The owner's own note ("rings at strap hole 12"), shown during workouts.
+  /// Added in schema 5.
+  TextColumn get note => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -241,13 +245,13 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
-      // Stepwise: each block upgrades one version, so a v5 step is
-      // appended below as `if (from < 5) {...}`.
+      // Stepwise: each block upgrades one version, so a v6 step is
+      // appended below as `if (from < 6) {...}`.
       if (from < 2) {
         await m.addColumn(workoutSets, workoutSets.rpe);
       }
@@ -256,6 +260,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 4) {
         await m.createTable(routineBlocks);
+      }
+      if (from < 5) {
+        await m.addColumn(exercises, exercises.note);
       }
     },
     onCreate: (m) async {

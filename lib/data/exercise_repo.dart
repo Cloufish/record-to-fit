@@ -65,6 +65,19 @@ class ExerciseRepo {
         ExercisesCompanion(setType: Value(t)),
       );
 
+  /// Saves the owner's note for the exercise; blank text clears it.
+  Future<void> setNote(String id, String? note) {
+    final text = note?.trim();
+    return (_db.update(_db.exercises)..where((e) => e.id.equals(id))).write(
+      ExercisesCompanion(note: Value((text?.isEmpty ?? true) ? null : text)),
+    );
+  }
+
+  /// The exercise's note as it changes; null when there is none.
+  Stream<String?> watchNote(String id) => (_db.select(
+    _db.exercises,
+  )..where((e) => e.id.equals(id))).watchSingleOrNull().map((e) => e?.note);
+
   /// Hard-deletes an unused custom exercise; archives it if it has history or
   /// is referenced by a routine. Library (non-custom) exercises are untouched.
   Future<void> deleteCustom(String id) async {
