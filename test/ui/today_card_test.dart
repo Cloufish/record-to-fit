@@ -116,4 +116,43 @@ void main() {
     expect(find.byKey(const Key('today-card')), findsNothing);
     await done(t, db);
   });
+
+  testWidgets('warns when the routine hits a group that needs rest', (t) async {
+    final (db, routine) = await seed(t);
+    await t.runAsync(() async {
+      await PlanRepo(db, () => now).planOn(DateTime(2026, 12, 24), routine);
+      final start = now.subtract(const Duration(hours: 18));
+      final w = await db
+          .into(db.workouts)
+          .insert(
+            WorkoutsCompanion.insert(
+              startedAt: start,
+              finishedAt: Value(start.add(const Duration(hours: 1))),
+            ),
+          );
+      for (var i = 0; i < 7; i++) {
+        await db
+            .into(db.workoutSets)
+            .insert(
+              WorkoutSetsCompanion.insert(
+                workoutId: w,
+                exerciseId: 'bench',
+                exerciseOrder: 0,
+                setIndex: i,
+                setType: SetType.weightReps,
+                weightKg: const Value(60),
+                reps: const Value(8),
+                completedAt: start.add(Duration(minutes: i)),
+              ),
+            );
+      }
+    });
+    await pump(t, db);
+    expect(find.byKey(const Key('today-card')), findsOneWidget);
+    expect(
+      find.text('Chest still needs rest from your last workout.'),
+      findsOneWidget,
+    );
+    await done(t, db);
+  });
 }

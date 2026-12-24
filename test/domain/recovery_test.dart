@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:record_to_fit/data/db.dart';
+import 'package:record_to_fit/domain/set_type.dart';
 import 'package:record_to_fit/domain/muscle_volume.dart';
 import 'package:record_to_fit/domain/muscles.dart';
 import 'package:record_to_fit/domain/recovery.dart';
@@ -98,5 +100,34 @@ void main() {
     expect(shade[Muscle.chest], 1);
     expect(shade[Muscle.triceps], closeTo(5 / 6, 1e-9));
     expect(shade.containsKey(Muscle.quadriceps), isFalse);
+  });
+
+  test('a routine hitting a resting group is flagged; stretching is not', () {
+    Exercise e(String id, String cat, List<String> primary) => Exercise(
+      id: id,
+      name: id,
+      category: cat,
+      primaryMuscles: primary,
+      secondaryMuscles: const [],
+      instructions: const [],
+      images: const [],
+      setType: SetType.weightReps,
+      isCustom: false,
+      archived: false,
+    );
+    final r = muscleRecovery([for (var i = 0; i < 5; i++) _set(now)], now);
+    expect(
+      restingGroupsHit([
+        e('press', 'strength', ['chest', 'triceps']),
+        e('squat', 'strength', ['quadriceps']),
+      ], r),
+      [MuscleGroup.chest],
+    );
+    expect(
+      restingGroupsHit([
+        e('pec', 'stretching', ['chest']),
+      ], r),
+      isEmpty,
+    );
   });
 }

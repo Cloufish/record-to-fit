@@ -3,11 +3,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
 import '../../data/routine_repo.dart' show expandedExerciseCount;
+import '../../domain/muscles.dart';
 import '../../domain/plan.dart';
+import '../../domain/recovery.dart';
 import '../../domain/streak.dart';
 import '../common/labels.dart';
 import '../routines/routines_screen.dart';
 import '../type.dart';
+import 'recovery_card.dart';
 import 'start_workout.dart';
 
 /// Today's planned routine, when the plan has one still to do; null when
@@ -39,6 +42,14 @@ class TodayCard extends ConsumerWidget {
       for (final r in routines)
         if (r.routine.id == plan.$1) r,
     ].firstOrNull;
+    final recovery = ref.watch(recoveryProvider).value;
+    final resting = routine == null || recovery == null
+        ? const <MuscleGroup>[]
+        : restingGroupsHit([
+            for (final (_, e) in routine.items) e,
+            for (final (_, b) in routine.blocks)
+              for (final (_, e) in b.items) e,
+          ], recovery);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Padding(
@@ -74,6 +85,31 @@ class TodayCard extends ConsumerWidget {
                     color: scheme.onPrimaryContainer,
                   ),
                 ),
+              if (resting.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Row(
+                  key: const Key('today-resting'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.bedtime_outlined,
+                      size: 18,
+                      color: scheme.onPrimaryContainer,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${_join([for (final g in resting) g.label])} '
+                        '${resting.length == 1 ? 'still needs' : 'still need'} '
+                        'rest from your last workout.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onPrimaryContainer,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 14),
               FilledButton(
                 key: const Key('today-start'),
@@ -99,3 +135,8 @@ class TodayCard extends ConsumerWidget {
     );
   }
 }
+
+/// "Chest", "Chest and Triceps", "Chest, Back and Triceps".
+String _join(List<String> parts) => parts.length <= 1
+    ? parts.join()
+    : '${parts.sublist(0, parts.length - 1).join(', ')} and ${parts.last}';

@@ -1,3 +1,4 @@
+import '../data/db.dart' show Exercise;
 import 'muscle_volume.dart';
 import 'muscles.dart';
 
@@ -125,3 +126,21 @@ Map<Muscle, double> recoveryIntensity(Map<MuscleGroup, GroupRecovery> r) => {
     if ((r[groupOf(m)]?.fatigue ?? 0) > 0)
       m: (r[groupOf(m)]!.fatigue / (needsRestFatigue * 1.5)).clamp(0.0, 1.0),
 };
+
+/// Groups that [exercises] work as a primary muscle and that still need
+/// rest, in [MuscleGroup] order. Stretching and cardio don't count.
+List<MuscleGroup> restingGroupsHit(
+  Iterable<Exercise> exercises,
+  Map<MuscleGroup, GroupRecovery> recovery,
+) {
+  final hit = <MuscleGroup>{
+    for (final e in exercises)
+      if (e.category != 'stretching' && e.category != 'cardio')
+        for (final n in e.primaryMuscles)
+          if (Muscle.fromDb(n) case final m?) groupOf(m),
+  };
+  return [
+    for (final g in MuscleGroup.values)
+      if (hit.contains(g) && recovery[g]?.state == RecoveryState.needsRest) g,
+  ];
+}
