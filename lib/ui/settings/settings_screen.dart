@@ -17,6 +17,7 @@ import 'progression_section.dart';
 import 'reminder_settings_section.dart';
 import 'routine_import_screen.dart';
 import 'set_seconds_tile.dart';
+import 'webhook_section.dart';
 import 'workout_lock_section.dart';
 import '../common/insets.dart';
 
@@ -177,6 +178,8 @@ class SettingsScreen extends ConsumerWidget {
             ),
             onTap: () => exportAiFlow(context, ref),
           ),
+          const _Header('Webhook'),
+          const WebhookSection(),
           const _Header('Workout lock'),
           const WorkoutLockTile(),
         ],

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -17,6 +18,9 @@ import 'data/cardio_migration.dart';
 import 'data/routine_repo.dart';
 import 'data/seed.dart';
 import 'data/startup.dart';
+import 'data/settings_repo.dart';
+import 'data/webhook_service.dart';
+import 'data/workout_repo.dart';
 import 'platform/reminder_scheduler.dart';
 import 'ui/app_theme.dart';
 import 'platform/rest_alarm.dart' show deleteLegacyRestChannel;
@@ -41,6 +45,11 @@ Future<void> main() async {
   await bestEffort(() => migrateBodyProfile(db));
   await bestEffort(() => migrateBodyFatType(db));
   await bestEffort(deleteLegacyRestChannel);
+  // Workouts that could not be posted earlier (offline, app closed on the
+  // summary) go out now, without holding up the launch.
+  unawaited(
+    bestEffort(() => WebhookService(WorkoutRepo(db), SettingsRepo(db)).flush()),
+  );
   runApp(
     AppRestart(
       child: ProviderScope(

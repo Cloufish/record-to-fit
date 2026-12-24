@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show StringExpressionOperators;
 import 'package:flutter/foundation.dart' show listEquals, mapEquals, setEquals;
 
+import '../domain/webhook.dart';
 import '../domain/appearance.dart';
 import '../domain/body_fat.dart';
 import '../domain/controller_actions.dart';
@@ -255,6 +256,60 @@ class SettingsRepo {
       .watch()
       .map((rows) => _controllerFrom(_toMap(rows)))
       .distinct();
+
+  static const _whEnabledKey = 'webhook.enabled';
+  static const _whUrlKey = 'webhook.url';
+  static const _whSecretKey = 'webhook.secret';
+  static const _whPendingKey = 'webhook.pending';
+  static const _whLastSentKey = 'webhook.lastSent';
+  static const _whLastErrorKey = 'webhook.lastError';
+  static const _whLastReplyKey = 'webhook.lastReply';
+
+  static String? _blankNull(String? v) => v == null || v.isEmpty ? null : v;
+
+  static WebhookSettings _webhookFrom(Map<String, String> m) => WebhookSettings(
+    enabled: m[_whEnabledKey] == 'true',
+    url: _blankNull(m[_whUrlKey]),
+    secret: _blankNull(m[_whSecretKey]),
+    pending: [
+      for (final p in (m[_whPendingKey] ?? '').split(',')) ?int.tryParse(p),
+    ],
+    lastSentAt: DateTime.tryParse(m[_whLastSentKey] ?? '')?.toLocal(),
+    lastError: _blankNull(m[_whLastErrorKey]),
+    lastReply: _blankNull(m[_whLastReplyKey]),
+  );
+
+  Future<WebhookSettings> webhook() async => _webhookFrom(await _all());
+
+  Stream<WebhookSettings> watchWebhook() => _db
+      .select(_db.settings)
+      .watch()
+      .map((rows) => _webhookFrom(_toMap(rows)))
+      .distinct();
+
+  Future<void> setWebhookEnabled(bool on) => _put(_whEnabledKey, '$on');
+
+  /// A new address or secret also clears the previous failure.
+  Future<void> setWebhookTarget({
+    required String url,
+    required String secret,
+  }) => _putAll({
+    _whUrlKey: url.trim(),
+    _whSecretKey: secret.trim(),
+    _whLastErrorKey: '',
+  });
+
+  Future<void> setWebhookPending(List<int> ids) =>
+      _put(_whPendingKey, ids.join(','));
+
+  Future<void> recordWebhookSuccess(DateTime at, String? reply) => _putAll({
+    _whLastSentKey: at.toUtc().toIso8601String(),
+    _whLastErrorKey: '',
+    _whLastReplyKey: reply ?? '',
+  });
+
+  Future<void> recordWebhookError(String message) =>
+      _put(_whLastErrorKey, message);
 
   static const _abEnabledKey = 'autobackup.enabled';
   static const _abTreeUriKey = 'autobackup.treeUri';

@@ -486,6 +486,11 @@ class WorkoutSession extends Notifier<WorkoutSessionState> {
     } catch (_) {
       // Learning from this workout is optional; finishing must not fail.
     }
+    try {
+      await ref.read(webhookServiceProvider).enqueue(id);
+    } catch (_) {
+      // The webhook is optional; finishing must not fail.
+    }
     requestReminderRebuild(ref);
     requestAutoBackup(ref);
     state = const WorkoutSessionState();

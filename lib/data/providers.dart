@@ -22,6 +22,7 @@ import 'photo_repo.dart';
 import 'plan_repo.dart';
 import 'routine_repo.dart';
 import 'settings_repo.dart';
+import 'webhook_service.dart';
 import 'workout_repo.dart';
 
 /// Must be overridden in `main()` (and in tests).
@@ -56,6 +57,14 @@ final workoutRepoProvider = Provider<WorkoutRepo>(
   (ref) => WorkoutRepo(
     ref.watch(databaseProvider),
     now: ref.watch(workoutClockProvider),
+  ),
+);
+
+/// Posts finished workouts to the user's webhook (n8n and the like).
+final webhookServiceProvider = Provider<WebhookService>(
+  (ref) => WebhookService(
+    ref.watch(workoutRepoProvider),
+    ref.watch(settingsRepoProvider),
   ),
 );
 

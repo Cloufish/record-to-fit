@@ -78,13 +78,39 @@ class _State extends ConsumerState<WorkoutSummaryScreen> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  /// Right after Finish: posts the workout (with its note) to the webhook,
+  /// then shows the receiver's reply or why it failed. Captures what it
+  /// needs now, since it runs after this screen is gone.
+  Future<void> Function() _deliverer() {
+    if (!widget.afterFinish) return () async {};
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final service = ref.read(webhookServiceProvider);
+    return () async {
+      try {
+        final outcomes = await service.flush();
+        if (outcomes.isEmpty) return;
+        final last = outcomes.last;
+        final text = last.ok
+            ? last.reply
+            : 'Workout not sent to the webhook: ${last.error} '
+                  'It will be retried.';
+        if (text == null) return;
+        messenger?.showSnackBar(SnackBar(content: Text(text)));
+      } catch (_) {
+        // Delivery is best effort; the queue keeps the workout.
+      }
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final summary = ref.watch(workoutSummaryProvider(widget.workoutId));
     final unit = ref.watch(weightUnitProvider).value ?? WeightUnit.kg;
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) _saveNote();
+        if (!didPop) return;
+        final deliver = _deliverer();
+        _saveNote().then((_) => deliver());
       },
       child: Scaffold(
         appBar: AppBar(
