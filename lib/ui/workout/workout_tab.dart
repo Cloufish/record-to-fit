@@ -6,6 +6,7 @@ import '../routines/routines_screen.dart';
 import '../common/labels.dart';
 import 'calendar_section.dart';
 import 'history_screen.dart';
+import 'recovery_card.dart';
 import 'start_workout.dart';
 import 'workout_providers.dart';
 import '../common/insets.dart';
@@ -46,6 +47,7 @@ class WorkoutTab extends ConsumerWidget {
               label: const Text('Start empty workout'),
             ),
           ),
+          const RecoveryCard(),
           if (routines.isNotEmpty)
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
