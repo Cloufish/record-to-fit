@@ -44,9 +44,16 @@ String? volumeChangeText(double? changeKg, WeightUnit unit) {
 /// Shown after Finish: what the workout amounted to, records set, and a
 /// note for later (it goes into the export for Claude).
 class WorkoutSummaryScreen extends ConsumerStatefulWidget {
-  const WorkoutSummaryScreen({super.key, required this.workoutId});
+  const WorkoutSummaryScreen({
+    super.key,
+    required this.workoutId,
+    this.afterFinish = true,
+  });
 
   final int workoutId;
+
+  /// Shown right after Finish (titled so); false when opened from history.
+  final bool afterFinish;
 
   @override
   ConsumerState<WorkoutSummaryScreen> createState() => _State();
@@ -80,8 +87,8 @@ class _State extends ConsumerState<WorkoutSummaryScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          automaticallyImplyLeading: false,
-          title: const Text('Workout finished'),
+          automaticallyImplyLeading: !widget.afterFinish,
+          title: Text(widget.afterFinish ? 'Workout finished' : 'Summary'),
         ),
         body: summary.when(
           loading: () => const Center(child: CircularProgressIndicator()),

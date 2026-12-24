@@ -12,6 +12,7 @@ import '../../platform/reminder_scheduler.dart';
 import '../common/labels.dart';
 import 'set_entry.dart';
 import 'workout_providers.dart';
+import 'workout_summary_screen.dart';
 import '../common/insets.dart';
 
 String describeSet(WorkoutSet s, WeightUnit unit) {
@@ -166,6 +167,43 @@ class _State extends ConsumerState<WorkoutDetailScreen> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  Future<void> _editNote(Workout w) async {
+    // Not disposed: the dialog still reads it while it animates closed.
+    final controller = TextEditingController(text: w.note ?? '');
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Workout note'),
+        content: TextField(
+          key: const Key('workout-note-field'),
+          controller: controller,
+          autofocus: true,
+          minLines: 2,
+          maxLines: 6,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            hintText: 'How did it go? Sleep, energy, pain…',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('workout-note-save'),
+            onPressed: () => Navigator.of(ctx).pop(controller.text),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (saved == null) return;
+    await ref.read(workoutRepoProvider).setNote(w.id, saved);
+    await _load();
+  }
+
   /// "45 min · 1 240 kg": duration once finished, total volume once any.
   String? _summary(Workout w, WeightUnit unit) {
     final kg = ref.watch(workoutVolumeKgProvider(w.id)).value ?? 0;
@@ -201,6 +239,23 @@ class _State extends ConsumerState<WorkoutDetailScreen> {
       appBar: AppBar(
         title: Text(w.routineName ?? 'Workout'),
         actions: [
+          if (w.finishedAt != null)
+            IconButton(
+              key: const Key('open-summary'),
+              tooltip: 'Summary',
+              icon: const Icon(Icons.insights),
+              onPressed: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => WorkoutSummaryScreen(
+                      workoutId: w.id,
+                      afterFinish: false,
+                    ),
+                  ),
+                );
+                await _load();
+              },
+            ),
           IconButton(
             key: const Key('change-date'),
             tooltip: 'Change date',
@@ -223,6 +278,15 @@ class _State extends ConsumerState<WorkoutDetailScreen> {
             subtitle: _summary(w, unit) == null
                 ? null
                 : Text(_summary(w, unit)!),
+          ),
+          ListTile(
+            key: const Key('workout-note'),
+            leading: const Icon(Icons.sticky_note_2_outlined),
+            title: Text(w.note ?? 'Add a note'),
+            textColor: w.note == null
+                ? Theme.of(context).colorScheme.onSurfaceVariant
+                : null,
+            onTap: () => _editNote(w),
           ),
           for (final entry in groups.entries) ...[
             Padding(

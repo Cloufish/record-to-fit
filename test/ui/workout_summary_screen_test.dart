@@ -7,6 +7,7 @@ import 'package:record_to_fit/data/providers.dart';
 import 'package:record_to_fit/data/routine_repo.dart';
 import 'package:record_to_fit/domain/set_type.dart';
 import 'package:record_to_fit/domain/units.dart';
+import 'package:record_to_fit/ui/workout/workout_detail_screen.dart';
 import 'package:record_to_fit/ui/workout/workout_summary_screen.dart';
 
 void main() {
@@ -116,6 +117,48 @@ void main() {
       () => (db.select(db.workouts)..where((w) => w.id.equals(id))).getSingle(),
     );
     expect(w!.note, 'Felt strong');
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(milliseconds: 1));
+    await t.runAsync(db.close);
+  });
+
+  testWidgets('history: edit the note, then open the summary', (t) async {
+    late int id;
+    await t.runAsync(() async {
+      final routine = await RoutineRepo(db).create('Push');
+      id = await workout(routine, DateTime(2026, 12, 4, 18), 60);
+    });
+    await t.binding.setSurfaceSize(const Size(420, 1600));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: MaterialApp(home: WorkoutDetailScreen(workoutId: id)),
+      ),
+    );
+    await settle(t);
+    expect(find.text('Add a note'), findsOneWidget);
+    await t.tap(find.byKey(const Key('workout-note')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('workout-note-field')), 'Left knee');
+    await t.tap(find.byKey(const Key('workout-note-save')));
+    await settle(t);
+    await t.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('workout-note')),
+        matching: find.text('Left knee'),
+      ),
+      findsOneWidget,
+    );
+
+    await t.tap(find.byKey(const Key('open-summary')));
+    await settle(t);
+    expect(find.text('Summary'), findsOneWidget);
+    expect(find.byType(BackButton), findsOneWidget);
+    final note = t.widget<TextField>(find.byKey(const Key('summary-note')));
+    expect(note.controller!.text, 'Left knee');
+
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(milliseconds: 1));
     await t.runAsync(db.close);
