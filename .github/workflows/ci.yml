@@ -1,0 +1,121 @@
+# Checks every push and pull request, and builds a signed APK for each push
+# to main. Runs on GitHub-hosted runners only.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: "3.50.1"
+
+jobs:
+  test:
+    name: Analyze and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Analyze
+        # Infos are style hints; warnings and errors fail the build.
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test
+        run: flutter test --reporter github
+
+  apk:
+    name: Build signed APK
+    needs: test
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the commit count is the version code
+
+      - name: Check signing secrets
+        id: secrets
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::Signing secrets are not set, so no APK was built. See docs/ci.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@v5
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Write signing key
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          {
+            echo "storeFile=upload-keystore.jks"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyPassword=$KEY_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+          } > android/key.properties
+
+      - name: Build APK
+        if: steps.secrets.outputs.ready == 'true'
+        # The commit count keeps each build's version code above the last one,
+        # so a newer APK installs over an older one.
+        run: flutter build apk --release --build-number="$(git rev-list --count HEAD)"
+
+      - name: Name the APK
+        if: steps.secrets.outputs.ready == 'true'
+        id: name
+        run: |
+          name="record-to-fit-$(date -u +%Y-%m-%d)-${GITHUB_SHA::7}.apk"
+          mv build/app/outputs/flutter-apk/app-release.apk "$name"
+          echo "file=$name" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          name: ${{ steps.name.outputs.file }}
+          path: ${{ steps.name.outputs.file }}
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f android/app/upload-keystore.jks android/key.properties
