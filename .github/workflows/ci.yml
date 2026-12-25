@@ -108,7 +108,7 @@ jobs:
           mv build/app/outputs/flutter-apk/app-release.apk "$name"
           echo "file=$name" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: steps.secrets.outputs.ready == 'true'
         with:
           name: ${{ steps.name.outputs.file }}
