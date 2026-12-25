@@ -69,7 +69,7 @@ jobs:
         if: steps.secrets.outputs.ready == 'true'
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "25" # matches the Android Studio JDK used locally
           cache: gradle
 
       - uses: subosito/flutter-action@v2
