@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One-colour logo for the status bar, where Android keeps only the shape. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:scaleX="0.36"
+        android:scaleY="0.36"
+        android:translateX="-8.59"
+        android:translateY="-7.26">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M33.5,25H41Q43.5,25 43.5,27.5V31.53A20.5,20.5 0,0 0,43.5 59.47V79.5Q43.5,82 41,82H33.5Q31,82 31,79.5V27.5Q31,25 33.5,25Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M59.39,65.98L68.2,80.6Q69.05,82 70.7,82H80.6Q83.4,82 82,79.7L71.17,61.62A20.5,20.5 0,0 1,59.39 65.98Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M58.5,27.3A18.2,18.2 0,1 1,58.5 63.7A18.2,18.2 0,1 1,58.5 27.3ZM58.5,38A7.5,7.5 0,1 1,58.5 53A7.5,7.5 0,1 1,58.5 38Z" />
+    </group>
+</vector>

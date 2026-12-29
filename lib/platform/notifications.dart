@@ -69,7 +69,7 @@ Future<void> _initialise() async {
   await setLocalZoneOrUtc();
   await notificationsPlugin.initialize(
     settings: const InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      android: AndroidInitializationSettings('ic_stat_logo'),
     ),
     onDidReceiveNotificationResponse: (response) {
       final payload = response.payload;
