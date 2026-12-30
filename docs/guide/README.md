@@ -17,7 +17,7 @@ How every screen and setting works. New to the app? Start with
 <p>
   <img src="../images/screen-today.png" width="24%" alt="Workout tab with today's routine, a Start button and the training calendar">
   <img src="../images/screen-workout.png" width="24%" alt="Logging a set of barbell rows">
-  <img src="../images/screen-library.png" width="24%" alt="Exercise library with muscle figures on every card">
+  <img src="../images/screen-library.png" width="24%" alt="Exercise library with a drawing of the exercise on every card">
   <img src="../images/screen-overview.png" width="24%" alt="Overview with a consistency heatmap and weekly volume">
 </p>
 

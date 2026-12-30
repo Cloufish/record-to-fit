@@ -11,12 +11,13 @@
 ## Finding an exercise
 
 <p>
-  <img src="../images/screen-library.png" width="32%" alt="Library as a grid, with a figure on each card showing the muscles worked">
+  <img src="../images/screen-library.png" width="32%" alt="Library as a grid, with a drawing of the exercise on each card">
   <img src="../images/screen-library-filters.png" width="32%" alt="More filters: equipment and category">
 </p>
 
-The **Library** has 876 exercises. The figure on each card shows the muscles it
-works: the main ones in full colour, the assisting ones paler.
+The **Library** has 876 exercises. The drawing on each card shows how the
+exercise is done. About 40 exercises have no drawing. Their cards show the
+muscles they work: the main ones in full colour, the assisting ones paler.
 
 | Control | What it does |
 |---|---|
