@@ -3,7 +3,7 @@
 Install the release APK first (see README). Turn airplane mode on for the main walk-through.
 
 ## Install and update
-- [ ] Install the APK; it opens and the exercise library shows a muscle figure on every card, offline.
+- [ ] Install the APK; it opens and the exercise library shows a drawing on every card, offline.
 - [ ] Log a workout and a measurement, bump `version` in `pubspec.yaml`, rebuild, install over the old app (no uninstall); both entries are still there.
 
 ## Core walk-through (airplane mode on)
@@ -76,7 +76,7 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 - [ ] Progress > Fitness profile shows a five-axis radar (strength, endurance, cardio, flexibility, body fat) with a faint outline for one month ago; it stays readable in light and dark themes and the axis names are not clipped. After a few weeks of history each axis shows a level (50 = same as 3 months ago); tapping an axis explains what counts. An axis not trained for over 2 weeks shows an hourglass with the days and fades 5 points a week; without a body profile the Body fat axis offers Set up body profile.
 
 ## Library grid
-- [ ] Library and the routine picker show a 2-column card grid that scrolls smoothly through all 876 exercises; the top-bar toggle switches to list and the choice survives a restart. The icon strip (heart, one body icon per muscle group, Cardio, Stretching) scrolls sideways, highlights selected icons and filters; hearts persist across restarts and the heart filter shows only favourites. Each card shows front and back figures with the main muscles in full colour and assisting ones paler; a custom exercise shows its own photo.
+- [ ] Library and the routine picker show a 2-column card grid that scrolls smoothly through all 876 exercises; the top-bar toggle switches to list and the choice survives a restart. The icon strip (heart, one body icon per muscle group, Cardio, Stretching) scrolls sideways, highlights selected icons and filters; hearts persist across restarts and the heart filter shows only favourites. Each card shows a drawing; a custom exercise shows its own photo, the drawing for its name (try "Dead Hang"), or front and back figures with the main muscles in full colour and assisting ones paler.
 
 ## Finish
 - [ ] Everything above passes; tag the release `v1.0.0`.
