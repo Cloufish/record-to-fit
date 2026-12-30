@@ -45,7 +45,7 @@ feature and setting.
   calendar days.
 - **Recovery.** See which muscles are still tired, and get a warning when
   today's routine hits them.
-- **Exercise library.** Search 876 exercises by muscle and equipment, most with a
+- **Exercise library.** Search 876 exercises by muscle and equipment, each with a
   moving drawing, or add your own.
 
 ### Over the months

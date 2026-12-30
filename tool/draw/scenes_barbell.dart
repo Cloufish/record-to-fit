@@ -505,4 +505,58 @@ final barbellPictures = <String, Picture>{
       )
       ..smith(V(0, -42, z), height: 150);
   }),
+  'finger-curl': Picture(Eye(40, 9), (s) {
+    // The bar rolls down to the fingertips and back into the fists.
+    final open = s.t < 0.75;
+    final f = s.man(
+      stand(
+        Arm.reach(
+          V(2, s.pick(20, 21, 26), s.pick(-55, -54, -51)),
+          elbow: const V(0.4, -1, 0),
+          hand: open ? Hand.flat : Hand.fist,
+          fingers: s.pick(const V(0, 0.45, -1), const V(0, 1, -0.5), V.front),
+          bar: -V.right,
+          cock: open ? 0 : 38,
+        ),
+        feet: 17,
+      ),
+    );
+    final at = f.mid;
+    s.barbell(s.pick(at + const V(0, 11, -12), at + const V(0, 11, -2), at));
+  }),
+  'bar-wrist-roll': Picture(Eye(34, 10), (s) {
+    // One wrist up, then the other, like wringing a towel.
+    final x = s.pick(1.0, 0.0, -1.0);
+    Arm arm(double cock) => Arm.chest(
+      const V(20, 34, 8),
+      elbow: const V(0.3, -1, -0.5),
+      cock: cock,
+    );
+    final f = s.man(stand(arm(34 * x), left: arm(-34 * x).mirrored));
+    s.barbell(f.mid, dir: f.rightFist - f.leftFist);
+  }),
+  'squat-plate-mover': Picture(Eye(54, 14), (s) {
+    // Squat with a foot on the plate, then stand and slide it over.
+    s.disc(V(s.pick(27, 27, 4), 4, 2.2), V.up, r: 18, thick: 4);
+    final p = s.pick(_onBack(1), _onBack(50), _onBack(4));
+    final (right, left) = s.pick(
+      (const V(27, 0, 12.4), const V(-20, 0, ankleHeight)),
+      (const V(27, 0, 12.4), const V(-20, 0, ankleHeight)),
+      (const V(4, 0, 12.4), const V(-20, 0, ankleHeight)),
+    );
+    final f = s.man(
+      Pose(
+        hips: V(s.pick(3.5, 3.5, -10), p.hips.y, p.hips.z - s.pick(1, 0, 0)),
+        up: p.up,
+        front: p.front,
+        bend: p.bend,
+        nod: p.nod,
+        right: p.right,
+        left: p.left,
+        rightLeg: Leg(right, knee: p.rightLeg.knee, toes: const V(0.35, 1, 0)),
+        leftLeg: Leg(left, knee: p.leftLeg.knee, toes: const V(-0.35, 1, 0)),
+      ),
+    );
+    s.barbell(f.mid);
+  }),
 };

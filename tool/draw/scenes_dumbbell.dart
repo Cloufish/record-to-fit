@@ -715,4 +715,63 @@ final dumbbellPictures = <String, Picture>{
       ..cable(f.mid, V(0, f.mid.y, low))
       ..disc(V(0, f.mid.y, low - 12), V.right, r: 13);
   }),
+  'calf-raise-on-dumbbell': Picture(Eye(58, 9), (s) {
+    s
+      ..solids.add(Rod(500, const V(-15, 9, 10), const V(15, 9, 10), 1.7))
+      ..rod(const V(-40, 26, 0), const V(-40, 26, 128), 2.6)
+      ..box(const V(-40, 26, 1.5), const V(34, 34, 3), edge: 1);
+    for (final m in [1.0, -1.0]) {
+      s.solids.add(Rod(500, V(15 * m, 9, 10), V(25 * m, 9, 10), 10, edge: 1));
+    }
+    // The balls of the feet stay on the handle.
+    final z = s.mix(15, 29);
+    final leg = Leg(V(7, -3, z), toes: V(0, 1, s.mix(0.1, -1.2)));
+    s.man(
+      Pose(
+        hips: V(0, 0, z + 86.6),
+        up: V.up,
+        front: V.front,
+        right: idle.mirrored,
+        left: Arm(
+          V(-40, 26, s.mix(110, 118)),
+          elbow: const V(-0.6, -1, -0.6),
+          bar: V.up,
+        ),
+        rightLeg: leg,
+      ),
+    );
+  }),
+  'lying-pronation': Picture(Eye(50, 17), (s) {
+    s.bench(const V(0, 6, 45), length: 130);
+    final p = prone(
+      idle.mirrored,
+      left: const Arm(V(6, 66, 52), elbow: V(-1, 0.4, 0), hand: Hand.relaxed),
+      hips: const V(0, 0, 55.5),
+      tilt: 0,
+      nod: -4,
+      rightLeg: const Leg(
+        V(12, -70, 12),
+        toes: V(0, 0.4, -1),
+        knee: V(0, 0.4, -1),
+      ),
+    );
+    // The upper arm stays level, the forearm turns up to the front.
+    final a = s.mix(0, 88) * pi / 180;
+    final elbow = Figure(p).chest(49, 0, 34);
+    final f = s.man(
+      Pose(
+        hips: p.hips,
+        up: p.up,
+        front: p.front,
+        nod: p.nod,
+        right: Arm(
+          elbow + V(0, sin(a), -cos(a)) * 35,
+          elbow: const V(1, -0.1, -0.1),
+        ),
+        left: p.left,
+        rightLeg: p.rightLeg,
+      ),
+    );
+    s.dumbbell(f.rightFist, V.right);
+  }),
 };

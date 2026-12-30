@@ -572,4 +572,62 @@ final absPictures = <String, Picture>{
         ..band([a + const V(0, 1, 7), V(a.x * 1.6, -40, 236)]);
     }
   }),
+
+  // ---- On a half ball, on low bars
+  'bosu-cable-crunch': Picture(Eye(62, 13), (s) {
+    // The small of the back is on the ball, the cables come from behind.
+    s
+      ..solids.add(
+        Egg(
+            500,
+            const V(0, 0, 4),
+            along: V.up,
+            front: V.front,
+            r1: 22,
+            r2: 31,
+            r3: 31,
+          )
+          ..cutAt = const V(0, 0, 4)
+          ..cutTowards = -V.up,
+      )
+      ..solids.add(Rod(501, V.zero, V.up * 4, 32, edge: 1));
+    final from = s.tower(const V(0, -128, 0), V.front, pulley: 14, height: 118);
+    final raise = s.mix(10, 26);
+    final f = s.man(
+      Pose(
+        hips: const V(0, 34, 20),
+        up: lean(raise - 90),
+        front: lean(raise),
+        bend: s.mix(-16, 34),
+        nod: s.mix(0, 10),
+        right: Arm(
+          V(8, s.pick(24, 44, 58), s.pick(78, 74, 68)),
+          elbow: const V(1, 0, -0.3),
+        ),
+        rightLeg: const Leg(
+          V(27, 82, ankleHeight),
+          knee: V(0.3, 0.2, 1),
+          toes: V(0.3, 1, 0),
+        ),
+      ),
+    );
+    for (final (fist, m) in [(f.rightFist, 1.0), (f.leftFist, -1.0)]) {
+      s
+        ..rod(fist - V.up * 5, fist + V.up * 5, 1.6)
+        ..cable(fist, from + V(3 * m, 0, 0));
+    }
+  }),
+  'parallette-l-sit': Picture(frames: 1, Eye(56, 13), (s) {
+    s.parallettes();
+    s.man(
+      Pose(
+        hips: const V(0, 2, 37),
+        up: lean(8),
+        front: lean(98),
+        nod: 2,
+        right: const Arm(V(25, 4, 25), elbow: V(0.4, -1, 0), bar: V.front),
+        rightLeg: const Leg(V(7, 88, 42), knee: V.up, toes: V(0.05, 0.9, 0.5)),
+      ),
+    );
+  }),
 };

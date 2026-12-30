@@ -41,9 +41,8 @@ on a card adds it to your favourites.
 
 From top to bottom:
 
-- a moving drawing of the exercise, or your photos for your own exercises.
-  About 40 exercises, such as stretches with a partner, show the muscles they
-  work instead
+- a moving drawing of the exercise, or
+  [your photos](#your-own-exercises) for your own exercises
 - the muscles and equipment
 - **Add to routine** and **Search on YouTube**. The search opens YouTube or your
   browser and needs the internet
@@ -110,6 +109,10 @@ Tap **+** in the Library and fill in:
 - a **photo** from your gallery, if you like
 
 Your exercise then works like any other, with charts, records and muscle volume.
+
+Without a photo, an exercise with a well-known name, such as *Dead Hang* or
+*Scapular Push-Up*, gets the app's drawing. Spelling such as *Pull-Up* or
+*Pullups* makes no difference. Any other name shows the muscles it works.
 
 To remove one, open it and tap the bin. If you have used it in a workout or
 routine, it is hidden from the library instead, so your history stays complete.

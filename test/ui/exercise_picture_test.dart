@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:record_to_fit/data/db.dart';
+import 'package:record_to_fit/data/exercise_drawings.dart';
 import 'package:record_to_fit/domain/muscles.dart';
 import 'package:record_to_fit/domain/set_type.dart';
 import 'package:record_to_fit/ui/common/body_map.dart';
@@ -11,19 +12,21 @@ import 'package:record_to_fit/ui/common/picture_loop.dart';
 
 Exercise _exercise({
   String id = 'e',
+  String name = 'E',
+  bool custom = false,
   List<String> primary = const ['chest'],
   List<String> secondary = const [],
   List<String> images = const [],
 }) => Exercise(
   id: id,
-  name: 'E',
+  name: name,
   category: 'strength',
   primaryMuscles: primary,
   secondaryMuscles: secondary,
   instructions: const [],
   images: images,
   setType: SetType.weightReps,
-  isCustom: false,
+  isCustom: custom,
   archived: false,
 );
 
@@ -78,6 +81,47 @@ void main() {
     await pump(t, ExercisePicture(_exercise(), height: 200));
     expect(find.byType(PictureLoop), findsNothing);
     expect(find.byType(BodyMap), findsNWidgets(2));
+  });
+
+  group("the owner's own exercise", () {
+    List<String> drawn(String name, {bool custom = true}) =>
+        drawingsOf(_exercise(id: 'custom_1', name: name, custom: custom));
+
+    test('gets a drawing by its name, however it is written', () {
+      final deadHang = drawn('Dead Hang');
+      expect(deadHang, ['own-st-dead-hang-1']);
+      expect(drawn('dead-hang '), deadHang);
+      expect(drawn('DEAD HANGS'), deadHang);
+      expect(drawn('Scapular Push Up'), isNotEmpty);
+      expect(drawn('Sphinx Stretch'), isNotEmpty);
+    });
+
+    test('gets the drawing of a library exercise with the same name', () {
+      expect(drawn('Barbell squat'), exerciseDrawings['Barbell_Squat']);
+      expect(drawn('Pull-Up'), exerciseDrawings['Pullups']);
+    });
+
+    test('gets none under a name nothing is drawn for', () {
+      expect(drawn('Dead Hang with a twist'), isEmpty);
+      expect(drawn('...'), isEmpty);
+      expect(drawn('Dead Hang', custom: false), isEmpty);
+    });
+
+    testWidgets('shows its photo rather than the drawing', (t) async {
+      await pump(
+        t,
+        ExerciseThumb(
+          _exercise(
+            id: 'custom_1',
+            name: 'Dead Hang',
+            custom: true,
+            images: const ['file:x.jpg'],
+          ),
+        ),
+      );
+      expect(find.byType(ExerciseImage), findsOneWidget);
+      expect(find.byType(DrawingFrame), findsNothing);
+    });
   });
 
   testWidgets('no known muscle shows the icon', (t) async {

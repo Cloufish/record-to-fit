@@ -15,9 +15,24 @@ List<String> ownPhotos(Exercise exercise) => [
     if (ref.startsWith('file:')) ref,
 ];
 
-/// The frames of the drawing of [exercise], empty when it has none.
+/// The frames of the drawing of [exercise], empty when it has none. The owner's
+/// own exercises have one when a drawing is listed under their name.
 List<String> drawingsOf(Exercise exercise) =>
-    exerciseDrawings[exercise.id] ?? const [];
+    (exercise.isCustom
+        ? _drawingsByName[_plain(exercise.name)]
+        : exerciseDrawings[exercise.id]) ??
+    const [];
+
+final Map<String, List<String>> _drawingsByName = {
+  for (final MapEntry(key: id, value: frames) in exerciseDrawings.entries)
+    _plain(id): frames,
+};
+
+/// "Pull-Up", "Pullups" and "pull up" are the same exercise.
+String _plain(String name) => name
+    .toLowerCase()
+    .replaceAll(RegExp('[^a-z0-9]'), '')
+    .replaceFirst(RegExp(r's$'), '');
 
 List<Muscle> _muscles(List<String> names) =>
     names.map(Muscle.fromDb).whereType<Muscle>().toList();
