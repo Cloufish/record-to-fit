@@ -399,7 +399,15 @@ class SetEntryState extends State<SetEntry> {
               ),
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text(':', style: numeralStyle(48)),
+                child: Text(
+                  ':',
+                  style: numeralStyle(
+                    48,
+                    color: widget.locked
+                        ? theme.colorScheme.onSurface.withValues(alpha: 0.38)
+                        : theme.colorScheme.onSurface,
+                  ),
+                ),
               ),
               Expanded(
                 child: _timeField(

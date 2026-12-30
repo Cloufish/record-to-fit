@@ -12,6 +12,8 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 - [ ] Run Push Day, lock the screen during rest; the rest alarm sounds on time.
 - [ ] Start a set timer, swipe the app away; the rest alarm still sounds.
 - [ ] Log a warm-up set and a timed plank; both save and the plank shows a duration.
+- [ ] Start a routine with 2 planks and do not touch the phone: "Get ready" counts down, the phone buzzes at the start and end of each hold, and both sets are saved with a rest between them.
+- [ ] Start a timed set and turn the screen off: the notification counts down, "Time is up" arrives on time, and after unlocking the set is saved.
 - [ ] Open muscle balance; the logged sets appear in the right muscle groups.
 - [ ] Log body measurements; the chart shows the new points.
 - [ ] Take front, side and back progress photos, then compare two dates; both photos show side by side.
@@ -78,7 +80,7 @@ Install the release APK first (see README). Turn airplane mode on for the main w
 
 ## Finish
 - [ ] Everything above passes; tag the release `v1.0.0`.
-- [ ] Active workout: order is entry/Done, then "Sets done", then How-to; tapping a logged set during rest opens the edit dialog (edit, warm-up toggle, delete) on a real device.
+- [ ] Active workout: order is entry/Done, then How-to, then "Sets done" at the bottom; tapping a logged set during rest opens the edit dialog (edit, warm-up toggle, delete) on a real device.
 
 ## Rest-end sound setting
 - [ ] Settings > "Sound at rest end" is off by default; with it off, a rest ending vibrates (in-app and via the notification) and plays no sound.

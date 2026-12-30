@@ -1,4 +1,4 @@
-/// Wall-clock rest countdown.
+/// Wall-clock countdown for rests and timed sets.
 ///
 /// A running timer stores the absolute [endsAt] so the remaining time stays
 /// correct when the app is frozen in the background; a paused timer stores the
@@ -27,6 +27,10 @@ class RestTimer {
     final left = end.difference(_clock());
     return left.isNegative ? Duration.zero : left;
   }
+
+  /// Whole seconds left, rounded up. A quarter second of slack keeps a screen
+  /// that refreshes once a second from repeating or skipping a number.
+  int get secondsLeft => (remaining.inMilliseconds + 750) ~/ 1000;
 
   void start(Duration d) {
     _pausedRemaining = null;

@@ -9,6 +9,7 @@ import '../../platform/workout_service.dart';
 import 'active_workout_screen.dart';
 import 'permission_checklist_screen.dart';
 import 'rest_controller.dart';
+import 'set_timer_controller.dart';
 import 'workout_notice_sync.dart';
 import 'workout_providers.dart';
 
@@ -101,4 +102,5 @@ Future<void> discardUnfinished(WidgetRef ref, int workoutId) async {
   // A leftover workout's service may still be running from a previous launch.
   await ref.read(workoutServiceProvider).stop();
   await ref.read(restControllerProvider.notifier).cancel();
+  await ref.read(setTimerProvider.notifier).cancel();
 }

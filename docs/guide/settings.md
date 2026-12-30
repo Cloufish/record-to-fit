@@ -63,7 +63,7 @@ is **Off** is never mentioned as one you haven't trained for a while.
 | Setting | Default | What it does |
 |---|---|---|
 | **Rest timer permissions** | – | Opens the [permission checklist](getting-started.md#permissions). Look here first if alarms are late |
-| **Sound at rest end** | Off | Plays a sound when the rest is over, through your headphones if connected. The phone always vibrates |
+| **Sound at rest end** | Off | Plays a sound when a rest is over and when a [timed set](workouts.md#timed-sets) starts and ends, through your headphones if connected. The phone always vibrates |
 | **Move missed workouts to the next free day** | On | See [Missed workouts](planning.md#missed-workouts). You can also turn this off for a single routine |
 | **Track RPE** | On | Shows the effort scale when you log a set. Turning it off hides the scale; ratings you already logged are kept |
 

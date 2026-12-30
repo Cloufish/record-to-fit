@@ -5,6 +5,7 @@
 - [Starting](#starting)
 - [Logging a set](#logging-a-set)
 - [What gets filled in](#what-gets-filled-in)
+- [Timed sets](#timed-sets)
 - [Rest timer](#rest-timer)
 - [Moving around](#moving-around)
 - [Fixing a set](#fixing-a-set)
@@ -30,7 +31,7 @@ moment you log it.
 
 <p>
   <img src="../images/screen-workout.png" width="32%" alt="Barbell row: set 1 of 4, last time's sets, weight and reps steppers, effort scale and Done button">
-  <img src="../images/screen-workout-more.png" width="32%" alt="Further down the same screen: Up next, the sets done so far and the How to card">
+  <img src="../images/screen-workout-more.png" width="32%" alt="Further down the same screen: Up next, the How to card and the sets done so far">
   <img src="../images/screen-rest.png" width="32%" alt="Rest timer counting down, with pause, plus 30 seconds and skip">
 </p>
 
@@ -38,7 +39,8 @@ moment you log it.
   type any value.
 - **Reps** change by one.
 - **Reps | Seconds** switches a set between counting and timing, for example
-  for a plank. Time changes in 30-second steps.
+  for a plank. Time changes in 30-second steps. The timer for these sets
+  [starts by itself](#timed-sets).
 - **RPE** is how hard the set felt, from 6 to 10. A 10 means you had nothing
   left; an 8 means about two more reps. It is optional and never filled in for
   you.
@@ -84,6 +86,35 @@ reached the target, the app suggests a small step up and says why, for example
 Cardio gets no hints. You can change the step or turn hints off in
 [Settings](settings.md#progression).
 
+## Timed sets
+
+<img src="../images/screen-set-timer.png" width="260" align="right" alt="Plank, set 1 of 3: 0:32 left on the timer, with pause, Restart and Done">
+
+Sets counted in seconds run without a tap, so you don't need to reach for the
+phone in the middle of a plank or a stretch:
+
+1. **Get ready** counts down 10 seconds, or 5 straight after a rest. **Start now**
+   skips the wait.
+2. The phone vibrates and the time you set starts to run.
+3. When it is up, the phone vibrates again, the set is saved and the rest starts.
+   After the rest, the next timed set begins the same way.
+
+- **Pause** stops either countdown. While **Get ready** is paused, you can also
+  enter a time and log the set with the usual **Done**.
+- **Done** ends a running set early and saves the time you managed.
+- **Restart** goes back to **Get ready** without saving anything.
+- **Get ready** waits while you type, or have a menu, another screen or another
+  app open. It starts over if you change the time.
+- A set that is already running keeps going with the screen off or another app
+  open. The countdown shows on the lock screen.
+- Going to another exercise stops the timer without saving the set.
+- Nothing starts if the set has no time yet, for example the first time you do an
+  exercise that isn't in a routine.
+
+The effort (RPE) stays empty unless you pick it before the set starts. Tap the set
+under **Sets done** to add it later. The start and end also play a sound if
+[Sound at rest end](settings.md#rest-timer) is on.
+
 ## Rest timer
 
 Rest starts after every **Done**, except after the last set of the workout or
@@ -117,7 +148,7 @@ The screen stays on while a workout is open.
 
 ## Fixing a set
 
-Tap the set under **Sets done** to change or delete it. This also works during a
+Tap the set under **Sets done**, at the bottom of the screen, to change or delete it. This also works during a
 rest. After the workout, open it in [History](#history) and tap the set.
 
 ## Finishing
@@ -181,7 +212,7 @@ Any Bluetooth controller that works as a gamepad or keyboard can log sets.
 | Complete set | A |
 | Add 30 s rest | B |
 | Skip rest | Not set |
-| Pause / resume rest | Not set |
+| Pause / resume rest, or a timed set | Not set |
 | Undo last set (press twice within 3 seconds) | Not set |
 
 Change them in [Settings → Controller buttons](settings.md#controller).

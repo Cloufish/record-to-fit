@@ -90,6 +90,29 @@ void main() {
       expect(c.whenEpochMs, isNull);
     });
 
+    test('timed set: counts down to its end under the exercise name', () {
+      final c = contentFor(
+        SetCountdown(endsAt: end, label: 'Plank · set 2 of 3'),
+      );
+      expect(c.title, 'Timed set');
+      expect(c.line, 'Plank · set 2 of 3');
+      expect(c.usesChronometer, isTrue);
+      expect(c.countDown, isTrue);
+      expect(c.whenEpochMs, end.millisecondsSinceEpoch);
+    });
+
+    test('paused timed set: static text, no chronometer', () {
+      final c = contentFor(
+        const SetPaused(
+          remaining: Duration(seconds: 12),
+          label: 'Plank · set 2 of 3',
+        ),
+      );
+      expect(c.pausedTimer, '0:12 paused');
+      expect(c.line, 'Plank · set 2 of 3');
+      expect(c.usesChronometer, isFalse);
+    });
+
     test('ready for set: static GO text, no chronometer', () {
       final c = contentFor(
         const ReadyForSet(label: 'Bench Press', setText: 'Set 3 of 4'),

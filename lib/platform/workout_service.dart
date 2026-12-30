@@ -26,6 +26,21 @@ class RestPaused extends WorkoutNotice {
   final String nextLabel;
 }
 
+/// A timed set running until [endsAt]; [label] names it, e.g.
+/// "Plank · set 2 of 3".
+class SetCountdown extends WorkoutNotice {
+  const SetCountdown({required this.endsAt, required this.label});
+  final DateTime endsAt;
+  final String label;
+}
+
+/// A paused timed set with [remaining] left (shown as static text).
+class SetPaused extends WorkoutNotice {
+  const SetPaused({required this.remaining, required this.label});
+  final Duration remaining;
+  final String label;
+}
+
 /// Not resting: a static "GO" with the set to do, e.g. label "Bench Press" and
 /// [setText] "Set 3 of 4" (null for an ad-hoc exercise with no planned count).
 class ReadyForSet extends WorkoutNotice {
@@ -101,6 +116,20 @@ NotificationContent contentFor(WorkoutNotice n) => switch (n) {
     title: 'Rest',
     body: 'Next: ${n.nextLabel}',
     line: _restLine(n.nextLabel),
+    pausedTimer: '${_minutesSeconds(n.remaining)} paused',
+  ),
+  SetCountdown() => NotificationContent(
+    title: 'Timed set',
+    body: n.label,
+    line: n.label,
+    usesChronometer: true,
+    countDown: true,
+    whenEpochMs: n.endsAt.millisecondsSinceEpoch,
+  ),
+  SetPaused() => NotificationContent(
+    title: 'Timed set',
+    body: n.label,
+    line: n.label,
     pausedTimer: '${_minutesSeconds(n.remaining)} paused',
   ),
   ReadyForSet() => NotificationContent(

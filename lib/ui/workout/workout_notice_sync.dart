@@ -4,6 +4,7 @@ import '../../data/providers.dart';
 import '../../domain/workout_session.dart';
 import '../../platform/workout_service.dart';
 import 'rest_controller.dart';
+import 'set_timer_controller.dart';
 
 /// "Bench Press · set 3 of 4"; just the name for an ad-hoc exercise (no
 /// planned set count) or one whose sets are all done.
@@ -16,8 +17,9 @@ String _setLabel(SessionExercise e, int setIndex) =>
 WorkoutNotice? noticeFor(
   WorkoutSessionState session,
   RestState rest,
-  DateTime now,
-) {
+  DateTime now, {
+  SetTimerState setTimer = const SetTimerState(),
+}) {
   final startedAt = session.startedAt;
   if (session.workoutId == null || startedAt == null) return null;
   final cur = session.current;
@@ -27,6 +29,12 @@ WorkoutNotice? noticeFor(
   }
   if (rest.isResting(now)) {
     return RestCountdown(endsAt: rest.endsAt!, nextLabel: label);
+  }
+  if (setTimer.pausedRemaining case final left?) {
+    return SetPaused(remaining: left, label: label);
+  }
+  if (setTimer.endsAt case final end? when end.isAfter(now)) {
+    return SetCountdown(endsAt: end, label: label);
   }
   return ReadyForSet(
     label: cur?.exercise.name ?? '',
@@ -58,6 +66,7 @@ final workoutNoticeSyncProvider = Provider<void>((ref) {
       ref.read(workoutSessionProvider),
       ref.read(restControllerProvider),
       ref.read(workoutClockProvider)(),
+      setTimer: ref.read(setTimerProvider),
     );
     if (notice == null) {
       // The first sync also stops: a service left over from a previous engine
@@ -86,4 +95,5 @@ final workoutNoticeSyncProvider = Provider<void>((ref) {
 
   ref.listen(workoutSessionProvider, (_, _) => sync(), fireImmediately: true);
   ref.listen(restControllerProvider, (_, _) => sync());
+  ref.listen(setTimerProvider, (_, _) => sync());
 });

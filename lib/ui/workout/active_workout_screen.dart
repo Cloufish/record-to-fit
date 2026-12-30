@@ -16,15 +16,19 @@ import 'logged_sets.dart';
 import 'milestone_dialog.dart';
 import '../../domain/duration_format.dart';
 import '../../domain/prefill.dart';
+import '../../domain/rest_timer.dart';
+import '../../domain/set_type.dart';
 import '../../domain/units.dart';
 import '../../domain/workout_session.dart';
 import '../../platform/rest_alarm.dart';
+import '../../platform/rest_end_alert.dart';
 import '../../platform/screen_awake.dart';
 import '../../platform/workout_lock.dart';
 import '../routines/exercise_picker.dart';
 import '../settings/workout_lock_section.dart';
 import 'rest_controller.dart';
 import 'set_entry.dart';
+import 'set_timer_controller.dart';
 import 'start_workout.dart';
 import 'workout_providers.dart';
 import 'workout_summary_screen.dart';
@@ -83,6 +87,20 @@ String lastTimeText(List<WorkoutSet> sets, WeightUnit unit) {
   return 'Last time: ${parts.join(', ')}';
 }
 
+/// Time to get into position before a timed set starts by itself.
+const getReadyTime = Duration(seconds: 10);
+
+/// The same straight after a rest, which was already time to get ready.
+const getReadyAfterRest = Duration(seconds: 5);
+
+/// Names the timed set to do next, or null when it is not a timed one or the
+/// exercise is finished.
+String? timedSetKey(WorkoutSessionState s) {
+  final cur = s.current;
+  if (cur == null || cur.type != SetType.timed || cur.isFinished) return null;
+  return '${s.workoutId}-${cur.order}-${cur.done.length}';
+}
+
 enum _Menu { skip, addSet, addExercise, goTo, discard }
 
 enum _Completed { saved, savedAlarmFailed, failed }
@@ -108,12 +126,20 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
   GlobalKey<SetEntryState>? _entryKey;
   String? _entryId;
 
+  /// The "Get ready" countdown before a timed set, which set it is for
+  /// ([timedSetKey], null for none) and that set's length when last checked.
+  late final RestTimer _ready;
+  String? _readyFor;
+  int? _readySeconds;
+  DateTime? _lastRestAt;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _awake = ref.read(screenAwakeProvider);
     _lock = ref.read(workoutLockProvider.notifier);
+    _ready = RestTimer(clock: ref.read(workoutClockProvider));
     // The screen staying on is a convenience; never let it break the workout.
     unawaited(_awake.enable().catchError((_) {}));
     final startedId = ref.read(workoutSessionProvider).workoutId;
@@ -123,18 +149,145 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     });
   }
 
-  /// Ends a rest whose time has passed and refreshes the clocks.
+  /// Ends a rest whose time has passed, runs timed sets and refreshes the
+  /// clocks.
   void _tick() {
     if (!mounted) return;
     unawaited(ref.read(restControllerProvider.notifier).expireIfDue());
     // Clear a stale lock state if the system unpinned behind our back.
     if (++_ticks % 5 == 0) unawaited(_lock.refresh());
+    _runSetTimer();
     setState(() {});
+  }
+
+  /// Runs timed sets without a tap: once the rest is over it counts down
+  /// "Get ready", starts the set's timer and logs the set when that ends.
+  void _runSetTimer() {
+    final now = ref.read(workoutClockProvider)();
+    final key = timedSetKey(ref.read(workoutSessionProvider));
+    final timer = ref.read(setTimerProvider.notifier);
+    final running = ref.read(setTimerProvider);
+    if (running.isActive && running.setKey == key) {
+      if (timer.isOver) unawaited(_endTimedSet());
+      return;
+    }
+    // Skipped, undone or switched to another exercise.
+    if (running.isActive) unawaited(timer.cancel());
+    if (_resting()) {
+      _lastRestAt = now;
+      _readyFor = null;
+      return;
+    }
+    // Nobody does a set while the screen is off or another app is open.
+    if (key == null || _busy || _finishing || !_appInFront) {
+      _readyFor = null;
+      return;
+    }
+
+    final seconds = _entryKey?.currentState?.pending?.values.seconds;
+    // Never start behind a dialog or another screen, or while typing.
+    final covered = !(ModalRoute.of(context)?.isCurrent ?? true);
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (_readyFor != key) {
+      if (seconds == null || covered) return;
+      _readyFor = key;
+      _readySeconds = seconds;
+      _startReady(now);
+      return;
+    }
+    if (seconds == null && !typing) {
+      _readyFor = null;
+      return;
+    }
+    if (_ready.isPaused) return;
+    if (covered || typing || seconds != _readySeconds) {
+      _readySeconds = seconds;
+      _startReady(now);
+      return;
+    }
+    if (_ready.secondsLeft == 0) _startTimedSet();
+  }
+
+  /// False with the screen off or another app open.
+  bool get _appInFront => switch (WidgetsBinding.instance.lifecycleState) {
+    AppLifecycleState.hidden || AppLifecycleState.paused => false,
+    _ => true,
+  };
+
+  void _startReady(DateTime now) {
+    final rested = _lastRestAt;
+    final afterRest =
+        rested != null && now.difference(rested) <= const Duration(seconds: 2);
+    _ready.start(afterRest ? getReadyAfterRest : getReadyTime);
+  }
+
+  void _startTimedSet() {
+    final session = ref.read(workoutSessionProvider);
+    final key = timedSetKey(session);
+    final seconds = _entryKey?.currentState?.pending?.values.seconds;
+    if (key == null || seconds == null || _busy || _resting()) return;
+    _readyFor = null;
+    unawaited(ref.read(restEndAlertProvider).fire().catchError((_) {}));
+    unawaited(
+      ref
+          .read(setTimerProvider.notifier)
+          .start(
+            Duration(seconds: seconds),
+            setKey: key,
+            exerciseName: session.current!.exercise.name,
+          ),
+    );
+    setState(() {});
+  }
+
+  /// Logs the running timed set: its full length once the time is up, or with
+  /// [early] the time done so far.
+  Future<_Completed> _endTimedSet({bool early = false}) async {
+    final timer = ref.read(setTimerProvider.notifier);
+    final running = ref.read(setTimerProvider);
+    if (!running.isActive || _busy) return _Completed.failed;
+    final entered = _entryKey?.currentState?.pending;
+    final seconds = early ? timer.secondsDone : timer.length.inSeconds;
+    final endedAt = early ? null : running.endsAt;
+    // Otherwise the alarm does the alerting.
+    final inFront = _appInFront;
+    unawaited(timer.cancel(keepAlarm: !early && !inFront));
+    // No buzz for one that ended while this screen was closed.
+    final justNow =
+        endedAt != null &&
+        ref.read(workoutClockProvider)().difference(endedAt) <=
+            const Duration(seconds: 10);
+    if (justNow && inFront) {
+      unawaited(ref.read(restEndAlertProvider).fire().catchError((_) {}));
+    }
+    final result = await _complete(
+      SetValues(seconds: seconds, rpe: entered?.values.rpe),
+      warmup: entered?.warmup ?? false,
+      endedAt: endedAt,
+    );
+    if (result == _Completed.failed && mounted) {
+      // Not saved: wait for a tap instead of timing the same set again.
+      setState(() {
+        _readyFor = running.setKey;
+        _startReady(ref.read(workoutClockProvider)());
+        _ready.pause();
+      });
+    }
+    return result;
+  }
+
+  Future<void> _restartTimedSet() async {
+    await ref.read(setTimerProvider.notifier).cancel();
+    if (!mounted) return;
+    _lastRestAt = null;
+    setState(_runSetTimer);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _tick();
+    // Coming back starts "Get ready" afresh.
+    if (state == AppLifecycleState.paused) _readyFor = null;
   }
 
   @override
@@ -146,13 +299,20 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     super.dispose();
   }
 
-  /// Complete set from the controller: logs exactly what Done would submit.
+  /// Complete set from the controller: logs exactly what Done would submit,
+  /// or ends a running timed set.
   Future<String?> _completeFromController() async {
     if (_busy || _finishing) return null;
     final session = ref.read(workoutSessionProvider);
     if (_resting()) {
       final left = ref.read(restControllerProvider.notifier).remaining;
       return 'Resting — ${formatCountdown(left)} left';
+    }
+    if (ref.read(setTimerProvider).isActive) {
+      final warmup = _entryKey?.currentState?.pending?.warmup ?? false;
+      final label = warmup ? 'Warm-up' : 'Set ${session.currentSetIndex + 1}';
+      final result = await _endTimedSet(early: true);
+      return result == _Completed.saved ? '$label logged' : null;
     }
     final entry = _entryKey?.currentState;
     if (session.current == null || entry == null) {
@@ -172,18 +332,27 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
       .read(restControllerProvider)
       .isResting(ref.read(workoutClockProvider)());
 
-  Future<_Completed> _complete(SetValues v, {bool warmup = false}) async {
+  /// Logs a set and starts its rest. For a timed set that ended while nobody
+  /// was looking, [endedAt] makes the rest count from then.
+  Future<_Completed> _complete(
+    SetValues v, {
+    bool warmup = false,
+    DateTime? endedAt,
+  }) async {
     if (_busy || _resting()) return _Completed.failed;
     setState(() => _busy = true);
     var result = _Completed.saved;
     try {
       final session = ref.read(workoutSessionProvider.notifier);
-      final Duration rest;
+      Duration rest;
       try {
         rest = await session.completeSet(v, warmup: warmup);
       } catch (e) {
         _say("Couldn't save the set: $e");
         return _Completed.failed;
+      }
+      if (endedAt != null) {
+        rest -= ref.read(workoutClockProvider)().difference(endedAt);
       }
       // The set is saved; a failing alarm or service must not read as a
       // failed save (the in-app timer keeps running regardless).
@@ -311,6 +480,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
       return;
     }
     await ref.read(restControllerProvider.notifier).cancel();
+    await ref.read(setTimerProvider.notifier).cancel();
     final workoutId = ref.read(workoutSessionProvider).workoutId;
     final plan = ref.read(planRepoProvider);
     final workouts = ref.read(workoutRepoProvider);
@@ -564,6 +734,11 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
     final allDone = session.exercises.every((e) => e.isFinished);
     final remaining = ref.read(restControllerProvider.notifier).remaining;
     final showRest = rest.isResting(ref.read(workoutClockProvider)());
+    final setKey = timedSetKey(session);
+    final setTimer = ref.watch(setTimerProvider);
+    final timing = !showRest && setTimer.isActive && setTimer.setKey == setKey;
+    final gettingReady =
+        !showRest && !timing && setKey != null && _readyFor == setKey;
 
     final muted = theme.colorScheme.onSurfaceVariant;
     return ListView(
@@ -619,6 +794,8 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
           child: ExerciseNote(exerciseId: cur.exercise.id),
         ),
         if (showRest) _restPanel(theme, remaining, rest),
+        if (gettingReady) _readyPanel(theme),
+        if (timing) _setTimerPanel(theme, setTimer),
         const SizedBox(height: 24),
         // Fields are seeded only once the unit and last-session data have
         // both resolved, so prefill never flashes defaults.
@@ -668,7 +845,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
                         key: const Key('set-type-toggle'),
                         exerciseType: cur.exercise.setType,
                         value: cur.type,
-                        enabled: !_busy,
+                        enabled: !_busy && !timing,
                         onChanged: ref
                             .read(workoutSessionProvider.notifier)
                             .setCurrentType,
@@ -684,7 +861,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
                     type: cur.type,
                     unit: unit,
                     busy: _busy,
-                    locked: showRest,
+                    locked: showRest || timing,
                     initial: values,
                     plates: plateConfig,
                     ezBar: equipment == 'e-z curl bar',
@@ -719,6 +896,8 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
         const SizedBox(height: 28),
         const ExerciseQueue(),
         _howTo(cur, setIndex),
+        const SizedBox(height: 8),
+        LoggedSets(unit: unit),
       ],
     );
   }
@@ -747,15 +926,128 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
   /// While resting the countdown is the biggest thing on the screen.
   Widget _restPanel(ThemeData theme, Duration remaining, RestState rest) {
     final controller = ref.read(restControllerProvider.notifier);
-    final scheme = theme.colorScheme;
-    final big = ButtonStyle(
-      minimumSize: const WidgetStatePropertyAll(Size.fromHeight(56)),
-      shape: WidgetStatePropertyAll(
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
+    return _timerPanel(
+      theme,
+      name: 'rest',
+      label: rest.isPaused ? 'Rest paused' : 'Rest',
+      time: formatCountdown(remaining),
+      paused: rest.isPaused,
+      buttons: [
+        _pauseButton(
+          'rest-pause',
+          paused: rest.isPaused,
+          what: 'rest',
+          onPressed: rest.isPaused ? controller.resume : controller.pause,
+        ),
+        OutlinedButton(
+          key: const Key('rest-plus30'),
+          style: _bigButton,
+          onPressed: () => controller.addSeconds(30),
+          child: const Text('+30 s'),
+        ),
+        FilledButton(
+          key: const Key('rest-skip'),
+          style: _bigButton,
+          onPressed: controller.cancel,
+          child: const Text('Skip'),
+        ),
+      ],
     );
+  }
+
+  /// Counts down to a timed set that is about to start.
+  Widget _readyPanel(ThemeData theme) {
+    final paused = _ready.isPaused;
+    return _timerPanel(
+      theme,
+      name: 'ready',
+      label: paused ? 'Timer paused' : 'Get ready',
+      time: '${_ready.secondsLeft}',
+      paused: paused,
+      buttons: [
+        _pauseButton(
+          'ready-pause',
+          paused: paused,
+          what: 'timer',
+          onPressed: () => setState(paused ? _ready.resume : _ready.pause),
+        ),
+        FilledButton(
+          key: const Key('ready-start'),
+          style: _bigButton,
+          onPressed: _startTimedSet,
+          child: const Text('Start now'),
+        ),
+      ],
+    );
+  }
+
+  /// The time left in the timed set being done.
+  Widget _setTimerPanel(ThemeData theme, SetTimerState state) {
+    final timer = ref.read(setTimerProvider.notifier);
+    return _timerPanel(
+      theme,
+      name: 'set-timer',
+      label: state.isPaused ? 'Timer paused' : 'Time left',
+      time: formatCountdown(Duration(seconds: timer.secondsLeft)),
+      paused: state.isPaused,
+      buttons: [
+        _pauseButton(
+          'set-timer-pause',
+          paused: state.isPaused,
+          what: 'timer',
+          onPressed: state.isPaused ? timer.resume : timer.pause,
+        ),
+        OutlinedButton(
+          key: const Key('set-timer-restart'),
+          style: _bigButton,
+          onPressed: _restartTimedSet,
+          child: const Text('Restart'),
+        ),
+        FilledButton(
+          key: const Key('set-timer-done'),
+          style: _bigButton,
+          onPressed: () => _endTimedSet(early: true),
+          child: const Text('Done'),
+        ),
+      ],
+    );
+  }
+
+  static final _bigButton = ButtonStyle(
+    minimumSize: const WidgetStatePropertyAll(Size.fromHeight(56)),
+    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8)),
+    shape: WidgetStatePropertyAll(
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+  );
+
+  Widget _pauseButton(
+    String key, {
+    required bool paused,
+    required String what,
+    required VoidCallback onPressed,
+  }) => FilledButton.tonal(
+    key: Key(key),
+    style: _bigButton,
+    onPressed: onPressed,
+    child: Tooltip(
+      message: paused ? 'Resume $what' : 'Pause $what',
+      child: Icon(paused ? Icons.play_arrow : Icons.pause),
+    ),
+  );
+
+  /// A countdown you can read from across the room, with its buttons.
+  Widget _timerPanel(
+    ThemeData theme, {
+    required String name,
+    required String label,
+    required String time,
+    required bool paused,
+    required List<Widget> buttons,
+  }) {
+    final scheme = theme.colorScheme;
     return Container(
-      key: const Key('rest-panel'),
+      key: Key('$name-panel'),
       margin: const EdgeInsets.only(top: 20),
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
       decoration: BoxDecoration(
@@ -766,7 +1058,7 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
       child: Column(
         children: [
           Text(
-            rest.isPaused ? 'Rest paused' : 'Rest',
+            label,
             style: labelQuiet(
               theme.textTheme.titleSmall,
               color: scheme.onSurfaceVariant,
@@ -775,48 +1067,18 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              formatCountdown(remaining),
-              key: const Key('rest-countdown'),
+              time,
+              key: Key('$name-countdown'),
               style: numeralStyle(
                 104,
-                color: rest.isPaused ? scheme.onSurfaceVariant : scheme.primary,
+                color: paused ? scheme.onSurfaceVariant : scheme.primary,
               ),
             ),
           ),
           const SizedBox(height: 14),
           Row(
             spacing: 10,
-            children: [
-              Expanded(
-                child: FilledButton.tonal(
-                  key: const Key('rest-pause'),
-                  style: big,
-                  onPressed: rest.isPaused
-                      ? controller.resume
-                      : controller.pause,
-                  child: Tooltip(
-                    message: rest.isPaused ? 'Resume rest' : 'Pause rest',
-                    child: Icon(rest.isPaused ? Icons.play_arrow : Icons.pause),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: OutlinedButton(
-                  key: const Key('rest-plus30'),
-                  style: big,
-                  onPressed: () => controller.addSeconds(30),
-                  child: const Text('+30 s'),
-                ),
-              ),
-              Expanded(
-                child: FilledButton(
-                  key: const Key('rest-skip'),
-                  style: big,
-                  onPressed: controller.cancel,
-                  child: const Text('Skip'),
-                ),
-              ),
-            ],
+            children: [for (final b in buttons) Expanded(child: b)],
           ),
         ],
       ),
@@ -865,5 +1127,3 @@ class _SetDots extends StatelessWidget {
     );
   }
 }
-        const SizedBox(height: 8),
-        LoggedSets(unit: unit),

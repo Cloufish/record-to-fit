@@ -122,6 +122,24 @@ Future<void> _seedGuide(AppDatabase db) async {
   }
 }
 
+/// Puts a plank first in today's Pull day.
+Future<void> _seedPlank(AppDatabase db) async {
+  final routines = RoutineRepo(db);
+  final all = await routines.watchAll().first;
+  final pull = all.firstWhere((r) => r.routine.name == 'Pull day').routine.id;
+  final plank = await routines.addExercise(pull, 'Plank');
+  await routines.updateItem(
+    RoutineExercisesCompanion(
+      id: Value(plank),
+      targetSets: const Value(3),
+      targetSeconds: const Value(60),
+      restSeconds: const Value(60),
+    ),
+  );
+  final lines = linesOf(await routines.get(pull));
+  await routines.reorder(pull, [lines.last, ...lines.take(lines.length - 1)]);
+}
+
 /// A skipped, a moved and a missed day, so the calendar shows every mark.
 Future<void> _changePlan(AppDatabase db) async {
   final plan = PlanRepo(db, () => now);
@@ -212,6 +230,17 @@ void main() {
         await settle(t);
       }
       await t.drag(find.byType(Scrollable).first, const Offset(0, -900));
+    },
+  );
+  shot(
+    'set-timer',
+    const AppShell(),
+    seed: _seedPlank,
+    act: (t) async {
+      await start(t);
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.byKey(const Key('ready-start')));
+      await wait(t, const Duration(seconds: 28));
     },
   );
   shot(

@@ -8,6 +8,7 @@ import '../../data/providers.dart';
 import '../../domain/controller_actions.dart';
 import '../../domain/workout_session.dart';
 import 'rest_controller.dart';
+import 'set_timer_controller.dart';
 
 /// The saved controller button mapping.
 final controllerMappingProvider = StreamProvider<ControllerMapping>(
@@ -114,6 +115,13 @@ class _ControllerInputState extends ConsumerState<ControllerInput> {
           await ref.read(restControllerProvider.notifier).cancel();
           _say('Rest skipped');
         case ControllerAction.togglePauseRest:
+          final setTimer = ref.read(setTimerProvider);
+          if (setTimer.isActive) {
+            final timer = ref.read(setTimerProvider.notifier);
+            await (setTimer.isPaused ? timer.resume() : timer.pause());
+            _say(setTimer.isPaused ? 'Timer resumed' : 'Timer paused');
+            return;
+          }
           final rest = ref.read(restControllerProvider);
           if (!_restShown(rest)) {
             _say('No rest running');

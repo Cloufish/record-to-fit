@@ -7,11 +7,15 @@ import 'package:timezone/timezone.dart' as tz;
 
 /// Reserved notification ids (never `cancelAll()`):
 ///   1         rest alarm
+///   2         timed set alarm
 ///   500       workout foreground service
 ///   1000-1999 workout reminders
 ///
 /// Id reserved for the rest alarm.
 const restAlarmNotificationId = 1;
+
+/// Id reserved for the alarm at the end of a timed set.
+const setAlarmNotificationId = 2;
 
 /// Id of the workout foreground-service notification. The plugin default
 /// (1000) would collide with the reminder range.

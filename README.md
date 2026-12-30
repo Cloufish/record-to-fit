@@ -30,6 +30,8 @@ feature and setting.
 - **A rest timer you can trust.** The alarm goes off on time with the screen
   off, and the countdown shows on the lock screen. Each exercise can have its
   own rest.
+- **Timed sets run themselves.** Planks and stretches count down, get saved and
+  start their rest without a tap.
 - **Hands busy?** Log sets from a small Bluetooth gamepad, or pin the phone to
   the app so nothing else opens mid-set.
 - **Nothing gets lost.** Every set is saved as you log it. If the app closes, it

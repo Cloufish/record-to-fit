@@ -6,7 +6,7 @@ How every screen and setting works. New to the app? Start with
 | Page | What it covers |
 |---|---|
 | [Getting started](getting-started.md) | Installing, permissions, your first routine and workout |
-| [Logging a workout](workouts.md) | Sets, rest timer, progression hints, finishing, history, phone lock, gamepad |
+| [Logging a workout](workouts.md) | Sets, timed sets, rest timer, progression hints, finishing, history, phone lock, gamepad |
 | [Planning and streaks](planning.md) | Weekly plan, calendar, skips and moves, streaks, reminders, muscle recovery |
 | [Routines](routines.md) | Building and editing routines, linked warm-ups, time estimates |
 | [Exercises](exercises.md) | The library, filters, exercise pages, your own exercises |

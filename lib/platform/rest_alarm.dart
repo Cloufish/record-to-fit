@@ -84,6 +84,34 @@ Future<void> deleteLegacyRestChannel() async {
   await android?.deleteNotificationChannel(channelId: legacyRestChannelId);
 }
 
+/// Schedules an alert-style notification for the moment [at].
+Future<void> _scheduleAlarm({
+  required int id,
+  required DateTime at,
+  required String title,
+  required String body,
+  required Future<bool> Function() soundEnabled,
+}) async {
+  var sound = false;
+  try {
+    sound = await soundEnabled();
+  } catch (_) {}
+  await createNotificationChannel(restChannelFor(sound: sound));
+  final now = tz.TZDateTime.now(tz.local);
+  var when = tz.TZDateTime.from(at, tz.local);
+  if (!when.isAfter(now)) when = now.add(const Duration(seconds: 1));
+  await notificationsPlugin.zonedSchedule(
+    id: id,
+    title: title,
+    body: body,
+    scheduledDate: when,
+    notificationDetails: NotificationDetails(
+      android: restNotificationDetails(sound: sound),
+    ),
+    androidScheduleMode: restScheduleMode,
+  );
+}
+
 class NotificationRestAlarm implements RestAlarmScheduler {
   NotificationRestAlarm({Future<bool> Function()? soundEnabled})
     : _soundEnabled = soundEnabled ?? (() async => false);
@@ -91,26 +119,14 @@ class NotificationRestAlarm implements RestAlarmScheduler {
   final Future<bool> Function() _soundEnabled;
 
   @override
-  Future<void> scheduleAt(DateTime at, {required String exerciseName}) async {
-    var sound = false;
-    try {
-      sound = await _soundEnabled();
-    } catch (_) {}
-    await createNotificationChannel(restChannelFor(sound: sound));
-    final now = tz.TZDateTime.now(tz.local);
-    var when = tz.TZDateTime.from(at, tz.local);
-    if (!when.isAfter(now)) when = now.add(const Duration(seconds: 1));
-    await notificationsPlugin.zonedSchedule(
-      id: restAlarmNotificationId,
-      title: 'Rest over',
-      body: 'Next: $exerciseName',
-      scheduledDate: when,
-      notificationDetails: NotificationDetails(
-        android: restNotificationDetails(sound: sound),
-      ),
-      androidScheduleMode: restScheduleMode,
-    );
-  }
+  Future<void> scheduleAt(DateTime at, {required String exerciseName}) =>
+      _scheduleAlarm(
+        id: restAlarmNotificationId,
+        at: at,
+        title: 'Rest over',
+        body: 'Next: $exerciseName',
+        soundEnabled: _soundEnabled,
+      );
 
   /// Cancels only the rest alarm's own notification.
   @override
@@ -125,6 +141,44 @@ class NotificationRestAlarm implements RestAlarmScheduler {
 
 final restAlarmProvider = Provider<RestAlarmScheduler>(
   (ref) => NotificationRestAlarm(
+    soundEnabled: () => ref.read(settingsRepoProvider).restSoundEnabled(),
+  ),
+);
+
+/// Schedules the alarm for the end of a timed set, which only matters while
+/// the screen is off or another app is open. It has its own notification, so
+/// starting the rest that follows does not silence it. Faked in tests.
+abstract class SetAlarmScheduler {
+  Future<void> scheduleAt(DateTime at, {required String exerciseName});
+
+  /// Cancels the pending alarm (and removes its notification if shown).
+  Future<void> cancel();
+}
+
+class NotificationSetAlarm implements SetAlarmScheduler {
+  NotificationSetAlarm({required this._soundEnabled});
+
+  final Future<bool> Function() _soundEnabled;
+
+  @override
+  Future<void> scheduleAt(DateTime at, {required String exerciseName}) =>
+      _scheduleAlarm(
+        id: setAlarmNotificationId,
+        at: at,
+        title: 'Time is up',
+        body: exerciseName,
+        soundEnabled: _soundEnabled,
+      );
+
+  @override
+  Future<void> cancel() async {
+    await ensureNotificationsInitialised();
+    await notificationsPlugin.cancel(id: setAlarmNotificationId);
+  }
+}
+
+final setAlarmProvider = Provider<SetAlarmScheduler>(
+  (ref) => NotificationSetAlarm(
     soundEnabled: () => ref.read(settingsRepoProvider).restSoundEnabled(),
   ),
 );

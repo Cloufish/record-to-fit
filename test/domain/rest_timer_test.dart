@@ -36,6 +36,20 @@ void main() {
     expect(t.isPaused, isTrue);
   });
 
+  test('secondsLeft counts down one at a time despite late or early ticks', () {
+    var now = DateTime(2026, 11, 22, 10);
+    final start = now;
+    final t = RestTimer(clock: () => now)..start(const Duration(seconds: 3));
+    final shown = [t.secondsLeft];
+    for (final ms in [998, 2004, 2999]) {
+      now = start.add(Duration(milliseconds: ms));
+      shown.add(t.secondsLeft);
+    }
+    expect(shown, [3, 2, 1, 0]);
+    now = start.add(const Duration(minutes: 5));
+    expect(t.secondsLeft, 0);
+  });
+
   test('cancel stops and clears', () {
     var now = DateTime(2026, 11, 22, 10);
     final t = RestTimer(clock: () => now)..start(const Duration(seconds: 60));
