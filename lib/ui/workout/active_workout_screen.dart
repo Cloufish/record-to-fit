@@ -718,8 +718,6 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
         ],
         const SizedBox(height: 28),
         const ExerciseQueue(),
-        LoggedSets(unit: unit),
-        const SizedBox(height: 16),
         _howTo(cur, setIndex),
       ],
     );
@@ -867,3 +865,5 @@ class _SetDots extends StatelessWidget {
     );
   }
 }
+        const SizedBox(height: 8),
+        LoggedSets(unit: unit),

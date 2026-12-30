@@ -9,8 +9,8 @@ import '../../domain/workout_session.dart';
 import 'set_entry.dart';
 import 'workout_detail_screen.dart' show describeSet;
 
-/// The sets logged so far in this workout: the current exercise's open under
-/// the entry, the others collapsed. Tap a set to edit or delete it; this works
+/// The sets logged so far in this workout: the current exercise's open, the
+/// others collapsed. Tap a set to edit or delete it; this works
 /// during rest too.
 class LoggedSets extends ConsumerWidget {
   const LoggedSets({super.key, required this.unit});

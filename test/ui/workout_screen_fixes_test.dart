@@ -152,7 +152,7 @@ void main() {
     await settle(t);
   }
 
-  testWidgets('order: entry and Done, then logged sets, then How-to', (
+  testWidgets('order: entry and Done, then How-to, then logged sets', (
     t,
   ) async {
     await pumpShell(t);
@@ -160,8 +160,8 @@ void main() {
     final entryY = t.getTopLeft(find.byKey(const Key('set-done'))).dy;
     final doneY = t.getTopLeft(find.byType(ListTile).first).dy;
     final howToY = t.getTopLeft(find.byType(HowToCard)).dy;
-    expect(entryY, lessThan(doneY));
-    expect(doneY, lessThan(howToY));
+    expect(entryY, lessThan(howToY));
+    expect(howToY, lessThan(doneY));
     await teardown(t);
   });
 
