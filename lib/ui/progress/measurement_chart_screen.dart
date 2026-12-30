@@ -203,14 +203,30 @@ class MeasurementLine extends StatelessWidget {
       LineChartData(
         minX: minX,
         maxX: maxX,
+        // Date ticks count from the first entry: first, middle and last.
+        baselineX: minX,
         minY: minY - pad,
         maxY: maxY + pad,
         borderData: FlBorderData(show: false),
         titlesData: FlTitlesData(
           topTitles: const AxisTitles(),
           rightTitles: const AxisTitles(),
-          leftTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: true, reservedSize: 40),
+          leftTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 48,
+              // The padded ends are uneven (79.15) and sit on top of the
+              // nearest round tick, so only the round ones are shown.
+              getTitlesWidget: (v, meta) => v == meta.min || v == meta.max
+                  ? const SizedBox.shrink()
+                  : SideTitleWidget(
+                      meta: meta,
+                      child: Text(
+                        meta.formattedValue,
+                        style: const TextStyle(fontSize: 10),
+                      ),
+                    ),
+            ),
           ),
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
@@ -219,6 +235,7 @@ class MeasurementLine extends StatelessWidget {
               reservedSize: 28,
               getTitlesWidget: (v, meta) => SideTitleWidget(
                 meta: meta,
+                fitInside: SideTitleFitInsideData.fromTitleMeta(meta),
                 child: Text(
                   _short(
                     DateTime.fromMillisecondsSinceEpoch((v * 86400000).round()),
