@@ -734,4 +734,72 @@ final bodyPictures = <String, Picture>{
       ),
     );
   }, frames: 1),
+
+  // ---- Shoulder blades, low bars and a rope
+  'scapular-push-up': Picture(Eye(62, 10), (s) {
+    // The arms stay straight, only the shoulder blades move.
+    final x = s.mix(1, 0);
+    s.man(
+      Pose(
+        hips: V(0, 1, 46 + x),
+        up: lean(75 - x * 2),
+        front: lean(165 - x * 2),
+        bend: x * 9 - 4,
+        reach: x * 8.5 - 4,
+        nod: -14,
+        right: palm(19, 50),
+        rightLeg: const Leg(
+          V(9, -79, 14),
+          toes: V(0, 0.45, -1),
+          knee: V(0, 0, -1),
+        ),
+      ),
+    );
+  }),
+  'parallette-push-up': Picture(Eye(56, 12), (s) {
+    s.parallettes(y: 50);
+    s.man(
+      plank(
+        const Arm(V(25, 50, 25), elbow: V(0.8, -1, 0), bar: V.front),
+        shoulder: s.pick(84, 58, 31),
+      ),
+    );
+  }),
+  'rope-lean-back': Picture(Eye(72, 8), (s) {
+    // Hand over hand down a rope, the body straight.
+    const top = V(0, 34, 262), feet = V(9, 0, 50);
+    s.highBar(40, half: 48);
+    final a = s.pick(8.0, 38.0, 68.0) * pi / 180;
+    final up = V(0, -sin(a), cos(a));
+    final hips = V(0, feet.y, feet.z) + up * 86.4;
+    final shoulder = hips + up * 48.5 + V(0, cos(a), sin(a)) * 4;
+    final along = (top - shoulder).unit;
+    final low = shoulder + along * 38, high = shoulder + along * 58;
+    s
+      ..man(
+        Pose(
+          hips: hips,
+          up: up,
+          front: V(0, cos(a), sin(a)),
+          nod: 10,
+          right: Arm(
+            s.pick(low, high, low),
+            elbow: const V(0.7, 0, -1),
+            bar: along,
+          ),
+          left: Arm(
+            s.pick(high, low, high),
+            elbow: const V(-0.7, 0, -1),
+            bar: along,
+          ),
+          rightLeg: Leg(
+            feet,
+            knee: V(0, cos(a), sin(a)),
+            toes: const V(0.1, 1, 0.1),
+          ),
+        ),
+      )
+      ..solids.add(Limb(700, top, low - along * 34, 1.7, 1.7))
+      ..post(const V(-40, 34, 264), const V(40, 34, 264), 7);
+  }),
 };

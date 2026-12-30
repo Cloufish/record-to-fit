@@ -681,4 +681,34 @@ final kettlebellPictures = <String, Picture>{
         down: s.t == 0 ? const V(0.6, 0.5, -0.5) : const V(0.5, -0.65, -0.55),
       );
     }),
+  'kb-open-palm-clean': Picture(Eye(46, 10), (s) => _openPalm(s, two: true)),
+  'kb-open-palm-clean-one': Picture(Eye(46, 10), _openPalm),
 };
+
+/// The bell flips at the top and lands in the palm, or in both palms.
+void _openPalm(Stage s, {bool two = false}) {
+  final x = two ? 0.0 : 16.0;
+  final (grip, down) = s.pick(
+    (V(two ? 0 : 5, 12, 29), -V.up),
+    (V(x, 30, 100), const V(0, 0.5, -0.9)),
+    // Upside down, the ball on the hand.
+    (V(x, 36, 161), const V(0, -0.12, 1).unit * -1),
+  );
+  final palmed = s.t > 0.75;
+  final ball = grip + down * 17.5;
+  Arm arm(double side) => palmed
+      ? Arm(
+          ball + V(two ? 7 * side : 0, -7, -12),
+          elbow: V(0.5 * side, -0.4, -1),
+          hand: Hand.flat,
+          fingers: V(two ? 0.5 * side : 0, 1, 0.35),
+        )
+      : Arm(
+          grip + V(two ? 4 * side : 0, 0, 0),
+          elbow: V(side, -0.3, s.t < 0.25 ? 0 : 0.4),
+        );
+  final body = s.pick<_Body>(_floor, _toes, _soft);
+  s
+    ..man(body(arm(1), two ? arm(-1) : (s.t < 0.25 ? _balance : idle)))
+    ..kettlebell(grip, down: down);
+}

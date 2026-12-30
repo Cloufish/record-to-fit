@@ -114,6 +114,7 @@ class Pose {
     this.nod = 0,
     this.ear = 0,
     this.shrug = 0,
+    this.reach = 0,
     required this.right,
     this._left,
     required this.rightLeg,
@@ -131,8 +132,8 @@ class Pose {
   final double bend, twist, side, nod;
 
   /// How far the head leans to the right, in degrees, and how far the shoulders
-  /// are pulled up, in centimetres.
-  final double ear, shrug;
+  /// are pulled up and pushed forward, in centimetres.
+  final double ear, shrug, reach;
 
   final Arm right;
   final Arm? _left;
@@ -150,13 +151,17 @@ abstract final class Part {
   static const rightLeg = 5, leftLeg = 6, shorts = 7;
   static const rightHand = 8, leftHand = 9;
 
+  /// The parts of a partner count on from here.
+  static const partner = 10;
+
   /// Equipment counts on from here.
   static const gear = 20;
 }
 
 /// Where the parts of a posed figure ended up.
 class Figure {
-  Figure(this.pose) {
+  Figure(this.pose, {bool partner = false})
+    : _more = partner ? Part.partner : 0 {
     final u = pose.up.unit;
     final f = pose.front.across(u).unit;
     final r = f.cross(u);
@@ -176,8 +181,14 @@ class Figure {
   Arm _placed(Arm a, double m) => switch (a.from) {
     From.room => a,
     From.chest => a.at(chest(a.grip.x, a.grip.y, a.grip.z)),
-    From.shoulder => a.at(chest(18 * m, -1, 33.5 + pose.shrug) + a.grip),
+    From.shoulder => a.at(_shoulderAtRest(m) + a.grip),
   };
+
+  V _shoulderAtRest(double m) =>
+      chest(18 * m, -1 + pose.reach, 33.5 + pose.shrug);
+
+  /// Added to every [Part], to keep two figures apart.
+  final int _more;
 
   /// The arms, with their fists where they are in the room.
   late final Arm right, left;
@@ -187,6 +198,12 @@ class Figure {
 
   /// Halfway between the fists.
   V get mid => rightFist.lerp(leftFist, 0.5);
+
+  /// Where a partner can take hold.
+  V get rightElbow => _elbow(right, 1);
+  V get leftElbow => _elbow(left, -1);
+  V get rightKnee => knee(pose.rightLeg, 1);
+  V get leftKnee => knee(pose.leftLeg, -1);
 
   V _elbow(Arm arm, double m) => joint(
     shoulder(arm, m),
@@ -253,7 +270,7 @@ class Figure {
   /// The few short lines that show muscles and folds.
   void _strokes(Scene s) {
     void belly(List<(double, double, double)> at, {double weight = 0.7}) =>
-        s.stroke(Part.torso, [
+        s.stroke(_more + Part.torso, [
           for (final (r, f, u) in at)
             (chest(0, 0, u), chestRight * r + chestFront * f),
         ], weight: weight);
@@ -275,17 +292,17 @@ class Figure {
     belly([(0, -1, 11), (0, -1, 6), (0, -1, 2)]);
     // Folds in the shorts.
     for (final m in [1.0, -1.0]) {
-      s.stroke(Part.shorts, [
+      s.stroke(_more + Part.shorts, [
         (hip(2 * m, 0, -4), hipFront),
         (hip(5 * m, 0, -2), hipFront + hipRight * (0.2 * m)),
         (hip(9 * m, 0, 1), hipFront + hipRight * (0.6 * m)),
       ], weight: 0.6);
-      s.stroke(Part.shorts, [
+      s.stroke(_more + Part.shorts, [
         (hip(4 * m, 0, -8), -hipFront),
         (hip(8 * m, 0, -10), -hipFront + hipRight * (0.3 * m)),
       ], weight: 0.6);
     }
-    s.stroke(Part.shorts, [
+    s.stroke(_more + Part.shorts, [
       (hip(0, 0, 3), -hipFront),
       (hip(0, 0, -3), -hipFront),
       (hip(0, 0, -7), -hipFront),
@@ -302,7 +319,7 @@ class Figure {
       V? along,
     }) => s.solids.add(
       Egg(
-        Part.torso,
+        _more + Part.torso,
         c,
         along: along ?? chestUp,
         front: chestFront,
@@ -353,9 +370,9 @@ class Figure {
       // From the neck to the shoulder.
       s.solids.add(
         Limb(
-          Part.torso,
+          _more + Part.torso,
           chest(3 * m, -2.5, 42),
-          chest(15.5 * m, -2, 35.5 + pose.shrug),
+          chest(15.5 * m, -2 + pose.reach, 35.5 + pose.shrug),
           4.4,
           4.2,
           melt: 2.5,
@@ -364,7 +381,7 @@ class Figure {
       // Collar bone.
       s.solids.add(
         Limb(
-          Part.torso,
+          _more + Part.torso,
           chest(2.5 * m, 4.6, 34.6),
           chest(14 * m, 2, 36),
           1.7,
@@ -380,7 +397,7 @@ class Figure {
     final neck = chest(0, -1, 37);
     s.solids.add(
       Limb(
-        Part.torso,
+        _more + Part.torso,
         neck,
         neck + headUp * 11 + headFront * 1.5,
         6,
@@ -393,7 +410,7 @@ class Figure {
     s.solids
       ..add(
         Egg(
-          Part.head,
+          _more + Part.head,
           skull,
           along: headUp,
           front: headFront,
@@ -405,7 +422,7 @@ class Figure {
       )
       ..add(
         Egg(
-          Part.head,
+          _more + Part.head,
           skull + headUp * -5.5 + headFront * 2.6,
           along: headUp,
           front: headFront,
@@ -418,7 +435,7 @@ class Figure {
     // Shorts: the seat, then one leg each in [_leg].
     void cloth(V c, double r1, double r2, double r3) => s.solids.add(
       Egg(
-          Part.shorts,
+          _more + Part.shorts,
           c,
           along: hipUp,
           front: hipFront,
@@ -437,13 +454,13 @@ class Figure {
 
   /// The shoulder rides up a little when the arm goes up.
   V shoulder(Arm arm, double m) {
-    final rest = chest(18 * m, -1, 33.5 + pose.shrug);
+    final rest = _shoulderAtRest(m);
     final lift = (arm.grip - rest).unit.dot(chestUp);
     return rest + (chestUp * 3.2 - chestRight * (2.4 * m)) * max(0, lift);
   }
 
   void _arm(Scene s, Arm arm, double m) {
-    final group = m > 0 ? Part.rightArm : Part.leftArm;
+    final group = _more + (m > 0 ? Part.rightArm : Part.leftArm);
     final top = shoulder(arm, m);
     final outer = forearmLength + (arm.hand == Hand.flat ? 1 : fistLength);
     _check(
@@ -513,7 +530,7 @@ class Figure {
   }
 
   void _hand(Scene s, Arm arm, V wrist, V lower, double m) {
-    final group = m > 0 ? Part.rightHand : Part.leftHand;
+    final group = _more + (m > 0 ? Part.rightHand : Part.leftHand);
     switch (arm.hand) {
       case Hand.fist:
         final bar = _alongBar(arm.bar, lower);
@@ -607,7 +624,7 @@ class Figure {
       joint(hipJoint(m), leg.ankle, thighLength, shinLength, leg.knee);
 
   void _leg(Scene s, Leg leg, double m) {
-    final group = m > 0 ? Part.rightLeg : Part.leftLeg;
+    final group = _more + (m > 0 ? Part.rightLeg : Part.leftLeg);
     final top = hipJoint(m);
     _check(
       m > 0 ? 'right foot' : 'left foot',
@@ -754,7 +771,14 @@ class Figure {
       );
     // This leg of the shorts, cut off above the knee.
     s.solids.add(
-      Limb(Part.shorts, top + thigh * 1, top + thigh * 26, 10.4, 9.6, melt: 3)
+      Limb(
+          _more + Part.shorts,
+          top + thigh * 1,
+          top + thigh * 26,
+          10.4,
+          9.6,
+          melt: 3,
+        )
         ..cutAt = top + thigh * 22
         ..cutTowards = thigh,
     );

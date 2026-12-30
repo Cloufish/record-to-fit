@@ -52,14 +52,23 @@ void main() {
     );
   });
 
-  test('every drawing belongs to an exercise and every file is used', () {
+  test('every library exercise has a drawing and every file is used', () {
     final ids = {
       for (final e in jsonDecode(
         File('assets/exercises/exercises.json').readAsStringSync(),
       ) as List)
         (e as Map)['id'],
     };
-    expect(exerciseDrawings.keys.toSet().difference(ids), isEmpty);
+    expect(ids.difference(exerciseDrawings.keys.toSet()), isEmpty);
+    // The rest are well-known names for the owner's own exercises.
+    expect(exerciseDrawings.keys.toSet().difference(ids), {
+      'Dead_Hang',
+      'Parallette_Deficit_Push-Up',
+      'Parallette_L-Sit',
+      'Scapular_Push-Up',
+      'Sphinx_Stretch',
+      'Wrist_Mobility_Circles',
+    });
     expect(
       exerciseDrawings.values.where((f) => f.isEmpty || f.length > 3),
       isEmpty,

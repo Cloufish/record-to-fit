@@ -11,7 +11,7 @@ const _swungBack = Arm.reach(
   elbow: V(0.6, -0.4, -1),
   hand: Hand.relaxed,
 );
-const _swungUp = Arm.reach(
+const swungUp = Arm.reach(
   V(6, 34, 50),
   elbow: V(0.6, 0.4, -1),
   hand: Hand.relaxed,
@@ -37,10 +37,10 @@ Pose _load([Arm arm = _swungBack, double floor = 0, double y = 0]) {
     feet: 13,
     floor: floor,
   );
-  return _moved(p, V(0, y, 0));
+  return moved(p, V(0, y, 0));
 }
 
-Pose _moved(Pose p, V by) => Pose(
+Pose moved(Pose p, V by) => Pose(
   hips: p.hips + by,
   up: p.up,
   front: p.front,
@@ -63,7 +63,7 @@ Pose _moved(Pose p, V by) => Pose(
 );
 
 /// In the air with the hips at [hips] and the ankles [feet] away from them.
-Pose _air(
+Pose air(
   Arm arm,
   V hips,
   V feet, {
@@ -96,19 +96,19 @@ Pose _lunge(double x, Arm right, Arm left, {double down = 40}) {
   );
 }
 
-const _runFront = Arm.chest(
+const runFront = Arm.chest(
   V(20, 26, 22),
   elbow: V(0.4, -1, -0.5),
   hand: Hand.relaxed,
 );
-const _runBack = Arm.chest(
+const runBack = Arm.chest(
   V(25, -16, 0),
   elbow: V(0.6, -1, 0.3),
   hand: Hand.relaxed,
 );
 
 /// Both hands on a ball of radius [r].
-(Arm, Arm) _onBall(
+(Arm, Arm) onBall(
   V at, {
   double r = 13,
   V elbow = const V(1, -0.3, -0.6),
@@ -211,7 +211,7 @@ final sportPictures = <String, Picture>{
     s.man(
       s.pick(
         _load(),
-        _air(_swungUp, const V(0, 42, 128), const V(8, 6, -58)),
+        air(swungUp, const V(0, 42, 128), const V(8, 6, -58)),
         _load(_forward, 46, 84),
       ),
     );
@@ -221,8 +221,8 @@ final sportPictures = <String, Picture>{
     s.man(
       s.pick(
         _load(),
-        _air(_swungUp, const V(-36, 0, 128), const V(6, -6, -60)),
-        _moved(
+        air(swungUp, const V(-36, 0, 128), const V(6, -6, -60)),
+        moved(
           stand(_forward, down: 24, back: 16, forward: 28, nod: -14, floor: 36),
           const V(-74, 0, 0),
         ),
@@ -234,13 +234,13 @@ final sportPictures = <String, Picture>{
     final x = s.pick(1.0, 0.0, -1.0);
     s.man(
       x == 0
-          ? _air(_swungUp, const V(0, 0, 134), const V(12, -6, -78), forward: 4)
+          ? air(swungUp, const V(0, 0, 134), const V(12, -6, -78), forward: 4)
           : Pose(
               hips: V(34 * x, -6, 88),
               up: lean(16),
               front: lean(106),
-              right: _runFront,
-              left: _runBack.mirrored,
+              right: runFront,
+              left: runBack.mirrored,
               rightLeg: x > 0
                   ? const Leg(V(58, 0, ankleHeight), toes: V(0.2, 1, 0))
                   : const Leg(V(4, 2, 36), toes: V(0.1, 1, 0)),
@@ -256,8 +256,8 @@ final sportPictures = <String, Picture>{
       const up = Leg(V(10, 22, 36), toes: V(0.1, 1, 0)),
           down = Leg(V(10, -22, 12), toes: V(0, 1, -0.4));
       return stand(
-        x > 0 ? _runBack : _runFront,
-        left: (x > 0 ? _runFront : _runBack).mirrored,
+        x > 0 ? runBack : runFront,
+        left: (x > 0 ? runFront : runBack).mirrored,
         down: 6,
         forward: 12,
         rightLeg: x > 0 ? up : down,
@@ -268,8 +268,8 @@ final sportPictures = <String, Picture>{
     s.man(
       s.pick(
         low(1),
-        _air(
-          _swungUp,
+        air(
+          swungUp,
           const V(0, 4, 142),
           const V(8, 4, -82),
           forward: 2,
@@ -285,8 +285,8 @@ final sportPictures = <String, Picture>{
     const up = Leg(V(10, 24, 44), toes: V(0.1, 1, 0)),
         down = Leg(V(10, -26, 13), toes: V(0, 1, -0.5));
     Pose step(double x) => stand(
-      x > 0 ? _runBack : _runFront,
-      left: (x > 0 ? _runFront : _runBack).mirrored,
+      x > 0 ? runBack : runFront,
+      left: (x > 0 ? runFront : runBack).mirrored,
       down: 5,
       forward: 14,
       rightLeg: x > 0 ? up : down,
@@ -295,11 +295,11 @@ final sportPictures = <String, Picture>{
     s.man(
       s.pick(
         step(1),
-        _air(
-          _runFront,
+        air(
+          runFront,
           const V(0, 0, 122),
           const V(8, 4, -72),
-          left: _runBack.mirrored,
+          left: runBack.mirrored,
           leftFeet: const V(-8, -14, -74),
         ),
         step(-1),
@@ -312,9 +312,9 @@ final sportPictures = <String, Picture>{
       ..box(const V(0, 78, 26), const V(50, 46, 52));
     s.man(
       s.pick(
-        _moved(stand(idle.mirrored, floor: 36, forward: 4), const V(0, -70, 0)),
+        moved(stand(idle.mirrored, floor: 36, forward: 4), const V(0, -70, 0)),
         _load(),
-        _moved(
+        moved(
           stand(_forward, down: 22, back: 16, forward: 28, nod: -14, floor: 52),
           const V(0, 78, 0),
         ),
@@ -332,7 +332,7 @@ final sportPictures = <String, Picture>{
       s.pick(
         stand(hands, down: 4, forward: 4),
         _load(hands),
-        _air(hands, const V(0, 0, 138), const V(8, 16, -34), forward: 14),
+        air(hands, const V(0, 0, 138), const V(8, 16, -34), forward: 14),
       ),
     );
   }),
@@ -341,8 +341,8 @@ final sportPictures = <String, Picture>{
       s.pick(
         stand(idle.mirrored, down: 4),
         _load(),
-        _air(
-          _swungUp,
+        air(
+          swungUp,
           const V(0, 0, 130),
           const V(8, -42, -40),
           forward: 6,
@@ -356,8 +356,8 @@ final sportPictures = <String, Picture>{
     s.man(
       s.pick(
         stand(
-          _runBack,
-          left: _runFront.mirrored,
+          runBack,
+          left: runFront.mirrored,
           down: 2,
           rightLeg: const Leg(V(6, 0, ankleHeight)),
           leftLeg: up,
@@ -371,8 +371,8 @@ final sportPictures = <String, Picture>{
           rightLeg: const Leg(V(5, 2, ankleHeight)),
           leftLeg: const Leg(V(-9, 12, 30), toes: V(0, 1, -0.4)),
         ),
-        _air(
-          _swungUp,
+        air(
+          swungUp,
           const V(0, 0, 128),
           const V(8, -42, -38),
           forward: 6,
@@ -387,7 +387,7 @@ final sportPictures = <String, Picture>{
       s.pick(
         stand(idle.mirrored, down: 3),
         _load(),
-        _air(
+        air(
           _reachUp,
           const V(0, 0, 128),
           const V(8, -4, -86),
@@ -400,30 +400,30 @@ final sportPictures = <String, Picture>{
   'split-jump': Picture(Eye(60, 9), (s) {
     s.man(
       s.pick(
-        _lunge(1, _runBack, _runFront.mirrored),
-        _air(
-          _swungUp,
+        _lunge(1, runBack, runFront.mirrored),
+        air(
+          swungUp,
           const V(0, 0, 130),
           const V(8, 26, -80),
           forward: 2,
           leftFeet: const V(-8, -30, -76),
         ),
-        _lunge(1, _runBack, _runFront.mirrored),
+        _lunge(1, runBack, runFront.mirrored),
       ),
     );
   }),
   'scissors-jump': Picture(Eye(60, 9), (s) {
     s.man(
       s.pick(
-        _lunge(1, _runBack, _runFront.mirrored),
-        _air(
-          _swungUp,
+        _lunge(1, runBack, runFront.mirrored),
+        air(
+          swungUp,
           const V(0, 0, 130),
           const V(8, 6, -84),
           forward: 2,
           leftFeet: const V(-8, -6, -84),
         ),
-        _lunge(-1, _runFront, _runBack.mirrored),
+        _lunge(-1, runFront, runBack.mirrored),
       ),
     );
   }),
@@ -431,8 +431,8 @@ final sportPictures = <String, Picture>{
     s.man(
       s.pick(
         _load(_swungBack, 0, -80),
-        _air(
-          _swungUp,
+        air(
+          swungUp,
           const V(0, 6, 112),
           const V(9, 42, -58),
           forward: 26,
@@ -445,18 +445,18 @@ final sportPictures = <String, Picture>{
   'side-long-jump': Picture(Eye(14, 9), (s) {
     s.man(
       s.pick(
-        _moved(
+        moved(
           stand(_swungBack, down: 24, back: 16, forward: 32, nod: -16, side: 8),
           const V(-70, 0, 0),
         ),
-        _air(
-          _swungUp,
+        air(
+          swungUp,
           const V(0, 0, 122),
           const V(22, -4, -74),
           forward: 8,
           leftFeet: const V(-2, -14, -66),
         ),
-        _moved(
+        moved(
           stand(_forward, down: 26, back: 18, forward: 32, nod: -16),
           const V(72, 0, 0),
         ),
@@ -469,7 +469,7 @@ final sportPictures = <String, Picture>{
       elbow: V(1, 0.1, 0.1),
       hand: Hand.relaxed,
     );
-    Pose low(double y) => _moved(
+    Pose low(double y) => moved(
       stand(
         hands,
         down: 48,
@@ -484,7 +484,7 @@ final sportPictures = <String, Picture>{
     s.man(
       s.pick(
         low(-56),
-        _air(hands, const V(0, 0, 112), const V(11, -14, -74), forward: 14),
+        air(hands, const V(0, 0, 112), const V(11, -14, -74), forward: 14),
         low(56),
       ),
     );
@@ -494,7 +494,7 @@ final sportPictures = <String, Picture>{
     s.man(
       s.pick(
         _load(_swungBack, 0, -56),
-        _air(_swungUp, const V(0, 0, 124), const V(8, -18, -54), forward: 14),
+        air(swungUp, const V(0, 0, 124), const V(8, -18, -54), forward: 14),
         _load(_forward, 0, 62),
       ),
     );
@@ -504,30 +504,30 @@ final sportPictures = <String, Picture>{
     s.man(
       s.pick(
         _load(_swungBack, 0, -62),
-        _air(_swungUp, const V(0, 0, 134), const V(8, -18, -54), forward: 14),
+        air(swungUp, const V(0, 0, 134), const V(8, -18, -54), forward: 14),
         _load(_forward, 0, 72),
       ),
     );
   }),
   'side-hurdle-hop': Picture(Eye(10, 9), (s) {
     _hurdle(s, 0, across: false);
-    Pose low(double x) => _moved(
-      stand(_runFront, down: 26, back: 18, forward: 32, nod: -16),
+    Pose low(double x) => moved(
+      stand(runFront, down: 26, back: 18, forward: 32, nod: -16),
       V(x, 0, 0),
     );
     s.man(
       s.pick(
         low(50),
-        _air(_swungUp, const V(0, -4, 126), const V(8, -16, -56), forward: 12),
+        air(swungUp, const V(0, -4, 126), const V(8, -16, -56), forward: 12),
         low(-50),
       ),
     );
   }),
   'one-leg-side-hop': Picture(Eye(10, 9), (s) {
     _hurdle(s, 0, across: false);
-    Pose low(double x) => _moved(
+    Pose low(double x) => moved(
       stand(
-        _runFront,
+        runFront,
         down: 20,
         back: 14,
         forward: 26,
@@ -540,8 +540,8 @@ final sportPictures = <String, Picture>{
     s.man(
       s.pick(
         low(48),
-        _air(
-          _swungUp,
+        air(
+          swungUp,
           const V(0, -4, 124),
           const V(6, -10, -62),
           forward: 12,
@@ -554,29 +554,29 @@ final sportPictures = <String, Picture>{
   'skipping': Picture(Eye(60, 9), (s) {
     s.man(
       s.pick(
-        _air(
-          _runBack,
+        air(
+          runBack,
           const V(0, 0, 104),
           const V(9, 30, -36),
           forward: 4,
           leftFeet: const V(-8, -8, -84),
-          left: _runFront.mirrored,
+          left: runFront.mirrored,
         ),
         stand(
-          _runFront,
-          left: _runBack.mirrored,
+          runFront,
+          left: runBack.mirrored,
           down: 4,
           forward: 5,
           rightLeg: const Leg(V(9, 6, ankleHeight)),
           leftLeg: const Leg(V(-9, -20, 20), toes: V(0, 1, -0.7)),
         ),
-        _air(
-          _runFront,
+        air(
+          runFront,
           const V(0, 0, 104),
           const V(8, -8, -84),
           forward: 4,
           leftFeet: const V(-9, 30, -36),
-          left: _runBack.mirrored,
+          left: runBack.mirrored,
         ),
       ),
     );
@@ -584,29 +584,29 @@ final sportPictures = <String, Picture>{
   'bound': Picture(Eye(66, 9), (s) {
     s.man(
       s.pick(
-        _air(
-          _runBack,
+        air(
+          runBack,
           const V(0, 0, 106),
           const V(9, 32, -40),
           forward: 14,
           leftFeet: const V(-8, -52, -62),
-          left: _runFront.mirrored,
+          left: runFront.mirrored,
         ),
         stand(
-          _runFront,
-          left: _runBack.mirrored,
+          runFront,
+          left: runBack.mirrored,
           down: 10,
           forward: 14,
           rightLeg: const Leg(V(9, 14, ankleHeight)),
           leftLeg: const Leg(V(-9, -40, 30), toes: V(0, 0.5, -1)),
         ),
-        _air(
-          _runFront,
+        air(
+          runFront,
           const V(0, 0, 106),
           const V(8, -52, -62),
           forward: 14,
           leftFeet: const V(-9, 32, -40),
-          left: _runBack.mirrored,
+          left: runBack.mirrored,
         ),
       ),
     );
@@ -614,29 +614,29 @@ final sportPictures = <String, Picture>{
   'run': Picture(Eye(66, 9), (s) {
     s.man(
       s.pick(
-        _air(
-          _runBack,
+        air(
+          runBack,
           const V(0, 0, 93),
           const V(9, 36, -52),
           forward: 9,
           leftFeet: const V(-8, -44, -68),
-          left: _runFront.mirrored,
+          left: runFront.mirrored,
         ),
         stand(
-          _runFront,
-          left: _runBack.mirrored,
+          runFront,
+          left: runBack.mirrored,
           down: 5,
           forward: 9,
           rightLeg: const Leg(V(9, 8, ankleHeight)),
           leftLeg: const Leg(V(-9, -34, 44), toes: V(0, 0, -1)),
         ),
-        _air(
-          _runFront,
+        air(
+          runFront,
           const V(0, 0, 93),
           const V(8, -44, -68),
           forward: 9,
           leftFeet: const V(-9, 36, -52),
-          left: _runBack.mirrored,
+          left: runBack.mirrored,
         ),
       ),
     );
@@ -671,8 +671,8 @@ final sportPictures = <String, Picture>{
     const near = Leg(V(12, -4, 13));
     s.man(
       stand(
-        x > 0 ? _runFront : _runBack,
-        left: (x > 0 ? _runBack : _runFront).mirrored,
+        x > 0 ? runFront : runBack,
+        left: (x > 0 ? runBack : runFront).mirrored,
         down: 24,
         back: 18,
         forward: 42,
@@ -708,7 +708,7 @@ final sportPictures = <String, Picture>{
       const V(0, 56, 132),
       const V(0, 104, 134),
     );
-    final (r, l) = _onBall(s.pick(at, at, const V(0, 66, 134)));
+    final (r, l) = onBall(s.pick(at, at, const V(0, 66, 134)));
     s
       ..man(
         stand(
@@ -729,7 +729,7 @@ final sportPictures = <String, Picture>{
       const V(0, 62, 88),
       const V(0, 116, 92),
     );
-    final (r, l) = _onBall(s.pick(at, at, const V(0, 76, 88)));
+    final (r, l) = onBall(s.pick(at, at, const V(0, 76, 88)));
     s
       ..man(
         Pose(
@@ -750,7 +750,7 @@ final sportPictures = <String, Picture>{
       const V(0, 52, 112),
       const V(0, 122, 126),
     );
-    final (r, l) = _onBall(
+    final (r, l) = onBall(
       s.pick(const V(0, 40, 110), const V(0, 52, 112), const V(0, 82, 124)),
     );
     s
@@ -805,7 +805,7 @@ final sportPictures = <String, Picture>{
       const V(0, 0, 211),
       const V(0, 52, 13),
     );
-    final (r, l) = _onBall(
+    final (r, l) = onBall(
       s.pick(at, at, const V(0, 42, 50)),
       fingers: s.pick(V.front, V.up, const V(0, 0.4, -1)),
       elbow: const V(1, 0, -0.4),
@@ -882,7 +882,7 @@ final sportPictures = <String, Picture>{
       const V(0, 12, 203),
       const V(0, 96, 178),
     );
-    final (r, l) = _onBall(
+    final (r, l) = onBall(
       s.pick(at, at, const V(0, 58, 170)),
       fingers: s.pick(const V(0, -0.6, 0.4), V.up, V.front),
       elbow: s.pick(
@@ -910,7 +910,7 @@ final sportPictures = <String, Picture>{
       const V(0, 62, 112),
       const V(0, 30, 246),
     );
-    final (r, l) = _onBall(
+    final (r, l) = onBall(
       s.pick(at, at, const V(0, 10, 216)),
       fingers: s.pick(const V(0, 0.6, -1), V.front, V.up),
       elbow: const V(1, -0.2, 0),
@@ -939,7 +939,7 @@ final sportPictures = <String, Picture>{
       const V(0, 40, 176),
       const V(0, -78, 226),
     );
-    final (r, l) = _onBall(
+    final (r, l) = onBall(
       s.pick(at, at, const V(0, -16, 212)),
       fingers: s.pick(const V(0, 0.6, -1), const V(0, 0.6, 1), V.up),
       elbow: const V(1, 0.2, 0),
@@ -965,7 +965,7 @@ final sportPictures = <String, Picture>{
   'ball-full-twist': Picture(Eye(20, 10), (s) {
     final x = s.pick(1.0, 0.0, -1.0);
     final at = V(48 * x, 50 - 38 * x * x, 118);
-    final (r, l) = _onBall(at, fingers: V(0.8 * x, 1 - 0.7 * x * x, 0));
+    final (r, l) = onBall(at, fingers: V(0.8 * x, 1 - 0.7 * x * x, 0));
     s
       ..man(stand(r, left: l, twist: 56 * x, down: 9, feet: 19))
       ..ball(at + V(6 * x, 0, 0), 13);
@@ -976,7 +976,7 @@ final sportPictures = <String, Picture>{
       const V(0, -44, 74),
       const V(0, -44, 128),
     );
-    final (r, l) = _onBall(at, fingers: V.up);
+    final (r, l) = onBall(at, fingers: V.up);
     final arms = s.t < 1
         ? (
             Arm(
@@ -1081,8 +1081,8 @@ final sportPictures = <String, Picture>{
     final f = s.man(
       _walk(
         x,
-        x > 0 ? _runBack : _runFront,
-        left: (x > 0 ? _runFront : _runBack).mirrored,
+        x > 0 ? runBack : runFront,
+        left: (x > 0 ? runFront : runBack).mirrored,
         forward: 24,
         down: 13,
       ),
@@ -1238,7 +1238,7 @@ final sportPictures = <String, Picture>{
           nod: -26,
           feet: 18,
         ),
-        _moved(
+        moved(
           stand(
             Arm(
               edge + V(20, -8, 0) - const V(0, 0, 4),
@@ -1253,7 +1253,7 @@ final sportPictures = <String, Picture>{
           ),
           const V(0, 0, 0),
         ),
-        _moved(
+        moved(
           stand(
             Arm(
               V(20, 122, 104),

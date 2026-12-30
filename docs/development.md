@@ -75,8 +75,13 @@ says they were scraped off the internet and advises against commercial use.
 
 The app shows line drawings from `assets/exercises/drawings`, up to three frames
 per exercise, and plays them back and forth. `tool/drawings.txt` says which
-exercise uses which drawing. An exercise without one gets muscle figures instead
-(`lib/ui/common/exercise_picture.dart`).
+exercise uses which drawing. Every exercise in the library has one, and a test
+checks that.
+
+The list ends with a few names that are not in the library. People's own
+exercises find their drawing by name (`lib/ui/common/exercise_picture.dart`), so
+add a line there for a common exercise the library lacks. Own exercises without
+a photo or a drawing get muscle figures.
 
 There are three sources. Their credits and licences are in
 [LICENSE.md](../assets/exercises/drawings/LICENSE.md), and in the app under
@@ -95,8 +100,8 @@ dart run tool/import_drawings.dart path/to/everkinetic path/to/workout-guide
 ```
 
 To draw a missing exercise, add a scene to the fitting `tool/draw/scenes_*.dart`.
-A scene poses the figure from `body.dart` and places equipment from
-`stage.dart`. Draw it into another folder first and look at it:
+A scene poses the figure from `body.dart` and places equipment, or a second
+person, from `stage.dart`. Draw it into another folder first and look at it:
 
 ```sh
 dart run tool/draw_exercises.dart =sit-up some/folder

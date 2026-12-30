@@ -39,8 +39,13 @@ class Stage extends Scene {
   /// One value for each of the three frames.
   T pick<T>(T a, T b, T c) => t < 0.25 ? a : (t < 0.75 ? b : c);
 
-  Figure man(Pose p) {
-    final f = Figure(p)..addTo(this);
+  Figure man(Pose p) => _figure(Figure(p));
+
+  /// Someone who helps the [man].
+  Figure partner(Pose p) => _figure(Figure(p, partner: true));
+
+  Figure _figure(Figure f) {
+    f.addTo(this);
     problems.addAll(f.problems);
     return f;
   }
@@ -146,6 +151,18 @@ class Stage extends Scene {
       ..add(
         Rod(_next, at - a * (thick / 2 + 0.7), at + a * (thick / 2 + 0.7), 3.2),
       );
+  }
+
+  /// A traffic cone.
+  void cone(V at, {double height = 32}) {
+    final g = _next;
+    solids
+      ..add(
+        Limb(g, at, at + V.up * height, 11, 1.8, melt: 0.5)
+          ..cutAt = at + V.up * 3
+          ..cutTowards = -V.up,
+      )
+      ..add(Block(_next, at + V.up * 1.5, const V(28, 28, 3), edge: 1));
   }
 
   void ball(V at, double r) => solids.add(
@@ -285,6 +302,17 @@ class Stage extends Scene {
     }
   }
 
+  /// Two low bars for the hands, over [y].
+  void parallettes({double y = 4}) {
+    for (final m in [1.0, -1.0]) {
+      rod(V(25 * m, y - 21, 25), V(25 * m, y + 21, 25), 1.9);
+      for (final k in [-17.0, 17.0]) {
+        rod(V(25 * m, y + k, 3), V(25 * m, y + k, 25), 1.7);
+        rod(V(25 * m - 13, y + k, 2), V(25 * m + 13, y + k, 2), 1.9);
+      }
+    }
+  }
+
   /// The rails of a Smith machine and its bar at [bar].
   void smith(V bar, {double height = 212, double plate = 17}) {
     for (final m in [1.0, -1.0]) {
@@ -295,6 +323,30 @@ class Stage extends Scene {
     post(V(-55, bar.y - 6, height), V(55, bar.y - 6, height), 7);
     barbell(bar, half: 76, plate: plate);
   }
+}
+
+/// [p] turned [degrees] to the left and then moved [by]. Places for the hands
+/// in the room stay where they are.
+Pose placed(Pose p, double degrees, [V by = V.zero]) {
+  V turn(V v) => v.turned(V.up, degrees);
+  Leg leg(Leg l) =>
+      Leg(turn(l.ankle) + by, knee: turn(l.knee), toes: turn(l.toes));
+  return Pose(
+    hips: turn(p.hips) + by,
+    up: turn(p.up),
+    front: turn(p.front),
+    bend: p.bend,
+    twist: p.twist,
+    side: p.side,
+    nod: p.nod,
+    ear: p.ear,
+    shrug: p.shrug,
+    reach: p.reach,
+    right: p.right,
+    left: p.left,
+    rightLeg: leg(p.rightLeg),
+    leftLeg: leg(p.leftLeg),
+  );
 }
 
 /// A direction that leans [degrees] from straight up towards the front.

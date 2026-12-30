@@ -1402,6 +1402,120 @@ final stretchPictures = <String, Picture>{
         ),
       );
   }),
+
+  // ---- On hands, a chair or with a roller stick
+  'st-dead-hang': _held(Eye(32, 7), (s) {
+    s.highBar(226, half: 52);
+    s.man(
+      hang(
+        const Arm(V(22, 0, 226), elbow: V(1, -0.2, 0)),
+        bar: 226,
+        rightLeg: const Leg(V(8, -8, 29), toes: V(0.1, 0.7, -1)),
+      ),
+    );
+  }),
+  'st-sphinx': _held(Eye(62, 12), (s) {
+    s.man(
+      prone(
+        const Arm(
+          V(19, 72, 5),
+          elbow: V(0.1, 1, -0.6),
+          hand: Hand.flat,
+          fingers: V.front,
+        ),
+        hips: const V(0, 0, 10.5),
+        tilt: 16,
+        bend: -26,
+        nod: -26,
+        rightLeg: const Leg(
+          V(9, -86, 8),
+          knee: V(0, 0, -1),
+          toes: V(0, -1, -0.2),
+        ),
+      ),
+    );
+  }),
+  'st-scorpion': Picture(Eye(-28, 40), (s) {
+    const out = Arm(
+      V(74, 46, 5),
+      elbow: V(1, 0, 0),
+      hand: Hand.flat,
+      fingers: V(1, 0, 0),
+    );
+    // The right leg goes over the back to the left side.
+    final a = s.pick(0.0, 34.0, 66.0), r = a * pi / 180;
+    s.man(
+      Pose(
+        hips: V(0, 0, 10.5 + a * 0.08),
+        up: V.front,
+        front: V(sin(r), 0, -cos(r)),
+        twist: -a,
+        nod: -6,
+        right: out,
+        rightLeg: s.pick(
+          const Leg(V(9.5, -86, 8), knee: V(0, 0, -1), toes: V(0, -1, -0.2)),
+          const Leg(V(2, -34, 76), knee: V(0.2, -1, 0), toes: V(0, 0.6, 1)),
+          const Leg(V(-50, -34, 13), knee: V(0, -0.6, 1), toes: V(-1, 0.5, 0)),
+        ),
+        leftLeg: const Leg(
+          V(-9.5, -86, 8),
+          knee: V(0, 0, -1),
+          toes: V(0, -1, -0.2),
+        ),
+      ),
+    );
+  }),
+  'st-chair-lean': _held(Eye(58, 11), (s) {
+    _chair(s);
+    final p = sit(
+      const Arm(V(21, -21, 80), elbow: V(1, -0.6, 0.3), bar: V.up),
+      forward: 34,
+      bend: -8,
+      nod: -10,
+    );
+    s.man(placed(p, 0, const V(0, 9, 0)));
+  }),
+  'st-shin-stick': Picture(Eye(38, 14), (s) {
+    const leg = Leg(V(12, 52, ankleHeight), knee: V(0.1, 0, 1));
+    final knee = Figure(floorSit(idle, rightLeg: leg)).rightKnee;
+    final down = (leg.ankle - knee).unit;
+    final at = knee + down * s.mix(8, 34) + V.right.cross(down).unit * -6;
+    s
+      ..man(
+        floorSit(
+          Arm(at + V.right * 17, elbow: const V(1, -0.4, 0)),
+          left: Arm(at - V.right * 17, elbow: const V(-1, -0.4, 0)),
+          forward: s.mix(14, 30),
+          bend: s.mix(6, 20),
+          nod: 6,
+          rightLeg: leg,
+          leftLeg: const Leg(V(-16, 85, 9), knee: V.up, toes: V(-0.1, 0.2, 1)),
+        ),
+      )
+      ..rod(at - V.right * 25, at + V.right * 25, 1.6)
+      ..rod(at - V.right * 11, at + V.right * 11, 2.6);
+  }),
+  'st-neck-stick': Picture(Eye(148, 12), (s) {
+    final z = s.mix(48, 39);
+    final p = floorSit(
+      Arm.chest(V(21, -9, z), elbow: const V(1, 0.5, -0.4)),
+      nod: s.mix(12, 6),
+      rightLeg: const Leg(
+        V(-10, 34, 9),
+        knee: V(1, 0.2, 0.3),
+        toes: V(-0.8, 0.5, 0),
+      ),
+      leftLeg: const Leg(
+        V(12, 44, 9),
+        knee: V(-1, 0.2, 0.3),
+        toes: V(0.8, 0.5, 0),
+      ),
+    );
+    final f = s.man(p);
+    s
+      ..rod(f.chest(-29, -9, z), f.chest(29, -9, z), 1.6)
+      ..rod(f.chest(-13, -9, z), f.chest(13, -9, z), 2.6);
+  }),
 };
 
 Arm _sideUp(double up) =>

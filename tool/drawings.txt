@@ -860,3 +860,57 @@ Lower_Back-SMR own:roll-lower-back
 Latissimus_Dorsi-SMR own:roll-lats
 Brachialis-SMR own:roll-upper-arm
 Foot-SMR own:roll-foot
+# Drawn here: stretches with a partner
+Adductor_Groin own:partner-groin-legs-up
+Lying_Bent_Leg_Groin own:partner-groin-bent-legs
+Lying_Crossover own:partner-knee-across
+Lying_Glute own:partner-glute
+Lying_Hamstring own:partner-hamstring
+Lying_Prone_Quadriceps own:partner-prone-quad
+Behind_Head_Chest_Stretch own:partner-chest-elbows
+Overhead_Lat own:partner-lat
+Overhead_Triceps own:partner-triceps
+Seated_Biceps own:partner-biceps
+Seated_Front_Deltoid own:partner-front-deltoid
+Seated_Glute own:partner-seated-glute
+Seated_Hamstring own:partner-seated-hamstring
+# Drawn here: drills and strongman
+Box_Skip own:box-skip
+Side_Hop-Sprint own:side-hop-sprint
+Single-Cone_Sprint_Drill own:cone-circle
+Single-Leg_Hop_Progression own:one-leg-cone-hop
+Single-Leg_Stride_Jump own:box-stride-jump
+Carioca_Quick_Step own:carioca
+Moving_Claw_Series own:claw-run
+Kneeling_Arm_Drill own:kneeling-arm-drill
+Linear_3-Part_Start_Technique own:sprint-start
+Chest_Push_with_Run_Release own:chest-push-run
+Return_Push_from_Stance own:partner-ball-return
+Heavy_Bag_Thrust own:heavy-bag-thrust
+Drop_Push own:drop-push
+Incline_Push-Up_Depth_Jump own:incline-push-up-jump
+Atlas_Stone_Trainer own:stone-trainer
+Conans_Wheel own:conans-wheel
+Power_Stairs own:power-stairs
+# Drawn here: the rest
+Bosu_Ball_Cable_Crunch_With_Side_Bends own:bosu-cable-crunch
+Calf_Raise_On_A_Dumbbell own:calf-raise-on-dumbbell
+Dumbbell_Lying_Pronation own:lying-pronation
+Dumbbell_Lying_Supination own:lying-external-rotation
+Finger_Curls own:finger-curl
+Wrist_Rotations_with_Straight_Bar own:bar-wrist-roll
+Squat_with_Plate_Movers own:squat-plate-mover
+Open_Palm_Kettlebell_Clean own:kb-open-palm-clean
+One-Arm_Open_Palm_Kettlebell_Clean own:kb-open-palm-clean-one
+London_Bridges own:rope-lean-back
+Iron_Crosses_stretch own:st-scorpion
+Chair_Upper_Body_Stretch own:st-chair-lean
+Anterior_Tibialis-SMR own:st-shin-stick
+Neck-SMR own:st-neck-stick
+# Not in the library. The owner's own exercises find a drawing by their name.
+Dead_Hang own:st-dead-hang
+Scapular_Push-Up own:scapular-push-up
+Sphinx_Stretch own:st-sphinx
+Parallette_Deficit_Push-Up own:parallette-push-up
+Parallette_L-Sit own:parallette-l-sit
+Wrist_Mobility_Circles own:st-wrist-circles
