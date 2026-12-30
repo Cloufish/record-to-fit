@@ -120,6 +120,6 @@ More docs: [development](docs/development.md), [CI and releases](docs/ci.md),
 
 ## Credits
 
-- Exercise data and pictures: [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
+- Exercise data: [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
 - Typeface: [Archivo](https://github.com/Omnibus-Type/Archivo), under the
   [SIL Open Font License](assets/fonts/OFL-Archivo.txt)

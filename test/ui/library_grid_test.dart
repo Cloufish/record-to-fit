@@ -150,13 +150,13 @@ void main() {
     await teardown(tester);
   });
 
-  testWidgets('detail animates two images and pauses', (tester) async {
+  testWidgets('detail animates two photos and pauses', (tester) async {
     db = AppDatabase.forTesting();
     await tester.runAsync(
       () => insertExercise(
         'bench',
         'Bench Press',
-        images: ['asset:a.jpg', 'asset:b.jpg'],
+        images: ['file:a.jpg', 'file:b.jpg'],
       ),
     );
     await pumpApp(tester, const ExerciseDetailScreen(exerciseId: 'bench'));
@@ -175,10 +175,10 @@ void main() {
     await teardown(tester);
   });
 
-  testWidgets('single image stays static', (tester) async {
+  testWidgets('single photo stays static', (tester) async {
     db = AppDatabase.forTesting();
     await tester.runAsync(
-      () => insertExercise('bench', 'Bench Press', images: ['asset:a.jpg']),
+      () => insertExercise('bench', 'Bench Press', images: ['file:a.jpg']),
     );
     await pumpApp(tester, const ExerciseDetailScreen(exerciseId: 'bench'));
     expect(find.byTooltip('Pause animation'), findsNothing);

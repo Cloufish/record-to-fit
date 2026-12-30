@@ -65,13 +65,15 @@ dart run build_runner build --delete-conflicting-outputs
 dart run tool/fetch_exercises.dart
 ```
 
-This downloads the exercise data again and rewrites `exercises.json`. Pictures
-already in `assets/exercises/img` are kept; delete that folder first for fresh
-ones. If the `failed:` count at the end is above 0, some pictures did not
-download, so run it again. New asset folders must be listed under
-`flutter: assets:` in `pubspec.yaml`.
+This downloads the exercise data again and rewrites `exercises.json`.
 
-## README screenshots
+The dataset also has photos, but do not add them. Their
+[original collector](https://github.com/wrkout/exercises.json/blob/master/CONTRIBUTING.md)
+says they were scraped off the internet and advises against commercial use. The
+app draws the muscles each exercise works instead
+(`lib/ui/common/exercise_picture.dart`).
+
+## Screenshots
 
 ```sh
 flutter test tool/readme_screenshots_test.dart

@@ -7,11 +7,12 @@ import 'package:record_to_fit/data/db.dart';
 import 'package:record_to_fit/data/providers.dart';
 import 'package:record_to_fit/data/routine_repo.dart';
 import 'package:record_to_fit/domain/set_type.dart';
+import 'package:record_to_fit/ui/common/body_map.dart';
 import 'package:record_to_fit/ui/common/exercise_image.dart';
 import 'package:record_to_fit/ui/routines/routine_editor_screen.dart';
 
 void main() {
-  testWidgets('editor rows show a thumbnail or a placeholder icon', (
+  testWidgets('editor rows show the owner photo or the body map', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(800, 1600);
@@ -35,7 +36,7 @@ void main() {
               isCustom: false,
             ),
           );
-      await ins('a', const ['asset:x/0.jpg', 'asset:x/1.jpg']);
+      await ins('a', const ['file:x/0.jpg', 'file:x/1.jpg']);
       await ins('b', const []);
       final repo = RoutineRepo(db);
       routineId = await repo.create('Push');
@@ -59,9 +60,9 @@ void main() {
     }
     final imgs = tester.widgetList<ExerciseImage>(find.byType(ExerciseImage));
     expect(imgs, hasLength(1));
-    expect(imgs.single.ref, 'asset:x/0.jpg');
+    expect(imgs.single.ref, 'file:x/0.jpg');
     expect(imgs.single.cacheWidth, 168);
-    expect(find.byIcon(Icons.fitness_center), findsOneWidget);
+    expect(find.byType(BodyMap), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 1));
     await tester.runAsync(db.close);

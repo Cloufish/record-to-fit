@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
-/// Renders an exercise image ref: `asset:<path>` or `file:<path>`.
+/// Renders one of the owner's exercise photos, a `file:<path>` ref.
 class ExerciseImage extends StatelessWidget {
   const ExerciseImage(
     this.ref, {
@@ -24,20 +24,10 @@ class ExerciseImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget broken(BuildContext c, Object e, StackTrace? s) => SizedBox(
-          width: width,
-          height: height,
-          child: const Icon(Icons.image_not_supported),
-        );
-    if (ref.startsWith('asset:')) {
-      return Image.asset(
-        ref.substring(6),
-        width: width,
-        height: height,
-        fit: fit,
-        cacheWidth: cacheWidth,
-        errorBuilder: broken,
-      );
-    }
+      width: width,
+      height: height,
+      child: const Icon(Icons.image_not_supported),
+    );
     if (ref.startsWith('file:')) {
       return Image.file(
         File(ref.substring(5)),

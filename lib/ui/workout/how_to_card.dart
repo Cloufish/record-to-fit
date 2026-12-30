@@ -4,10 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/db.dart';
 import '../../domain/workout_session.dart';
 import '../common/exercise_image.dart';
+import '../common/exercise_picture.dart';
 import '../library/youtube_link.dart';
 
-/// Collapsible "How to" card for the exercise being done: pictures,
-/// instructions and a YouTube search. The caller owns whether it is open.
+/// Collapsible "How to" card for the exercise being done: the muscles it
+/// works (or the owner's photos), instructions and a YouTube search. The
+/// caller owns whether it is open.
 class HowToCard extends ConsumerWidget {
   const HowToCard({
     super.key,
@@ -23,6 +25,7 @@ class HowToCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final photos = ownPhotos(exercise);
     return Card(
       key: const Key('how-to-card'),
       margin: const EdgeInsets.only(top: 16),
@@ -50,13 +53,13 @@ class HowToCard extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (exercise.images.isNotEmpty)
+                  if (photos.isNotEmpty)
                     SizedBox(
                       height: 160,
                       child: ListView(
                         scrollDirection: Axis.horizontal,
                         children: [
-                          for (final img in exercise.images)
+                          for (final img in photos)
                             Padding(
                               padding: const EdgeInsets.only(right: 8),
                               child: ClipRRect(
@@ -70,7 +73,12 @@ class HowToCard extends ConsumerWidget {
                             ),
                         ],
                       ),
-                    ),
+                    )
+                  else ...[
+                    Center(child: ExerciseFigures(exercise, height: 160)),
+                    const SizedBox(height: 8),
+                    Text(musclesWorked(exercise)),
+                  ],
                   const SizedBox(height: 8),
                   for (final (i, step) in exercise.instructions.indexed)
                     Padding(

@@ -15,7 +15,8 @@ String _hint(PermissionItem item) => switch (item) {
   PermissionItem.notifications => 'Needed to show the rest alarm.',
   PermissionItem.exactAlarm => 'Lets the alarm fire exactly on time.',
   PermissionItem.batteryOptimization =>
-    'Stops the system from delaying the alarm.',
+    'Stops the system from delaying the alarm. In the list that opens, show '
+        "all apps, find Record to Fit and choose Don't optimise.",
   PermissionItem.colorOsBackground => colorOsInstructions,
 };
 

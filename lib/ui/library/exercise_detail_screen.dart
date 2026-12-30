@@ -8,6 +8,7 @@ import '../../data/providers.dart';
 import '../../domain/bodyweight_load.dart';
 import '../../domain/set_type.dart';
 import '../common/exercise_image.dart';
+import '../common/exercise_picture.dart';
 import '../common/exercise_note.dart';
 import '../common/labels.dart';
 import '../type.dart';
@@ -113,13 +114,15 @@ class _Body extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final photos = ownPhotos(exercise);
     return ListView(
       padding: withBottomInset(context, const EdgeInsets.all(16)),
       children: [
-        if (exercise.images.isNotEmpty) ...[
-          _AnimatedPictures(images: exercise.images),
-          const SizedBox(height: 20),
-        ],
+        if (photos.isNotEmpty)
+          _AnimatedPictures(images: photos)
+        else
+          ExerciseFigures(exercise, height: 220),
+        const SizedBox(height: 20),
         Text(
           exercise.name,
           key: const Key('exercise-title'),
@@ -242,7 +245,7 @@ class _Body extends ConsumerWidget {
   );
 }
 
-/// Shows the exercise pictures one at a time, alternating (start / end) every
+/// Shows the owner's photos one at a time, alternating (start / end) every
 /// second while this page is the visible route; a pause button stops it.
 /// A single picture stays static and has no button.
 class _AnimatedPictures extends StatefulWidget {

@@ -11,7 +11,7 @@ import '../../domain/duration_format.dart';
 import '../../domain/routine_set_type.dart';
 import '../../domain/set_type.dart';
 import '../../domain/units.dart';
-import '../common/exercise_image.dart';
+import '../common/exercise_picture.dart';
 import '../type.dart';
 import '../common/reps_seconds_toggle.dart';
 import '../common/volume_panel.dart';
@@ -452,21 +452,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
             return ListTile(
               key: ValueKey(item.id),
               onLongPress: () => _toggle(item.id),
-              leading: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: SizedBox(
-                  width: 56,
-                  height: 56,
-                  child: exercise.images.isEmpty
-                      ? const Icon(Icons.fitness_center)
-                      : ExerciseImage(
-                          exercise.images.first,
-                          width: 56,
-                          height: 56,
-                          cacheWidth: 168,
-                        ),
-                ),
-              ),
+              leading: ExerciseThumb(exercise),
               title: Text(exercise.name),
               subtitle: Text(routineItemSummary(item, exercise)),
               onTap: () async {

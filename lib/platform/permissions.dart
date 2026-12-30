@@ -3,6 +3,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../data/providers.dart';
 import '../data/settings_repo.dart';
+import 'battery_settings.dart';
 import 'notifications.dart';
 
 enum PermissionItem {
@@ -30,9 +31,13 @@ abstract class PermissionChecker {
 }
 
 class AndroidPermissionChecker implements PermissionChecker {
-  AndroidPermissionChecker(this._settings);
+  AndroidPermissionChecker(
+    this._settings, {
+    this._battery = const BatterySettings(),
+  });
 
   final SettingsRepo _settings;
+  final BatterySettings _battery;
 
   @override
   Future<Map<PermissionItem, bool>> checkAll() async {
@@ -42,7 +47,7 @@ class AndroidPermissionChecker implements PermissionChecker {
       PermissionItem.exactAlarm:
           await android?.canScheduleExactNotifications() ?? false,
       PermissionItem.batteryOptimization:
-          await Permission.ignoreBatteryOptimizations.isGranted,
+          await _battery.isUnrestricted(),
       PermissionItem.colorOsBackground: await _settings.colorOsAck(),
     };
   }
@@ -55,7 +60,7 @@ class AndroidPermissionChecker implements PermissionChecker {
       case PermissionItem.exactAlarm:
         await (await androidNotifications())?.requestExactAlarmsPermission();
       case PermissionItem.batteryOptimization:
-        await _requestOrOpenSettings(Permission.ignoreBatteryOptimizations);
+        await _battery.open();
       case PermissionItem.colorOsBackground:
         await openAppSettings();
     }

@@ -10,5 +10,6 @@ class MainActivity : FlutterFragmentActivity() {
         WorkoutNotificationChannel(applicationContext).register(flutterEngine)
         RestAlertChannel(applicationContext).register(flutterEngine)
         LockTaskChannel(this).register(flutterEngine)
+        BatterySettingsChannel(this).register(flutterEngine)
     }
 }

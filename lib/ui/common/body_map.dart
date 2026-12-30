@@ -43,6 +43,14 @@ const double _designHeight = 220;
 List<BodyRegion> regionsFor(BodySide side) =>
     side == BodySide.front ? _frontRegions : _backRegions;
 
+/// How far down the figure [m] sits on [side], from 0 (head) to 1 (feet).
+double muscleCentre(Muscle m, BodySide side) {
+  for (final r in regionsFor(side)) {
+    if (r.muscle == m) return r.path.getBounds().center.dy / _designHeight;
+  }
+  return 0.5;
+}
+
 /// The base figure outline for [side].
 Path silhouetteFor(BodySide side) => _silhouette;
 

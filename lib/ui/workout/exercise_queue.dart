@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/providers.dart';
 import '../../domain/routine_colors.dart';
 import '../../domain/workout_session.dart';
-import '../common/exercise_image.dart';
+import '../common/exercise_picture.dart';
 import '../routines/color_swatch_row.dart';
 import '../routines/routine_editor_screen.dart' show routineTargetSummary;
 import '../type.dart';
@@ -77,33 +77,6 @@ class ExerciseQueue extends ConsumerWidget {
   );
 }
 
-class _Thumb extends StatelessWidget {
-  const _Thumb(this.exercise);
-
-  final SessionExercise exercise;
-
-  @override
-  Widget build(BuildContext context) {
-    const size = 44.0;
-    final images = exercise.exercise.images;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: images.isEmpty
-            ? const Icon(Icons.fitness_center)
-            : ExerciseImage(
-                images.first,
-                width: size,
-                height: size,
-                cacheWidth: 96,
-              ),
-      ),
-    );
-  }
-}
-
 class _QueueCard extends StatelessWidget {
   const _QueueCard({
     super.key,
@@ -131,7 +104,7 @@ class _QueueCard extends StatelessWidget {
         padding: const EdgeInsets.all(10),
         child: Row(
           children: [
-            _Thumb(exercise),
+            ExerciseThumb(exercise.exercise, size: 44),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -227,7 +200,7 @@ class _QueueSheet extends ConsumerWidget {
             ListTile(
               key: Key('queue-row-${e.order}'),
               selected: e.order == session.currentOrder,
-              leading: _Thumb(e),
+              leading: ExerciseThumb(e.exercise, size: 44),
               title: Text(e.exercise.name),
               subtitle: Text('${e.workingSetsDone}/${e.plannedSets} sets'),
               trailing: e.isFinished ? const Icon(Icons.check) : null,

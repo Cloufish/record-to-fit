@@ -11,6 +11,7 @@ import '../../domain/muscles.dart';
 import '../../domain/popularity.dart';
 import '../../domain/routine_phase.dart';
 import '../common/exercise_image.dart';
+import '../common/exercise_picture.dart';
 import '../common/labels.dart';
 import '../common/insets.dart';
 
@@ -336,6 +337,21 @@ class _ExerciseCard extends StatelessWidget {
   final int used;
   final VoidCallback onTap;
 
+  /// The owner's photo, or the muscles worked. The text below names them.
+  Widget _picture() {
+    final photo = ownPhotos(exercise).firstOrNull;
+    if (photo != null) return ExerciseImage(photo, cacheWidth: 400);
+    return ExcludeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: LayoutBuilder(
+          builder: (_, box) =>
+              ExerciseFigures(exercise, height: box.maxHeight),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -357,13 +373,7 @@ class _ExerciseCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  exercise.images.isEmpty
-                      ? const Center(child: Icon(Icons.fitness_center))
-                      : ExerciseImage(
-                          exercise.images.first,
-                          fit: BoxFit.cover,
-                          cacheWidth: 400,
-                        ),
+                  _picture(),
                   Positioned(
                     top: 0,
                     right: 0,
@@ -500,21 +510,7 @@ class _ExerciseTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final muscles = exercise.primaryMuscles.map(capitalize).join(', ');
     return ListTile(
-      leading: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: SizedBox(
-          width: 56,
-          height: 56,
-          child: exercise.images.isEmpty
-              ? const Icon(Icons.fitness_center)
-              : ExerciseImage(
-                  exercise.images.first,
-                  width: 56,
-                  height: 56,
-                  cacheWidth: 168,
-                ),
-        ),
-      ),
+      leading: ExerciseThumb(exercise),
       title: Text(exercise.name),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

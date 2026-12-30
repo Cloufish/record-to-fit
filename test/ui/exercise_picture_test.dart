@@ -1,0 +1,92 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:record_to_fit/data/db.dart';
+import 'package:record_to_fit/domain/muscles.dart';
+import 'package:record_to_fit/domain/set_type.dart';
+import 'package:record_to_fit/ui/common/body_map.dart';
+import 'package:record_to_fit/ui/common/exercise_image.dart';
+import 'package:record_to_fit/ui/common/exercise_picture.dart';
+
+Exercise _exercise({
+  List<String> primary = const ['chest'],
+  List<String> secondary = const [],
+  List<String> images = const [],
+}) => Exercise(
+  id: 'e',
+  name: 'E',
+  category: 'strength',
+  primaryMuscles: primary,
+  secondaryMuscles: secondary,
+  instructions: const [],
+  images: images,
+  setType: SetType.weightReps,
+  isCustom: false,
+  archived: false,
+);
+
+void main() {
+  Future<void> pump(WidgetTester t, Widget w) => t.pumpWidget(
+    MaterialApp(
+      home: Scaffold(body: Center(child: w)),
+    ),
+  );
+
+  testWidgets('pictures from older versions fall back to the body map', (
+    t,
+  ) async {
+    final e = _exercise(images: ['asset:assets/exercises/img/E/0.jpg']);
+    expect(ownPhotos(e), isEmpty);
+    await pump(t, ExerciseThumb(e));
+    expect(find.byType(BodyMap), findsOneWidget);
+    expect(find.byIcon(Icons.image_not_supported), findsNothing);
+  });
+
+  testWidgets("the owner's photo wins over the body map", (t) async {
+    await pump(t, ExerciseThumb(_exercise(images: ['file:x.jpg'])));
+    expect(find.byType(ExerciseImage), findsOneWidget);
+    expect(find.byType(BodyMap), findsNothing);
+  });
+
+  testWidgets('no known muscle shows the icon', (t) async {
+    await pump(t, ExerciseThumb(_exercise(primary: const ['nonsense'])));
+    expect(find.byIcon(Icons.fitness_center), findsOneWidget);
+  });
+
+  testWidgets('the main muscle is inside the thumbnail for every muscle', (
+    t,
+  ) async {
+    for (final m in Muscle.values) {
+      await pump(t, ExerciseThumb(_exercise(primary: [m.dbName])));
+      final thumb = t.getRect(find.byType(ExerciseThumb));
+      final map = t.getRect(find.byType(BodyMap));
+      final y = map.top + muscleCentre(m, sideFor(m)) * map.height;
+      expect(thumb.contains(Offset(thumb.center.dx, y)), isTrue, reason: '$m');
+      expect(map.top, lessThanOrEqualTo(thumb.top), reason: '$m');
+      expect(map.bottom, greaterThanOrEqualTo(thumb.bottom), reason: '$m');
+    }
+  });
+
+  testWidgets('figures show both sides, main muscles stronger', (t) async {
+    await pump(
+      t,
+      ExerciseFigures(_exercise(secondary: const ['triceps']), height: 160),
+    );
+    final maps = t.widgetList<BodyMap>(find.byType(BodyMap)).toList();
+    expect(maps.map((m) => m.side), BodySide.values);
+    expect(maps.first.intensity[Muscle.chest], 1);
+    expect(maps.first.intensity[Muscle.triceps], lessThan(1));
+    expect(find.bySemanticsLabel('Works chest. Also triceps.'), findsOneWidget);
+  });
+
+  testWidgets('figures shrink in a card that is tall and narrow', (t) async {
+    await pump(
+      t,
+      SizedBox(
+        width: 120,
+        height: 360,
+        child: ExerciseFigures(_exercise(), height: 360),
+      ),
+    );
+    expect(t.takeException(), isNull);
+  });
+}

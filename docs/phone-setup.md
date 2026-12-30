@@ -5,8 +5,11 @@
 The first time you start a workout, the app shows a permissions checklist:
 
 - Allow notifications.
-- Allow exact alarms. The rest alarm and reminders need them.
-- Set battery usage to **Unrestricted**.
+- Allow alarms and reminders. The rest alarm needs this to ring on time.
+- Turn off battery optimisation. **Fix** opens a list of apps: show all apps,
+  find Record to Fit and choose **Don't optimise**. On some phones the same
+  setting is under **Settings → Apps → Record to Fit → Battery →
+  Unrestricted**.
 
 ## OPPO and ColorOS
 
