@@ -76,11 +76,20 @@ app draws the muscles each exercise works instead
 ## Screenshots
 
 ```sh
-flutter test tool/readme_screenshots_test.dart
+flutter test tool
 ```
 
 This renders the real screens with made-up data into
-`docs/images/screen-*.png`. Run it after changing how a screen looks.
+`docs/images/screen-*.png`: `readme_screenshots_test.dart` those in the README,
+`guide_screenshots_test.dart` those in `docs/guide`. Run it after changing how a
+screen looks. For one picture, add its name:
+
+```sh
+flutter test tool/guide_screenshots_test.dart --name '^library$'
+```
+
+When you add or change a feature or setting, update its page in
+[the guide](guide/README.md) too.
 
 ## Logo
 

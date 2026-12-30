@@ -8,9 +8,9 @@ Record to Fit is an Android app for planning, logging and reviewing strength
 training. It has no account, no ads and no server: workouts, measurements and
 photos live in a database on your phone, and logging works in airplane mode.
 
-**[Download the APK](https://github.com/Cloufish/record-to-fit/releases/latest)**
-(about 120 MB, because the exercise pictures are bundled) and follow
-[Install](#install).
+**[Download the APK](https://github.com/Cloufish/record-to-fit/releases/latest)**,
+follow [Install](#install), and see the **[guide](docs/guide/README.md)** for every
+feature and setting.
 
 <p align="center">
   <img src="docs/images/screen-today.png" width="24%" alt="Workout tab: today's Pull day with a Start button, a 40-workout streak and a colour-coded training calendar">
@@ -114,8 +114,9 @@ and [drift](https://drift.simonbinder.eu) (SQLite) for storage.
 | `lib/platform` | Alarms, notifications and the workout lock |
 | `test` | Unit and widget tests, laid out like `lib` |
 
-More docs: [development](docs/development.md), [CI and releases](docs/ci.md),
-[phone setup](docs/phone-setup.md), [webhook](docs/webhook.md) and the
+More docs: [user guide](docs/guide/README.md), [development](docs/development.md), [CI and releases](docs/ci.md),
+[phone setup](docs/phone-setup.md), [webhook](docs/webhook.md),
+[privacy policy](docs/privacy-policy.md) and the
 [device test checklist](docs/device-acceptance-checklist.md).
 
 ## Credits
