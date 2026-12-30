@@ -279,8 +279,8 @@ void shot(
     NativeDatabase(File(_seeded).copySync('${_work.path}/$name.db')),
   );
   await t.runAsync(() async => seed?.call(db));
-  t.view.physicalSize = _size;
-  t.view.devicePixelRatio = 1;
+  t.view.physicalSize = _size * 2;
+  t.view.devicePixelRatio = 2;
   addTearDown(t.view.reset);
   await t.pumpWidget(
     RepaintBoundary(

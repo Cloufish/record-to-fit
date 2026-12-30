@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/db.dart';
+import '../../data/exercise_drawings.dart';
 import '../../domain/muscles.dart';
 import 'body_map.dart';
+import 'exercise_drawing.dart';
 import 'exercise_image.dart';
+import 'picture_loop.dart';
 
 /// The owner's own photos of [exercise]. Databases and backups from older
 /// versions still hold `asset:` refs to pictures the app no longer has.
@@ -11,6 +14,10 @@ List<String> ownPhotos(Exercise exercise) => [
   for (final ref in exercise.images)
     if (ref.startsWith('file:')) ref,
 ];
+
+/// The frames of the drawing of [exercise], empty when it has none.
+List<String> drawingsOf(Exercise exercise) =>
+    exerciseDrawings[exercise.id] ?? const [];
 
 List<Muscle> _muscles(List<String> names) =>
     names.map(Muscle.fromDb).whereType<Muscle>().toList();
@@ -21,8 +28,8 @@ Map<Muscle, double> _worked(Exercise e) => {
   for (final m in _muscles(e.primaryMuscles)) m: 1,
 };
 
-/// Square list thumbnail: the owner's photo, or the body map zoomed in on the
-/// main muscle. Decorative, as the name is always next to it.
+/// Square list thumbnail: the owner's photo, the drawing, or the body map zoomed
+/// in on the main muscle. Decorative, as the name is always next to it.
 class ExerciseThumb extends StatelessWidget {
   const ExerciseThumb(this.exercise, {super.key, this.size = 56});
 
@@ -32,6 +39,7 @@ class ExerciseThumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final photo = ownPhotos(exercise).firstOrNull;
+    final drawing = drawingsOf(exercise).firstOrNull;
     return ExcludeSemantics(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
@@ -44,6 +52,8 @@ class ExerciseThumb extends StatelessWidget {
                   height: size,
                   cacheWidth: (size * 3).round(),
                 )
+              : drawing != null
+              ? DrawingFrame(drawing, longestSide: size, cropped: true)
               : _zoomedMap(),
         ),
       ),
@@ -72,6 +82,58 @@ class ExerciseThumb extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// How [exercise] is done: the owner's photos, else the drawing, played as a
+/// loop. Falls back to the muscles it works, on the body map.
+class ExercisePicture extends StatelessWidget {
+  const ExercisePicture(this.exercise, {super.key, required this.height});
+
+  final Exercise exercise;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final photos = ownPhotos(exercise);
+    final drawings = drawingsOf(exercise);
+    if (photos.isEmpty && drawings.isEmpty) {
+      return Center(child: ExerciseFigures(exercise, height: height));
+    }
+    return Semantics(
+      image: true,
+      label: photos.isNotEmpty
+          ? 'Photo of ${exercise.name}'
+          : 'Drawing of ${exercise.name}',
+      child: PictureLoop(
+        // Another exercise starts at its own first frame.
+        key: ValueKey(exercise.id),
+        height: height,
+        frames: [
+          if (photos.isNotEmpty)
+            for (final (i, photo) in photos.indexed)
+              Center(
+                key: ValueKey('frame-$i'),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: ExerciseImage(
+                    photo,
+                    height: height,
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              )
+          else
+            for (final (i, name) in drawings.indexed)
+              DrawingFrame(
+                name,
+                key: ValueKey('frame-$i'),
+                // Lying figures are wider than the picture is high.
+                longestSide: height * 1.5,
+              ),
+        ],
+      ),
     );
   }
 }

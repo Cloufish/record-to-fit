@@ -5,6 +5,7 @@ import 'package:record_to_fit/app_shell.dart';
 import 'package:record_to_fit/data/db.dart';
 import 'package:record_to_fit/data/providers.dart';
 import 'package:record_to_fit/data/routine_repo.dart';
+import 'package:record_to_fit/data/settings_repo.dart';
 import 'package:record_to_fit/domain/set_type.dart';
 import 'package:record_to_fit/platform/permissions.dart';
 import 'package:record_to_fit/platform/rest_alarm.dart';
@@ -128,30 +129,45 @@ void main() {
     await settle(t);
   }
 
-  testWidgets('expanded on set 1, collapsed on set 2, toggle is kept', (
-    t,
-  ) async {
+  testWidgets('open on every set until the owner hides it', (t) async {
     await pumpWorkout(t);
     expect(find.text('1. Lie on the bench'), findsOneWidget);
     expect(find.text('Search on YouTube'), findsOneWidget);
 
     await logSet(t);
     expectWorkoutHeader('Bench Press', 'Set 2 of 3');
+    expect(find.text('1. Lie on the bench'), findsOneWidget);
+
+    // Hidden by hand stays hidden on the next set.
+    await t.tap(find.byKey(const Key('how-to-toggle')));
+    await settle(t);
+    expect(find.text('1. Lie on the bench'), findsNothing);
+    await logSet(t);
+    expectWorkoutHeader('Bench Press', 'Set 3 of 3');
     expect(find.byKey(const Key('how-to-card')), findsOneWidget);
     expect(find.text('1. Lie on the bench'), findsNothing);
 
-    // Opened by hand on set 2 stays open on set 3.
+    // Opening it again sticks too.
     await t.tap(find.byKey(const Key('how-to-toggle')));
-    await t.pump();
+    await settle(t);
     expect(find.text('1. Lie on the bench'), findsOneWidget);
-    await logSet(t);
-    expectWorkoutHeader('Bench Press', 'Set 3 of 3');
-    expect(find.text('1. Lie on the bench'), findsOneWidget);
+    await teardown(t);
+  });
 
-    // Closing it by hand sticks too.
-    await t.tap(find.byKey(const Key('how-to-toggle')));
-    await t.pump();
+  testWidgets('hidden for one exercise is remembered for the next workout', (
+    t,
+  ) async {
+    await t.runAsync(() => SettingsRepo(db).setHowToHidden('a', true));
+    await pumpWorkout(t);
+    expect(find.byKey(const Key('how-to-card')), findsOneWidget);
     expect(find.text('1. Lie on the bench'), findsNothing);
+    await teardown(t);
+  });
+
+  testWidgets('hiding it for another exercise changes nothing here', (t) async {
+    await t.runAsync(() => SettingsRepo(db).setHowToHidden('b', true));
+    await pumpWorkout(t);
+    expect(find.text('1. Lie on the bench'), findsOneWidget);
     await teardown(t);
   });
 

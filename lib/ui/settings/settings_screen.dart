@@ -13,6 +13,7 @@ import 'body_profile_screen.dart';
 import 'backup_actions.dart';
 import 'controller_settings_screen.dart';
 import 'plate_calculator_section.dart';
+import 'drawing_credits_tile.dart';
 import 'privacy_policy_tile.dart';
 import 'progression_section.dart';
 import 'reminder_settings_section.dart';
@@ -185,6 +186,7 @@ class SettingsScreen extends ConsumerWidget {
           const WorkoutLockTile(),
           const _Header('About'),
           const PrivacyPolicyTile(),
+          const DrawingCreditsTile(),
         ],
       ),
     );

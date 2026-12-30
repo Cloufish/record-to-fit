@@ -31,7 +31,7 @@ moment you log it.
 
 <p>
   <img src="../images/screen-workout.png" width="32%" alt="Barbell row: set 1 of 4, last time's sets, weight and reps steppers, effort scale and Done button">
-  <img src="../images/screen-workout-more.png" width="32%" alt="Further down the same screen: Up next, the How to card and the sets done so far">
+  <img src="../images/screen-workout-more.png" width="32%" alt="Further down the same screen: the How to card with its drawing and steps, then the sets done so far">
   <img src="../images/screen-rest.png" width="32%" alt="Rest timer counting down, with pause, plus 30 seconds and skip">
 </p>
 
@@ -136,8 +136,9 @@ If the alarm is late or silent, see [Phone setup](../phone-setup.md).
 
 - **Up next** shows the following exercise. Tap it to go there, or open the
   arrow to see every exercise and jump to one.
-- **How to** has the muscles worked, written steps and a YouTube search. It is
-  open for the first set and closed after that.
+- **How to** has a moving drawing, the muscles worked, written steps and a
+  YouTube search. It is always open. Tap its title to hide it: the app remembers
+  that for this exercise until you open it again.
 - The **note** under the exercise name belongs to the exercise, not to the day.
   Use it for grip, seat height or a reminder.
 - The **⋮ menu** has **Skip exercise**, **Add set**, **Add exercise**,

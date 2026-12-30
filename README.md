@@ -45,8 +45,8 @@ feature and setting.
   calendar days.
 - **Recovery.** See which muscles are still tired, and get a warning when
   today's routine hits them.
-- **Exercise library.** Search 876 exercises by muscle and equipment, or add
-  your own.
+- **Exercise library.** Search 876 exercises by muscle and equipment, most with a
+  moving drawing, or add your own.
 
 ### Over the months
 
@@ -124,5 +124,10 @@ More docs: [user guide](docs/guide/README.md), [development](docs/development.md
 ## Credits
 
 - Exercise data: [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
+- Exercise drawings: [Everkinetic](https://github.com/everkinetic/data) and
+  [Workout Guide](https://github.com/bryllim/workout-guide) by Bryl Lim, both
+  under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) and
+  changed for this app. The rest were drawn for this app.
+  [Details](assets/exercises/drawings/LICENSE.md)
 - Typeface: [Archivo](https://github.com/Omnibus-Type/Archivo), under the
   [SIL Open Font License](assets/fonts/OFL-Archivo.txt)

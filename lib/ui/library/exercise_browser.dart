@@ -10,6 +10,7 @@ import '../../domain/exercise_filter.dart';
 import '../../domain/muscles.dart';
 import '../../domain/popularity.dart';
 import '../../domain/routine_phase.dart';
+import '../common/exercise_drawing.dart';
 import '../common/exercise_image.dart';
 import '../common/exercise_picture.dart';
 import '../common/labels.dart';
@@ -337,16 +338,23 @@ class _ExerciseCard extends StatelessWidget {
   final int used;
   final VoidCallback onTap;
 
-  /// The owner's photo, or the muscles worked. The text below names them.
+  /// The owner's photo, the drawing, or the muscles worked. The text below names
+  /// them.
   Widget _picture() {
     final photo = ownPhotos(exercise).firstOrNull;
     if (photo != null) return ExerciseImage(photo, cacheWidth: 400);
+    final drawing = drawingsOf(exercise).firstOrNull;
+    if (drawing != null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+        child: DrawingFrame(drawing, longestSide: 200, cropped: true),
+      );
+    }
     return ExcludeSemantics(
       child: Padding(
         padding: const EdgeInsets.only(top: 12),
         child: LayoutBuilder(
-          builder: (_, box) =>
-              ExerciseFigures(exercise, height: box.maxHeight),
+          builder: (_, box) => ExerciseFigures(exercise, height: box.maxHeight),
         ),
       ),
     );

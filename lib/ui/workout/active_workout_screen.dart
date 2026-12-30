@@ -895,22 +895,23 @@ class _State extends ConsumerState<ActiveWorkoutScreen>
         ],
         const SizedBox(height: 28),
         const ExerciseQueue(),
-        _howTo(cur, setIndex),
+        _howTo(cur.exercise),
         const SizedBox(height: 8),
         LoggedSets(unit: unit),
       ],
     );
   }
 
-  /// Open on the first set of an exercise, closed afterwards, unless the
-  /// owner toggled it.
-  Widget _howTo(SessionExercise cur, int setIndex) {
-    final open = ref.watch(howToOpenProvider)[cur.exercise.id] ?? setIndex == 0;
+  /// Always open, until the owner hides it for this exercise.
+  Widget _howTo(Exercise exercise) {
+    final open = !(ref.watch(hiddenHowToProvider).value ?? const {}).contains(
+      exercise.id,
+    );
     return HowToCard(
-      exercise: cur.exercise,
+      exercise: exercise,
       expanded: open,
       onToggle: () =>
-          ref.read(howToOpenProvider.notifier).set(cur.exercise.id, !open),
+          ref.read(settingsRepoProvider).setHowToHidden(exercise.id, open),
     );
   }
 

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,7 +5,6 @@ import '../../data/db.dart';
 import '../../data/providers.dart';
 import '../../domain/bodyweight_load.dart';
 import '../../domain/set_type.dart';
-import '../common/exercise_image.dart';
 import '../common/exercise_picture.dart';
 import '../common/exercise_note.dart';
 import '../common/labels.dart';
@@ -114,14 +111,13 @@ class _Body extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final photos = ownPhotos(exercise);
+    // The body map is the picture itself when there is no other.
+    final hasPicture =
+        ownPhotos(exercise).isNotEmpty || drawingsOf(exercise).isNotEmpty;
     return ListView(
       padding: withBottomInset(context, const EdgeInsets.all(16)),
       children: [
-        if (photos.isNotEmpty)
-          _AnimatedPictures(images: photos)
-        else
-          ExerciseFigures(exercise, height: 220),
+        ExercisePicture(exercise, height: hasPicture ? 260 : 220),
         const SizedBox(height: 20),
         Text(
           exercise.name,
@@ -129,27 +125,35 @@ class _Body extends ConsumerWidget {
           style: titleNarrow(32, color: theme.colorScheme.onSurface),
         ),
         const SizedBox(height: 14),
-        Wrap(
-          spacing: 28,
-          runSpacing: 12,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _fact(
-              theme,
-              'Works',
-              exercise.primaryMuscles.map(capitalize).join(', '),
-            ),
-            if (exercise.secondaryMuscles.isNotEmpty)
-              _fact(
-                theme,
-                'Also',
-                exercise.secondaryMuscles.map(capitalize).join(', '),
+            Expanded(
+              child: Wrap(
+                spacing: 28,
+                runSpacing: 12,
+                children: [
+                  _fact(
+                    theme,
+                    'Works',
+                    exercise.primaryMuscles.map(capitalize).join(', '),
+                  ),
+                  if (exercise.secondaryMuscles.isNotEmpty)
+                    _fact(
+                      theme,
+                      'Also',
+                      exercise.secondaryMuscles.map(capitalize).join(', '),
+                    ),
+                  _fact(
+                    theme,
+                    'Equipment',
+                    capitalize(exercise.equipment ?? 'other'),
+                  ),
+                  _fact(theme, 'Category', capitalize(exercise.category)),
+                ],
               ),
-            _fact(
-              theme,
-              'Equipment',
-              capitalize(exercise.equipment ?? 'other'),
             ),
-            _fact(theme, 'Category', capitalize(exercise.category)),
+            if (hasPicture) ExerciseFigures(exercise, height: 120),
           ],
         ),
         const SizedBox(height: 18),
@@ -243,91 +247,6 @@ class _Body extends ConsumerWidget {
       Text(value, style: vary(theme.textTheme.bodyLarge, weight: 600)),
     ],
   );
-}
-
-/// Shows the owner's photos one at a time, alternating (start / end) every
-/// second while this page is the visible route; a pause button stops it.
-/// A single picture stays static and has no button.
-class _AnimatedPictures extends StatefulWidget {
-  const _AnimatedPictures({required this.images});
-
-  final List<String> images;
-
-  @override
-  State<_AnimatedPictures> createState() => _AnimatedPicturesState();
-}
-
-class _AnimatedPicturesState extends State<_AnimatedPictures> {
-  int _frame = 0;
-  bool _playing = true;
-  Timer? _timer;
-
-  bool get _animated => widget.images.length > 1;
-
-  @override
-  void initState() {
-    super.initState();
-    _syncTimer();
-  }
-
-  void _syncTimer() {
-    _timer?.cancel();
-    _timer = null;
-    if (_animated && _playing) {
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        // A covered route has its tickers muted: hold the frame there.
-        if (!mounted || !TickerMode.valuesOf(context).enabled) return;
-        setState(() => _frame = (_frame + 1) % widget.images.length);
-      });
-    }
-  }
-
-  @override
-  void didUpdateWidget(_AnimatedPictures old) {
-    super.didUpdateWidget(old);
-    if (old.images.length != widget.images.length) {
-      _frame = 0;
-      _syncTimer();
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final i = _frame % widget.images.length;
-    return Stack(
-      alignment: Alignment.bottomRight,
-      children: [
-        SizedBox(
-          height: 220,
-          width: double.infinity,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: ExerciseImage(
-              widget.images[i],
-              key: ValueKey('frame-$i'),
-              height: 220,
-              fit: BoxFit.contain,
-            ),
-          ),
-        ),
-        if (_animated)
-          IconButton(
-            tooltip: _playing ? 'Pause animation' : 'Play animation',
-            icon: Icon(_playing ? Icons.pause_circle : Icons.play_circle),
-            onPressed: () {
-              setState(() => _playing = !_playing);
-              _syncTimer();
-            },
-          ),
-      ],
-    );
-  }
 }
 
 /// Picker-mode bottom action. Busy-guarded so a double tap adds once and pops

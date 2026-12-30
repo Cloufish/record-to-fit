@@ -4,15 +4,18 @@ import 'package:record_to_fit/data/db.dart';
 import 'package:record_to_fit/domain/muscles.dart';
 import 'package:record_to_fit/domain/set_type.dart';
 import 'package:record_to_fit/ui/common/body_map.dart';
+import 'package:record_to_fit/ui/common/exercise_drawing.dart';
 import 'package:record_to_fit/ui/common/exercise_image.dart';
 import 'package:record_to_fit/ui/common/exercise_picture.dart';
+import 'package:record_to_fit/ui/common/picture_loop.dart';
 
 Exercise _exercise({
+  String id = 'e',
   List<String> primary = const ['chest'],
   List<String> secondary = const [],
   List<String> images = const [],
 }) => Exercise(
-  id: 'e',
+  id: id,
   name: 'E',
   category: 'strength',
   primaryMuscles: primary,
@@ -45,6 +48,36 @@ void main() {
     await pump(t, ExerciseThumb(_exercise(images: ['file:x.jpg'])));
     expect(find.byType(ExerciseImage), findsOneWidget);
     expect(find.byType(BodyMap), findsNothing);
+  });
+
+  testWidgets('a drawing wins over the body map, a photo over the drawing', (
+    t,
+  ) async {
+    await pump(t, ExerciseThumb(_exercise(id: 'Barbell_Squat')));
+    expect(find.byType(DrawingFrame), findsOneWidget);
+    expect(find.byType(BodyMap), findsNothing);
+
+    await pump(
+      t,
+      ExerciseThumb(_exercise(id: 'Barbell_Squat', images: ['file:x.jpg'])),
+    );
+    expect(find.byType(ExerciseImage), findsOneWidget);
+    expect(find.byType(DrawingFrame), findsNothing);
+  });
+
+  testWidgets('the picture plays all frames of the drawing', (t) async {
+    final squat = _exercise(id: 'Barbell_Squat');
+    await pump(t, ExercisePicture(squat, height: 200));
+    expect(
+      t.widget<PictureLoop>(find.byType(PictureLoop)).frames,
+      hasLength(3),
+    );
+    expect(find.bySemanticsLabel('Drawing of E'), findsOneWidget);
+
+    // Nothing drawn: the muscles instead.
+    await pump(t, ExercisePicture(_exercise(), height: 200));
+    expect(find.byType(PictureLoop), findsNothing);
+    expect(find.byType(BodyMap), findsNWidgets(2));
   });
 
   testWidgets('no known muscle shows the icon', (t) async {

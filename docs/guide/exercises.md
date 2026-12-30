@@ -35,13 +35,16 @@ on a card adds it to your favourites.
 ## The exercise page
 
 <p>
-  <img src="../images/screen-exercise-top.png" width="32%" alt="Bench press page: muscle figures, muscles, equipment, a note and the set type">
+  <img src="../images/screen-exercise-top.png" width="32%" alt="Bench press page: a drawing of the lift, muscles, equipment, a note and the set type">
   <img src="../images/screen-exercise.png" width="32%" alt="Barbell squat chart of heaviest weight, with the list of records">
 </p>
 
 From top to bottom:
 
-- the muscles it works, or your photos for your own exercises
+- a moving drawing of the exercise, or your photos for your own exercises.
+  About 40 exercises, such as stretches with a partner, show the muscles they
+  work instead
+- the muscles and equipment
 - **Add to routine** and **Search on YouTube**. The search opens YouTube or your
   browser and needs the internet
 - your **note**. The same note shows during workouts, so use it for grip, pin

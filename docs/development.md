@@ -69,9 +69,42 @@ This downloads the exercise data again and rewrites `exercises.json`.
 
 The dataset also has photos, but do not add them. Their
 [original collector](https://github.com/wrkout/exercises.json/blob/master/CONTRIBUTING.md)
-says they were scraped off the internet and advises against commercial use. The
-app draws the muscles each exercise works instead
+says they were scraped off the internet and advises against commercial use.
+
+## Exercise drawings
+
+The app shows line drawings from `assets/exercises/drawings`, up to three frames
+per exercise, and plays them back and forth. `tool/drawings.txt` says which
+exercise uses which drawing. An exercise without one gets muscle figures instead
 (`lib/ui/common/exercise_picture.dart`).
+
+There are three sources. Their credits and licences are in
+[LICENSE.md](../assets/exercises/drawings/LICENSE.md), and in the app under
+**Settings → About → Exercise drawings**.
+
+| In `drawings.txt` | Source | Made by |
+|---|---|---|
+| `ek:0042` | [Everkinetic](https://github.com/everkinetic/data) | `tool/import_drawings.dart` |
+| `wg:squat` | [Workout Guide](https://github.com/bryllim/workout-guide) | `tool/import_drawings.dart` |
+| `own:sit-up` | Drawn here, in the style of the Workout Guide | `tool/draw_exercises.dart` |
+
+To import again, clone both repositories anywhere and pass their folders:
+
+```sh
+dart run tool/import_drawings.dart path/to/everkinetic path/to/workout-guide
+```
+
+To draw a missing exercise, add a scene to the fitting `tool/draw/scenes_*.dart`.
+A scene poses the figure from `body.dart` and places equipment from
+`stage.dart`. Draw it into another folder first and look at it:
+
+```sh
+dart run tool/draw_exercises.dart =sit-up some/folder
+```
+
+Then add its line to `tool/drawings.txt` and run the command again without the
+folder. It also updates `lib/data/exercise_drawings.dart`. Without a name it
+draws all of them, which takes about 4 minutes.
 
 ## Screenshots
 

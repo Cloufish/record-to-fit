@@ -769,23 +769,37 @@ class SettingsRepo {
       )
       .distinct();
 
-  Future<void> setFavorite(String exerciseId, bool on) => on
-      ? _put('$_favoritePrefix$exerciseId', '1')
+  /// Exercise ids are kept as one key each, `<prefix><id>`.
+  Future<void> _setMarked(String prefix, String exerciseId, bool on) => on
+      ? _put('$prefix$exerciseId', '1')
       : (_db.delete(
           _db.settings,
-        )..where((t) => t.key.equals('$_favoritePrefix$exerciseId'))).go();
+        )..where((t) => t.key.equals('$prefix$exerciseId'))).go();
 
-  Stream<Set<String>> watchFavorites() => _db
+  Stream<Set<String>> _watchMarked(String prefix) => _db
       .select(_db.settings)
       .watch()
       .map(
         (rows) => {
           for (final r in rows)
-            if (r.key.startsWith(_favoritePrefix) && r.value == '1')
-              r.key.substring(_favoritePrefix.length),
+            if (r.key.startsWith(prefix) && r.value == '1')
+              r.key.substring(prefix.length),
         },
       )
       .distinct(setEquals);
+
+  Future<void> setFavorite(String exerciseId, bool on) =>
+      _setMarked(_favoritePrefix, exerciseId, on);
+
+  Stream<Set<String>> watchFavorites() => _watchMarked(_favoritePrefix);
+
+  static const _howToHiddenPrefix = 'howto.hidden.';
+
+  /// Exercises whose "How to" the owner closed during a workout.
+  Future<void> setHowToHidden(String exerciseId, bool hidden) =>
+      _setMarked(_howToHiddenPrefix, exerciseId, hidden);
+
+  Stream<Set<String>> watchHowToHidden() => _watchMarked(_howToHiddenPrefix);
 
   static const _progressTabKey = 'progress.tab';
   static const _progressMetricKey = 'progress.metric';

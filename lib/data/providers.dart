@@ -193,6 +193,11 @@ final favoritesProvider = StreamProvider<Set<String>>(
   (ref) => ref.watch(settingsRepoProvider).watchFavorites(),
 );
 
+/// Ids of exercises whose "How to" stays closed during a workout.
+final hiddenHowToProvider = StreamProvider<Set<String>>(
+  (ref) => ref.watch(settingsRepoProvider).watchHowToHidden(),
+);
+
 /// Palette index per routine id (see `domain/routine_colors.dart`).
 final routineColorsProvider = StreamProvider<Map<int, int>>(
   (ref) => ref.watch(settingsRepoProvider).watchRoutineColors(),

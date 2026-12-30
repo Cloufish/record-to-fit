@@ -195,3 +195,5 @@ Details: [Locking the phone to the app](workouts.md#locking-the-phone-to-the-app
 
 **Privacy policy** opens the [policy](../privacy-policy.md): what the app stores
 and when data leaves your phone.
+
+**Exercise drawings** names the people who made the drawings and their licence.
